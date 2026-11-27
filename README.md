@@ -6,7 +6,7 @@ Everything is shared with the team as standard Cursor-on-Target (CoT).
 
 <p align="center"><img src="docs/icons/icon_C.png" width="96" alt="CasualtyKit icon"></p>
 
-> **Status: early test build (v0.4).** The code compiles against the ATAK-CIV 5.5.0 SDK, the tak.gov
+> **Status: early test build (v0.5).** The code compiles against the ATAK-CIV 5.5.0 SDK, the tak.gov
 > pipeline has built and signed it for ATAK 5.8.0, and the core logic is unit-tested. Device testing
 > so far is brief and informal. This software is unvalidated and is **not a medical device**.
 
@@ -42,7 +42,7 @@ These two pictures are design previews drawn from the plugin's geometry and colo
 
 | Platform | State |
 |---|---|
-| ATAK (Android) | v0.4, this repository |
+| ATAK (Android) | v0.5, this repository |
 | WinTAK (Windows) | Planned. Will share the CoT format in [`docs/COT-SPEC.md`](docs/COT-SPEC.md) |
 | iTAK (iOS) | No plugin planned; iTAK users see the markers and MIST text |
 

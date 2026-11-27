@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.5 (unreleased)
+
+- Fix toolbar icon showing as a white square in ATAK: the icon is now a white glyph on a transparent
+  background (a medical cross with an ECG line), which is what ATAK's tinted toolbar expects.
+
 ## 0.4 (unreleased)
 
 - Map markers: a larger status icon replaces the plain dot. Colour follows evacuation precedence;
