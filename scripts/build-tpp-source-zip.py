@@ -689,7 +689,7 @@ def main() -> int:
                          "falls back to build/<repo>-source-tpp.zip when "
                          "PLUGIN_VERSION cannot be parsed from app/build.gradle).")
     ap.add_argument("--atak-version", default=None,
-                    help="ATAK release to build against, e.g. 5.8.0; written into "
+                    help="ATAK release to build against, e.g. 5.6.0; written into "
                          "ext.ATAK_VERSION of app/build.gradle in the archive only "
                          "(default: the value in app/build.gradle).")
     ap.add_argument("--ref", default="HEAD",

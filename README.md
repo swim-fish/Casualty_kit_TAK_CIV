@@ -6,8 +6,9 @@ Everything is shared with the team as standard Cursor-on-Target (CoT).
 
 <p align="center"><img src="docs/icons/icon_C.png" width="96" alt="CasualtyKit icon"></p>
 
-> **Status: early test build (v0.6).** The code compiles against the ATAK-CIV 5.5.0 SDK, the tak.gov
-> pipeline has built and signed it for ATAK 5.8.0, and the core logic is unit-tested. Device testing
+> **Status: early test build (v0.6).** The code compiles against the ATAK-CIV 5.5.0 SDK and loads in
+> ATAK 5.5 and later (tested in 5.8.0); an earlier version was built and signed by the tak.gov
+> pipeline for ATAK 5.8.0. The core logic is unit-tested. Device testing
 > so far is brief and informal. This software is unvalidated and is **not a medical device**.
 
 ## What it does
@@ -96,7 +97,9 @@ Core tests need no SDK:
 Release ATAK only loads plugins signed by the TAK Product Center. Build the submission zip and
 upload it at <https://tak.gov/user_builds>:
 
-    python scripts/build-tpp-source-zip.py --atak-version 5.8.0
+    python scripts/build-tpp-source-zip.py
+
+The plugin is built for ATAK 5.5.0 and loads in ATAK 5.5 and every later 5.x release.
 
 Raise `takStaticVersion` in `gradle.properties` for every submission. The full steps, from the
 zip to a published release, are in [docs/release/tpp-runbook.md](docs/release/tpp-runbook.md).

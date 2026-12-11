@@ -17,7 +17,7 @@ naming convention, drops everything else, and prints the ready-to-run
 
     # Override anything auto-detection gets wrong:
     python scripts/stage-tpp-release.py <bundle.zip> --version 1.2.0 \
-        --atak-display 5.8+ --public-name CasualtyKit
+        --atak-display 5.5+ --public-name CasualtyKit
 
 What it produces in dist/release-v<VERSION>/ (6 assets):
 
@@ -215,7 +215,7 @@ def main() -> int:
                     help="Plugin version X.Y.Z (default: auto-detect from the "
                          "bundle APK name, then app/build.gradle PLUGIN_VERSION).")
     ap.add_argument("--atak-display", default=None,
-                    help="User-facing ATAK target string, e.g. '5.8+' (default: "
+                    help="User-facing ATAK target string, e.g. '5.5+' (default: "
                          "derived from the bundle APK's ATAK version).")
     ap.add_argument("--public-name", default=DEFAULT_PUBLIC_NAME,
                     help=f"Public short name in the APK filename (default: {DEFAULT_PUBLIC_NAME}).")
@@ -244,7 +244,7 @@ def main() -> int:
     elif det_atak:
         atak_display = atak_display_from_version(det_atak)
     else:
-        sys.exit("ERROR: could not determine ATAK target — pass --atak-display 5.8+")
+        sys.exit("ERROR: could not determine ATAK target — pass --atak-display 5.5+")
 
     configured_version = read_plugin_version(root)
     if det_ver and version != det_ver:

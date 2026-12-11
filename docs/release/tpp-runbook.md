@@ -21,7 +21,7 @@ the maintainer does them, or gives explicit approval for each one.
    python scripts/check-tpp-exclusions.py
    ./gradlew -p core test
    ./gradlew :app:clean :app:assembleCivRelease
-   python scripts/build-tpp-source-zip.py --atak-version 5.8.0
+   python scripts/build-tpp-source-zip.py
    ```
 
    `build-tpp-source-zip.py` must report `0 FAIL`. It writes
@@ -37,11 +37,13 @@ the maintainer does them, or gives explicit approval for each one.
    build TPP runs. Without them, the first real check against the ATAK
    `ATAK_VERSION` SDK is the TPP build itself.
 
-The release build compiles against the ATAK SDK that `ATAK_VERSION` names, and
-the plugin loads in that ATAK release line: pass the version of ATAK the users
-run (the last submission used 5.8.0). Local builds use the 5.5.0 SDK, so an API
-change between 5.5 and the target shows up only in `--verify-build` or in TPP's
-`build.log`. Submit once per ATAK version to support.
+The release build compiles against the ATAK SDK that `ATAK_VERSION` names
+(5.5.0, the same SDK as local builds). ATAK 4.10 and later also load a plugin
+built for an older ATAK (`AtakPluginRegistry.isTakCompatible`), but not one
+built for a newer ATAK, so a 5.5.0 build loads in ATAK 5.5 and every later 5.x
+release, and stages as `ATAK-5.5+`. A debug build for 5.5.0 has been run in ATAK
+5.8.0.12. Use `--atak-version` only for a build that needs an API newer than
+5.5; that build no longer loads in older ATAK.
 
 TPP sets `ATAK_CI=1`, which makes `gradle/typst.gradle` build the user manual
 into `app/src/main/assets/usermanual.pdf`. It compiles the first `*.typ` file
