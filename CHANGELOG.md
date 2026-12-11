@@ -9,6 +9,11 @@
   % TBSA from adult Lund and Browder values; superficial burns are not counted, burns without a
   depth are. A total can also be entered directly (palm method) and replaces the sum. MIST reports
   it on the I line.
+- The casualty list can be filtered (Filter button at the top right) by colour (all, red A/B, amber C, green D/E) and can hide
+  casualties with evacuation requested, evacuated or deceased, each on its own switch. Deceased are
+  listed last under their own heading, counted in the title, and a hidden count shows when they are
+  hidden. Only the screen is
+  filtered; the choice is kept on the device.
 - CasualtyKit has a page under ATAK Settings > Tool Preferences with the language choice.
 - 9-line: Line 3 now writes `urgent_surgical` and `convenience` as ATAK 5 does, instead of folding B
   into `urgent` and E into `routine`, so the stock 9-line form shows all five categories. Reading a

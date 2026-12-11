@@ -26,6 +26,8 @@ Select the CasualtyKit toolbar button to open the list. Casualties are sorted by
 
 The boxes at the top count open casualties per precedence, A to E.
 
+*Filter*, at the right of the title, opens a choice of *All*, *Red A/B*, *Amber C* or *Green D/E* to show only casualties of that colour, and *Hide evac requested*, *Hide evacuated* and *Hide deceased (black)* to hide casualties with that status, each on its own. Deceased casualties are listed last under their own heading and counted in the title; while they are hidden, a line under the list says how many and shows them again when tapped. *Show all* clears the filter; the button reads *Filter on* while one is set. When a filter is on, the list ends with how many of the total are shown. Filters only change the screen and are kept on the device.
+
 - *At my position* creates a card at the device location.
 - *At map centre* creates a card at the centre of the map view.
 - Select a casualty to open the card. Each row shows the latest vitals, time since injury and how long a tourniquet has been on.

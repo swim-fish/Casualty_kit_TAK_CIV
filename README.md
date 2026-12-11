@@ -12,7 +12,8 @@ Everything is shared with the team as standard Cursor-on-Target (CoT).
 
 ## What it does
 
-- **Casualty list**, most urgent first, colour-coded by evacuation precedence.
+- **Casualty list**, most urgent first, colour-coded by evacuation precedence; filter by colour and
+  hide casualties with evacuation requested or evacuated.
 - **TCCC card**: identity, precedence, mechanism and time of injury, injuries, vital signs,
   treatments grouped by MARCH, notes.
 - **Body diagram**: tap the front or back figure to record where the casualty is injured.

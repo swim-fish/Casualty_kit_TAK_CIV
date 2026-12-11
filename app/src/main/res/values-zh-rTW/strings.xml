@@ -362,4 +362,22 @@
     </string-array>
     <string name="tbsa_breakdown">（%1$s）</string>
     <string name="tbsa_separator">、</string>
+    <string name="filter_all">全部</string>
+    <string name="filter_red">紅 A/B</string>
+    <string name="filter_amber">黃 C</string>
+    <string name="filter_green">綠 D/E</string>
+    <string name="hide_requested">隱藏已請求後送</string>
+    <string name="hide_evacuated">隱藏已後送</string>
+    <string name="filter_showing">顯示 %1$d／共 %2$d 人</string>
+    <string name="filter_none_match">共 %1$d 人，沒有符合篩選條件的傷患。</string>
+    <string name="ok">確定</string>
+    <string name="filter_button">篩選</string>
+    <string name="filter_button_on">篩選中</string>
+    <string name="filter_title">清單顯示</string>
+    <string name="filter_colour">後送優先等級顏色</string>
+    <string name="filter_clear">全部顯示</string>
+    <string name="recorded_with_dead">已記錄 %1$d 人（死亡 %2$d）</string>
+    <string name="deceased_heading">死亡</string>
+    <string name="hide_deceased">隱藏死亡（黑卡）</string>
+    <string name="deceased_hidden">另有 %1$d 位死亡（已隱藏），點此顯示</string>
 </resources>

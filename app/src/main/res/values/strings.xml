@@ -379,4 +379,22 @@
     </string-array>
     <string name="tbsa_breakdown">"  (%1$s)"</string>
     <string name="tbsa_separator">", "</string>
+    <string name="filter_all">All</string>
+    <string name="filter_red">Red A/B</string>
+    <string name="filter_amber">Amber C</string>
+    <string name="filter_green">Green D/E</string>
+    <string name="hide_requested">Hide evac requested</string>
+    <string name="hide_evacuated">Hide evacuated</string>
+    <string name="filter_showing">Showing %1$d of %2$d</string>
+    <string name="filter_none_match">None of the %1$d casualties match the filter.</string>
+    <string name="ok">OK</string>
+    <string name="filter_button">FILTER</string>
+    <string name="filter_button_on">FILTER ON</string>
+    <string name="filter_title">Show in the list</string>
+    <string name="filter_colour">Precedence colour</string>
+    <string name="filter_clear">Show all</string>
+    <string name="recorded_with_dead">%1$d recorded (%2$d deceased)</string>
+    <string name="deceased_heading">DECEASED</string>
+    <string name="hide_deceased">Hide deceased (black)</string>
+    <string name="deceased_hidden">%1$d deceased hidden. Show</string>
 </resources>

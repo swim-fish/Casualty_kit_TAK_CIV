@@ -111,7 +111,15 @@ class Ui {
         listVisible = true;
         List<Casualty> all = repo.store.sorted();
 
-        col.addView(header(s(R.string.casualties), s(R.string.recorded, all.size())));
+        // Title on the left, the list filter at the far right.
+        LinearLayout top = new LinearLayout(ctx);
+        top.setGravity(Gravity.CENTER_VERTICAL);
+        int dead = 0;
+        for (Casualty c : all) if (c.status.isDead()) dead++;
+        top.addView(header(s(R.string.casualties), dead == 0 ? s(R.string.recorded, all.size()) : s(R.string.recorded_with_dead, all.size(), dead)),
+                new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1));
+        if (!all.isEmpty()) top.addView(filterButton(), new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+        col.addView(top);
 
         // Count per evacuation precedence, the way a triage board is read.
         int[] counts = new int[Tccc.Precedence.values().length];
@@ -140,14 +148,98 @@ class Ui {
             empty.addView(text(s(R.string.no_casualties), 15, true, Style.TEXT));
             empty.addView(text(s(R.string.no_casualties_hint), 13, false, Style.MUTED));
             col.addView(empty);
+        } else {
+            int shown = 0;
+            boolean deadHeading = false;
+            // The store sorts the dead last; they get their own heading so they are not mistaken for open casualties.
+            for (final Casualty c : all) {
+                if (!ListFilter.shows(c)) continue;
+                if (c.status.isDead() && !deadHeading) {
+                    col.addView(text(s(R.string.deceased_heading), 13, true, Style.MUTED), margins(2, 8, 0, 4));
+                    deadHeading = true;
+                }
+                col.addView(listRow(c));
+                shown++;
+            }
+            if (ListFilter.active()) col.addView(text(shown == 0 ? s(R.string.filter_none_match, all.size())
+                    : s(R.string.filter_showing, shown, all.size()), 13, false, Style.MUTED), margins(2, 0, 0, 6));
+            // Hidden dead are always counted on screen, and one tap shows them again.
+            int hiddenDead = 0;
+            if (ListFilter.hideDeceased())
+                for (Casualty c : all) if (c.status.isDead() && ListFilter.shows(c, false)) hiddenDead++;
+            if (hiddenDead > 0) col.addView(quick(s(R.string.deceased_hidden, hiddenDead),
+                    () -> { ListFilter.setHideDeceased(false); showList(); }), margins(0, 0, 0, 6));
         }
-        for (final Casualty c : all) col.addView(listRow(c));
         col.addView(secondary(s(R.string.settings), this::showSettings), margins(0, 6, 0, 6));
         col.addView(text(s(R.string.disclaimer), 11, false, Style.MUTED));
         startClocks();
     }
 
     private static boolean isOpen(Casualty c) { return c.status.isOpen(); }
+
+    /** Filter button for the list header; blue while a filter is on. */
+    private Button filterButton() {
+        boolean on = ListFilter.active();
+        Button b = button(s(on ? R.string.filter_button_on : R.string.filter_button),
+                on ? Style.BLUE : Style.CARD, on ? 0 : Style.GREY, on ? Style.on(Style.BLUE) : Style.TEXT, this::filterDialog);
+        b.setTextSize(13);
+        return b;
+    }
+
+    /** Colour group (all, red, amber, green) and the two hide switches, applied on OK. */
+    private void filterDialog() {
+        Context dc = dialogContext();
+        LinearLayout l = new LinearLayout(dc);
+        l.setOrientation(LinearLayout.VERTICAL);
+        l.setPadding(px(16), px(8), px(16), px(8));
+        TextView colourLabel = new TextView(dc);
+        colourLabel.setText(s(R.string.filter_colour));
+        l.addView(colourLabel);
+        final RadioGroup colour = new RadioGroup(dc);
+        int[] names = { R.string.filter_all, R.string.filter_red, R.string.filter_amber, R.string.filter_green };
+        final int[] ids = new int[names.length];
+        for (int g = 0; g < names.length; g++) {
+            RadioButton rb = new RadioButton(dc);
+            ids[g] = View.generateViewId();
+            rb.setId(ids[g]);
+            rb.setText(s(names[g]));
+            colour.addView(rb);
+        }
+        colour.check(ids[ListFilter.colour()]);
+        l.addView(colour);
+        final CheckBox req = new CheckBox(dc);
+        req.setText(s(R.string.hide_requested));
+        req.setChecked(ListFilter.hideRequested());
+        final CheckBox evac = new CheckBox(dc);
+        evac.setText(s(R.string.hide_evacuated));
+        evac.setChecked(ListFilter.hideEvacuated());
+        final CheckBox deadBox = new CheckBox(dc);
+        deadBox.setText(s(R.string.hide_deceased));
+        deadBox.setChecked(ListFilter.hideDeceased());
+        l.addView(req);
+        l.addView(evac);
+        l.addView(deadBox);
+        // Scrolls so the last switch is not cut off by the buttons on a short landscape screen.
+        ScrollView sv = new ScrollView(dc);
+        sv.addView(l);
+        new AlertDialog.Builder(dc).setTitle(s(R.string.filter_title)).setView(sv)
+                .setNegativeButton(s(R.string.cancel), null)
+                .setNeutralButton(s(R.string.filter_clear), (d, w) -> {
+                    ListFilter.setColour(ListFilter.ALL);
+                    ListFilter.setHideRequested(false);
+                    ListFilter.setHideEvacuated(false);
+                    ListFilter.setHideDeceased(false);
+                    showList();
+                })
+                .setPositiveButton(s(R.string.ok), (d, w) -> {
+                    for (int g = 0; g < ids.length; g++) if (ids[g] == colour.getCheckedRadioButtonId()) ListFilter.setColour(g);
+                    ListFilter.setHideRequested(req.isChecked());
+                    ListFilter.setHideEvacuated(evac.isChecked());
+                    ListFilter.setHideDeceased(deadBox.isChecked());
+                    showList();
+                })
+                .show();
+    }
 
     // ------------------------------------------------------------------ settings
 
