@@ -98,6 +98,9 @@ public class CasualtyKitPlugin implements IPlugin {
     @Override
     public void onStop() {
         repo.stop();
+        // Close the pane so its views and the Ui behind them are not left on screen by an unloaded plugin.
+        if (uiService != null && pane != null && uiService.isPaneVisible(pane))
+            uiService.closePane(pane);
         if (uiService != null)
             uiService.removeToolbarItem(toolbarItem);
         ToolsPreferenceFragment.unregister(CasualtyKitPreferences.KEY);

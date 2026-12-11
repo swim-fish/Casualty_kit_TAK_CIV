@@ -13,7 +13,9 @@ Everything is shared with the team as standard Cursor-on-Target (CoT).
 ## What it does
 
 - **Incidents**: cards carry the incident they were created in; the list shows the current incident
-  or all of them. A label only, not access control.
+  or all of them, and the incident is picked from those already received or typed. A label only,
+  not access control.
+- **Overview**: per incident, cards, open casualties per precedence A to E and counts per status.
 - **Casualty list**, most urgent first, colour-coded by evacuation precedence; filter by colour and
   hide casualties with evacuation requested or evacuated.
 - **TCCC card**: identity, precedence, mechanism and time of injury, injuries, vital signs,

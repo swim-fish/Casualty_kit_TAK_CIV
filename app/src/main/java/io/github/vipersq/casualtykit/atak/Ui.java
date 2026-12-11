@@ -48,7 +48,7 @@ class Ui {
     interface Form { void on(String[] values); }
 
     private static final int TEXT = InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_CAP_SENTENCES;
-    private static final int CAPS = InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_CAP_CHARACTERS;
+    private static final int CAPS = InputType.TYPE_CLASS_TEXT;
     private static final int NUM = InputType.TYPE_CLASS_NUMBER;
     private static final int DECIMAL = InputType.TYPE_CLASS_NUMBER | InputType.TYPE_NUMBER_FLAG_DECIMAL;
     private static final long TICK_MS = 30_000L;
@@ -78,6 +78,9 @@ class Ui {
     /** Language tag {@link #res} was loaded for. */
     private String resTag = "";
     private boolean listVisible;
+    private boolean overviewVisible;
+    /** Settings shows card counts on its delete buttons, so it is redrawn when cards arrive. */
+    private boolean settingsVisible;
     /** Injury diagram shows burns only; kept while the pane is open so it survives redraws. */
     private boolean burnMode;
     /** True while the 9-line request list is on screen, so it can follow changes on the map. */
@@ -100,7 +103,11 @@ class Ui {
         this.dp = pluginContext.getResources().getDisplayMetrics().density;
         this.res = Lang.resources(pluginContext);
         this.resTag = Lang.tag();
-        repo.onRemoteChange = () -> { if (listVisible) showList(); };
+        repo.onRemoteChange = () -> {
+            if (listVisible) showList();
+            else if (overviewVisible) showOverview();
+            else if (settingsVisible) showSettings();
+        };
         repo.onRequestsChange = () -> { if (requestsVisible) showRequests(); else if (listVisible) showList(); };
     }
 
@@ -117,10 +124,12 @@ class Ui {
         int dead = 0;
         for (Casualty c : all) if (c.status.isDead()) dead++;
         String sub = dead == 0 ? s(R.string.recorded, all.size()) : s(R.string.recorded_with_dead, all.size(), dead);
-        String cur = ListFilter.incident();
-        if (!cur.isEmpty()) sub = s(ListFilter.allIncidents() ? R.string.incident_sub_all : R.string.incident_sub, sub, cur);
         top.addView(header(s(R.string.casualties), sub),
                 new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1));
+        // The current incident sits beside the filter and is changed with one tap.
+        LinearLayout.LayoutParams incLp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        incLp.setMargins(0, 0, px(6), 0);
+        top.addView(incidentButton(), incLp);
         if (!all.isEmpty()) top.addView(filterButton(), new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT));
         col.addView(top);
 
@@ -173,9 +182,91 @@ class Ui {
             if (hiddenDead > 0) col.addView(quick(s(R.string.deceased_hidden, hiddenDead),
                     () -> { ListFilter.setHideDeceased(false); showList(); }), margins(0, 0, 0, 6));
         }
-        col.addView(secondary(s(R.string.settings), this::showSettings), margins(0, 6, 0, 6));
+        col.addView(row(
+                secondary(s(R.string.overview), this::showOverview),
+                secondary(s(R.string.settings), this::showSettings)), margins(0, 6, 0, 6));
         col.addView(text(s(R.string.disclaimer), 11, false, Style.MUTED));
         startClocks();
+    }
+
+    // ------------------------------------------------------------------ overview
+
+    /**
+     * Counts per incident: cards, open casualties by precedence A to E, and casualties by status.
+     * The current incident comes first, then the others by size, then cards with no incident.
+     */
+    void showOverview() {
+        LinearLayout col = screen();
+        overviewVisible = true;
+        col.addView(secondary(s(R.string.back), this::showList), margins(0, 0, 0, 8));
+        List<Casualty> all = repo.store.sorted();
+        List<String[]> known = knownIncidents();
+        int named = 0;
+        for (String[] k : known) if (!"0".equals(k[1])) named++;
+        col.addView(header(s(R.string.overview_title), s(R.string.overview_sub, named, all.size())));
+        if (all.isEmpty()) {
+            col.addView(text(s(R.string.no_casualties), 15, true, Style.TEXT));
+            return;
+        }
+        if (known.size() > 1 || (known.size() == 1 && hasNoIncident(all)))
+            col.addView(overviewCard(s(R.string.overview_all), all, null));
+        String cur = ListFilter.incident();
+        for (String[] k : known) {
+            List<Casualty> in = new ArrayList<>();
+            for (Casualty c : all) if (k[0].equals(c.incident)) in.add(c);
+            if (in.isEmpty() && !k[0].equals(cur)) continue;
+            col.addView(overviewCard(k[0].equals(cur) ? s(R.string.overview_current, k[0]) : k[0], in, k[0]));
+        }
+        if (hasNoIncident(all)) {
+            List<Casualty> in = new ArrayList<>();
+            for (Casualty c : all) if (c.incident.isEmpty()) in.add(c);
+            col.addView(overviewCard(s(R.string.incident_none), in, null));
+        }
+        col.addView(text(s(R.string.overview_note), 12, false, Style.MUTED));
+    }
+
+    private static boolean hasNoIncident(List<Casualty> all) {
+        for (Casualty c : all) if (c.incident.isEmpty()) return true;
+        return false;
+    }
+
+    /** One incident: total, open casualties per precedence, and a count per status. */
+    private LinearLayout overviewCard(String title, List<Casualty> cards, final String incident) {
+        LinearLayout card = card(title);
+        int open = 0;
+        int[] prec = new int[Tccc.Precedence.values().length];
+        int[] status = new int[Tccc.Status.values().length];
+        for (Casualty c : cards) {
+            status[c.status.ordinal()]++;
+            if (c.status.isOpen()) { open++; prec[c.precedence.ordinal()]++; }
+        }
+        card.addView(text(s(R.string.overview_total, cards.size(), open), 15, true, Style.TEXT));
+        LinearLayout board = new LinearLayout(ctx);
+        for (Tccc.Precedence p : Tccc.Precedence.values()) {
+            int n = prec[p.ordinal()];
+            TextView t = chip(p.letter + "  " + n, n > 0 ? p.argb : Style.GREY);
+            t.setGravity(Gravity.CENTER);
+            t.setTextSize(14);
+            LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(0, px(34), 1);
+            lp.setMargins(px(2), 0, px(2), 0);
+            board.addView(t, lp);
+        }
+        card.addView(board, margins(0, 4, 0, 6));
+        String[] names = arr(R.array.status_labels);
+        for (Tccc.Status st : Tccc.Status.values()) {
+            LinearLayout line = new LinearLayout(ctx);
+            TextView name = text(names[st.ordinal()], 13, false, status[st.ordinal()] > 0 ? Style.TEXT : Style.MUTED);
+            TextView n = text(String.valueOf(status[st.ordinal()]), 13, true, status[st.ordinal()] > 0 ? Style.TEXT : Style.MUTED);
+            line.addView(name, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1));
+            line.addView(n);
+            card.addView(line);
+        }
+        if (incident != null) card.addView(quick(s(R.string.overview_open_list), () -> {
+            if (!incident.equals(ListFilter.incident())) setIncident(incident);
+            ListFilter.setAllIncidents(false);
+            showList();
+        }), margins(0, 6, 0, 0));
+        return card;
     }
 
     private static boolean isOpen(Casualty c) { return c.status.isOpen(); }
@@ -187,6 +278,95 @@ class Ui {
                 on ? Style.BLUE : Style.CARD, on ? 0 : Style.GREY, on ? Style.on(Style.BLUE) : Style.TEXT, this::filterDialog);
         b.setTextSize(13);
         return b;
+    }
+
+    /** Current incident for the list header; says when the list shows every incident. */
+    private Button incidentButton() {
+        String cur = ListFilter.incident();
+        String label = cur.isEmpty() ? s(R.string.incident_button_unset)
+                : ListFilter.allIncidents() ? s(R.string.incident_button_all, cur) : cur;
+        Button b = button(label, Style.CARD, cur.isEmpty() ? Style.GREY : Style.BLUE, cur.isEmpty() ? Style.MUTED : Style.TEXT,
+                () -> incidentDialog(this::showList));
+        b.setTextSize(13);
+        b.setMaxWidth(px(160));
+        b.setSingleLine(true);
+        b.setEllipsize(android.text.TextUtils.TruncateAt.END);
+        return b;
+    }
+
+    /**
+     * Incidents named on the cards this device holds, its own and received ones, most cards first.
+     * The current incident is listed even when no card carries it yet.
+     */
+    private List<String[]> knownIncidents() {
+        java.util.Map<String, Integer> n = new java.util.HashMap<>();
+        for (Casualty c : repo.store.sorted()) {
+            if (c.incident.isEmpty()) continue;
+            Integer was = n.get(c.incident);
+            n.put(c.incident, was == null ? 1 : was + 1);
+        }
+        String cur = ListFilter.incident();
+        if (!cur.isEmpty() && !n.containsKey(cur)) n.put(cur, 0);
+        List<String[]> out = new ArrayList<>();
+        for (java.util.Map.Entry<String, Integer> x : n.entrySet()) out.add(new String[] { x.getKey(), String.valueOf(x.getValue()) });
+        java.util.Collections.sort(out, (p, q) -> {
+            int d = Integer.parseInt(q[1]) - Integer.parseInt(p[1]);
+            return d != 0 ? d : p[0].compareTo(q[0]);
+        });
+        return out;
+    }
+
+    /** Sets the current incident: typed, or picked from the incidents on cards already shared. */
+    private void incidentDialog(final Runnable after) {
+        Context dc = dialogContext();
+        LinearLayout l = new LinearLayout(dc);
+        l.setOrientation(LinearLayout.VERTICAL);
+        l.setPadding(px(16), px(8), px(16), px(8));
+        final String cur = ListFilter.incident();
+        final EditText typed = new EditText(dc);
+        typed.setHint(s(R.string.hint_incident));
+        typed.setText(cur);
+        typed.setSingleLine(true);
+        typed.setInputType(InputType.TYPE_CLASS_TEXT);
+        l.addView(typed);
+        TextView knownLabel = new TextView(dc);
+        knownLabel.setText(s(R.string.incident_known));
+        knownLabel.setPadding(0, px(10), 0, 0);
+        l.addView(knownLabel);
+        List<String[]> known = knownIncidents();
+        if (known.isEmpty()) {
+            TextView none = new TextView(dc);
+            none.setText(s(R.string.incident_known_none));
+            l.addView(none);
+        } else {
+            RadioGroup g = new RadioGroup(dc);
+            for (final String[] k : known) {
+                RadioButton rb = new RadioButton(dc);
+                rb.setId(View.generateViewId());
+                rb.setText(s(R.string.incident_count, k[0], Integer.parseInt(k[1])));
+                rb.setChecked(k[0].equals(cur));
+                // Picking fills the field, so the choice can still be edited before OK.
+                rb.setOnClickListener(v -> { typed.setText(k[0]); typed.setSelection(k[0].length()); });
+                g.addView(rb);
+            }
+            l.addView(g);
+        }
+        ScrollView sv = new ScrollView(dc);
+        sv.addView(l);
+        new AlertDialog.Builder(dc).setTitle(s(R.string.incident_current)).setView(sv)
+                .setNegativeButton(s(R.string.cancel), null)
+                .setNeutralButton(s(R.string.incident_clear), (d, w) -> { setIncident(""); after.run(); })
+                .setPositiveButton(s(R.string.ok), (d, w) -> { setIncident(typed.getText().toString()); after.run(); })
+                .show();
+    }
+
+    private void setIncident(String name) {
+        String n = name == null ? "" : name.trim();
+        if (n.equals(ListFilter.incident())) return;
+        ListFilter.setIncident(n);
+        // A newly set incident starts with the list limited to it.
+        ListFilter.setAllIncidents(false);
+        toast(s(R.string.incident_saved));
     }
 
     /** Colour group (all, red, amber, green) and the two hide switches, applied on OK. */
@@ -264,6 +444,7 @@ class Ui {
 
     void showSettings() {
         LinearLayout col = screen();
+        settingsVisible = true;
         col.addView(secondary(s(R.string.back), this::showList), margins(0, 0, 0, 8));
         col.addView(header(s(R.string.settings_title), null));
         LinearLayout lang = card(s(R.string.language));
@@ -279,17 +460,40 @@ class Ui {
         col.addView(lang);
 
         LinearLayout incCard = card(s(R.string.incident_current));
-        final EditText inc = edit(s(R.string.hint_incident), ListFilter.incident(), TEXT);
-        incCard.addView(inc);
+        String curInc = ListFilter.incident();
+        incCard.addView(text(curInc.isEmpty() ? s(R.string.incident_none) : curInc, 15, true, Style.TEXT));
         incCard.addView(text(s(R.string.incident_note), 12, false, Style.MUTED));
-        incCard.addView(secondary(s(R.string.save_short), () -> {
-            ListFilter.setIncident(str(inc));
-            // A newly set incident starts with the list limited to it.
-            ListFilter.setAllIncidents(false);
-            toast(s(R.string.incident_saved));
-            showSettings();
-        }), margins(0, 6, 0, 0));
+        incCard.addView(secondary(s(R.string.incident_change), () -> incidentDialog(this::showSettings)), margins(0, 6, 0, 0));
         col.addView(incCard);
+
+        // Clearing the device after an incident or an exercise.
+        LinearLayout wipe = card(s(R.string.remove_data));
+        int total = repo.store.sorted().size(), inCur = 0;
+        for (Casualty c : repo.store.sorted()) if (!curInc.isEmpty() && curInc.equals(c.incident)) inCur++;
+        if (!curInc.isEmpty()) {
+            final int n = inCur;
+            Button b = danger(s(R.string.remove_incident, curInc, n), () -> confirmRemove(curInc, n));
+            b.setEnabled(n > 0);
+            wipe.addView(b, margins(0, 0, 0, 6));
+        }
+        final int all = total;
+        Button b = danger(s(R.string.remove_all, all), () -> confirmRemove(null, all));
+        b.setEnabled(all > 0);
+        wipe.addView(b);
+        wipe.addView(text(s(R.string.remove_note), 12, false, Style.MUTED), margins(0, 6, 0, 0));
+        col.addView(wipe);
+    }
+
+    private void confirmRemove(final String incident, int n) {
+        new AlertDialog.Builder(dialogContext())
+                .setTitle(incident == null ? s(R.string.remove_all_title, n) : s(R.string.remove_incident_title, incident, n))
+                .setMessage(s(R.string.remove_message))
+                .setNegativeButton(s(R.string.cancel), null)
+                .setPositiveButton(s(R.string.delete), (d, w) -> {
+                    toast(s(R.string.removed, repo.deleteIncident(incident)));
+                    showSettings();
+                })
+                .show();
     }
 
     // ------------------------------------------------------------------ labels
@@ -297,7 +501,24 @@ class Ui {
     private String s(int id, Object... args) { return args.length == 0 ? res.getString(id) : res.getString(id, args); }
     private String[] arr(int id) { return res.getStringArray(id); }
     private String label(int arrayId, Enum<?> e) { return arr(arrayId)[e.ordinal()]; }
+    /**
+     * Device-local date and time for reading on screen, e.g. "Dec 11, 14:32" or "12月11日 14:32".
+     * Reports (MIST, 9-line, CoT) keep the UTC DTG.
+     */
+    private String localTime(long t) {
+        if (t <= 0) return "UNK";
+        Locale loc = res.getConfiguration().locale;
+        String pattern = android.text.format.DateFormat.getBestDateTimePattern(loc, "MMMdHHmm");
+        return new SimpleDateFormat(pattern, loc).format(new Date(t));
+    }
     private String precedenceLabel(Tccc.Precedence p) { return label(R.array.precedence_labels, p); }
+    /** Picker entries with the 9-line letter first, e.g. "A  Urgent", so A to E can be read at a glance. */
+    private String[] precedenceOptions() {
+        String[] names = arr(R.array.precedence_labels);
+        String[] out = new String[names.length];
+        for (Tccc.Precedence p : Tccc.Precedence.values()) out[p.ordinal()] = p.letter + "  " + names[p.ordinal()];
+        return out;
+    }
     private String typeLabel(Tccc.PatientType p) { return label(R.array.patient_type_labels, p); }
     /** Status names as shown to the user; DECEASED is the civilian term, KIA the military one. */
     private String statusLabel(Tccc.Status st) { return label(R.array.status_labels, st); }
@@ -427,7 +648,7 @@ class Ui {
         // --- evacuation
         LinearLayout ev = card(s(R.string.section_evacuation));
         ev.addView(row(
-                picker(s(R.string.label_precedence), arr(R.array.precedence_labels), c.precedence.ordinal(), i -> c.precedence = Tccc.Precedence.values()[i]),
+                picker(s(R.string.label_precedence), precedenceOptions(), c.precedence.ordinal(), i -> c.precedence = Tccc.Precedence.values()[i]),
                 picker(s(R.string.label_type), arr(R.array.patient_type_labels), c.patientType.ordinal(), i -> c.patientType = Tccc.PatientType.values()[i])));
         ev.addView(row(
                 picker(s(R.string.label_nationality), arr(R.array.nationality_labels), c.nationality.ordinal(), i -> c.nationality = Tccc.Nationality.values()[i]),
@@ -440,7 +661,7 @@ class Ui {
         // --- mechanism
         LinearLayout moi = card(s(R.string.section_moi));
         final TextView toi = text("", 14, true, Style.TEXT);
-        final Runnable showToi = () -> toi.setText(s(R.string.time_of_injury, Readout.dtg(c.timeOfInjury),
+        final Runnable showToi = () -> toi.setText(s(R.string.time_of_injury, localTime(c.timeOfInjury),
                 elapsed(c.timeOfInjury, System.currentTimeMillis())));
         showToi.run();
         clocks.add(showToi);
@@ -1064,6 +1285,8 @@ class Ui {
         if (!Lang.tag().equals(resTag)) { resTag = Lang.tag(); res = Lang.resources(ctx); }
         listVisible = false;
         requestsVisible = false;
+        overviewVisible = false;
+        settingsVisible = false;
         clocks.clear();
         root.removeAllViews();
         ScrollView sv = new ScrollView(ctx);

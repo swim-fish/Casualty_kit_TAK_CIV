@@ -125,6 +125,8 @@ class Repo implements CotServiceRemote.CotEventListener {
         med.removeMapEventListener(MapEvent.ITEM_ADDED, iconListener);
         med.removeMapEventListener(MapEvent.ITEM_REFRESH, iconListener);
         med.removeMapEventListener(MapEvent.ITEM_REMOVED, iconListener);
+        // Nothing posted earlier may reach the UI of a stopped plugin.
+        MapView.getMapView().removeCallbacks(requestsChanged);
     }
 
     /** Casualty markers carry our UID prefix; 9-line markers keep the stock CASEVAC icon. */
@@ -217,6 +219,27 @@ class Repo implements CotServiceRemote.CotEventListener {
 
     /** Remove a card from this device and take its marker off the map. Other devices keep their copy. */
     void delete(String uid) {
+        forget(uid);
+        changed();
+    }
+
+    /**
+     * Remove every card of one incident, or every card when {@code incident} is null, from this
+     * device only, as {@link #delete} does for one card. 9-line requests on the map are kept.
+     * Returns how many cards were removed.
+     */
+    int deleteIncident(String incident) {
+        int n = 0;
+        for (Casualty c : store.sorted()) {
+            if (incident != null && !incident.equals(c.incident)) continue;
+            forget(c.uid);
+            n++;
+        }
+        if (n > 0) changed();
+        return n;
+    }
+
+    private void forget(String uid) {
         store.remove(uid);
         try {
             File f = new File(dir, safe(uid) + ".cot");
@@ -226,7 +249,6 @@ class Repo implements CotServiceRemote.CotEventListener {
         }
         MapItem mi = MapView.getMapView().getRootGroup().deepFindUID(uid);
         if (mi != null) mi.removeFromGroup();
-        changed();
     }
 
     // ------------------------------------------------------------------ 9-line requests

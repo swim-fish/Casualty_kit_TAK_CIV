@@ -17,7 +17,17 @@
 - Incident: a current incident is set in Settings (or under ATAK Settings); new cards take it and
   keep it. The list shows the current incident by default and all incidents on request; cards of
   another incident are tagged in the list, and cards without one are always shown. It is a label,
-  not access control: every device still receives every card.
+  not access control: every device still receives every card. The current incident is shown beside
+  the Filter button; tap it to type a name or pick one of the incidents on cards already received.
+- Overview page: per incident, the number of cards, open casualties per precedence A to E and the
+  count per status (on scene, evacuation requested, evacuated, returned to duty, deceased, KIA).
+- Settings can remove the cards of the current incident, or all cards, from this device. 9-line
+  requests and other devices are not affected.
+- Stopping the plugin closes its pane and drops pending screen refreshes; a stored list colour
+  filter out of range falls back to all; Settings refreshes when cards arrive.
+- The precedence choice shows the 9-line letter first (A Urgent ... E Convenience).
+- The card shows the time of injury in local time (e.g. Dec 11, 14:32); MIST, 9-line and CoT keep
+  the UTC DTG.
 - CasualtyKit has a page under ATAK Settings > Tool Preferences with the language choice.
 - 9-line: Line 3 now writes `urgent_surgical` and `convenience` as ATAK 5 does, instead of folding B
   into `urgent` and E into `routine`, so the stock 9-line form shows all five categories. Reading a

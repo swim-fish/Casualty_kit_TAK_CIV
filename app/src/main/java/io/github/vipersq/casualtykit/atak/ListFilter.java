@@ -30,7 +30,11 @@ final class ListFilter {
         return PreferenceManager.getDefaultSharedPreferences(MapView.getMapView().getContext());
     }
 
-    static int colour() { return prefs().getInt(KEY_COLOUR, ALL); }
+    /** Clamped, so a stored value from another version can never index past the colour list. */
+    static int colour() {
+        int g = prefs().getInt(KEY_COLOUR, ALL);
+        return g < ALL || g > GREEN ? ALL : g;
+    }
     static void setColour(int g) { prefs().edit().putInt(KEY_COLOUR, g).apply(); }
     static boolean hideRequested() { return prefs().getBoolean(KEY_HIDE_REQUESTED, false); }
     static void setHideRequested(boolean on) { prefs().edit().putBoolean(KEY_HIDE_REQUESTED, on).apply(); }
