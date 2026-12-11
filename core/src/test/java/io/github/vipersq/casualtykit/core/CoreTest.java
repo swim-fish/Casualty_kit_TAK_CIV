@@ -52,6 +52,16 @@ class CoreTest {
         assertEquals(xml, CotCodec.toCot(b, T0 + 700_000, 3_600_000));
     }
 
+    @Test void incidentRoundTripsAndIsOptional() {
+        Casualty a = sample();
+        String plain = CotCodec.toCot(a, T0 + 700_000, 3_600_000);
+        assertFalse(plain.contains("incident="), plain);
+        assertEquals("", CotCodec.casualtyFromCot(plain).incident);
+        a.incident = "EX-2026 Hualien";
+        Casualty b = CotCodec.casualtyFromCot(CotCodec.toCot(a, T0 + 700_000, 3_600_000));
+        assertEquals("EX-2026 Hualien", b.incident);
+    }
+
     @Test void foreignAndHostileInput() {
         assertNull(CotCodec.casualtyFromCot("<event uid='x' type='a-f-G'><point lat='1' lon='2'/><detail/></event>"));
         assertNull(CotCodec.casualtyFromCot("not xml"));

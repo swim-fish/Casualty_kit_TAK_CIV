@@ -397,4 +397,16 @@
     <string name="deceased_heading">DECEASED</string>
     <string name="hide_deceased">Hide deceased (black)</string>
     <string name="deceased_hidden">%1$d deceased hidden. Show</string>
+    <string name="incident_current">Current incident</string>
+    <string name="hint_incident">Incident (disaster, exercise or mission)</string>
+    <string name="incident_note">New cards take this incident, and the list shows this incident unless the filter says all. Every device still receives every card: this is a label, not access control.</string>
+    <string name="incident_saved">Incident saved</string>
+    <string name="incident_line">Incident: %1$s</string>
+    <string name="incident_none">No incident</string>
+    <string name="incident_sub">%1$s · %2$s</string>
+    <string name="incident_sub_all">%1$s · all incidents (current %2$s)</string>
+    <string name="filter_incident">Incident</string>
+    <string name="filter_incident_this">This incident (%1$s)</string>
+    <string name="filter_incident_all">All incidents</string>
+    <string name="filter_incident_unset">No current incident set (see Settings)</string>
 </resources>

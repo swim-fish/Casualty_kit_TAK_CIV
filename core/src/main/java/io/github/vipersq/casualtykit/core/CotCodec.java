@@ -57,6 +57,7 @@ public final class CotCodec {
             k.setAttribute("precedence", c.precedence.name());
             k.setAttribute("type", c.patientType.name());
             k.setAttribute("firstResponder", c.firstResponder);
+            if (!c.incident.isEmpty()) k.setAttribute("incident", c.incident);
 
             Element p = child(d, k, "patient");
             p.setAttribute("roster", c.rosterId); p.setAttribute("name", c.name); p.setAttribute("unit", c.unit);
@@ -116,6 +117,7 @@ public final class CotCodec {
             c.precedence = en(Tccc.Precedence.class, k.getAttribute("precedence"), Tccc.Precedence.ROUTINE);
             c.patientType = en(Tccc.PatientType.class, k.getAttribute("type"), Tccc.PatientType.AMBULATORY);
             c.firstResponder = k.getAttribute("firstResponder");
+            c.incident = k.getAttribute("incident").trim();
             Element p = first(k, "patient");
             if (p != null) {
                 c.rosterId = p.getAttribute("roster"); c.name = p.getAttribute("name"); c.unit = p.getAttribute("unit");

@@ -10,4 +10,11 @@
         android:title="@string/language"
         android:summary="@string/language_note" />
 
+    <!-- Same key as ListFilter.KEY_INCIDENT. -->
+    <com.atakmap.android.gui.PanEditTextPreference
+        android:key="casualtykit.incident"
+        android:defaultValue=""
+        android:title="@string/incident_current"
+        android:summary="@string/incident_note" />
+
 </PreferenceScreen>

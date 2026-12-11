@@ -380,4 +380,16 @@
     <string name="deceased_heading">死亡</string>
     <string name="hide_deceased">隱藏死亡（黑卡）</string>
     <string name="deceased_hidden">另有 %1$d 位死亡（已隱藏），點此顯示</string>
+    <string name="incident_current">目前事故</string>
+    <string name="hint_incident">事故（災害、演習或任務）</string>
+    <string name="incident_note">新建立的傷患卡會套用這個事故；除非篩選選擇全部事故，清單只顯示這個事故。所有裝置仍會收到全部的傷患卡，事故只是標籤，不是存取控制。</string>
+    <string name="incident_saved">已儲存事故</string>
+    <string name="incident_line">事故：%1$s</string>
+    <string name="incident_none">未指定事故</string>
+    <string name="incident_sub">%1$s · %2$s</string>
+    <string name="incident_sub_all">%1$s · 全部事故（目前：%2$s）</string>
+    <string name="filter_incident">事故</string>
+    <string name="filter_incident_this">本事故（%1$s）</string>
+    <string name="filter_incident_all">全部事故</string>
+    <string name="filter_incident_unset">尚未設定目前事故（請到設定）</string>
 </resources>

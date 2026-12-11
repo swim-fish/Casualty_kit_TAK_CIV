@@ -14,6 +14,10 @@
   listed last under their own heading, counted in the title, and a hidden count shows when they are
   hidden. Only the screen is
   filtered; the choice is kept on the device.
+- Incident: a current incident is set in Settings (or under ATAK Settings); new cards take it and
+  keep it. The list shows the current incident by default and all incidents on request; cards of
+  another incident are tagged in the list, and cards without one are always shown. It is a label,
+  not access control: every device still receives every card.
 - CasualtyKit has a page under ATAK Settings > Tool Preferences with the language choice.
 - 9-line: Line 3 now writes `urgent_surgical` and `convenience` as ATAK 5 does, instead of folding B
   into `urgent` and E into `routine`, so the stock 9-line form shows all five categories. Reading a

@@ -15,7 +15,7 @@ This is the contract shared by the ATAK and WinTAK plugins. Both must read and w
 
 | Element | Attributes |
 |---|---|
-| `__casualtykit` | `v`, `rev`, `updated` (epoch ms), `editor`, `status`, `precedence`, `type`, `firstResponder` |
+| `__casualtykit` | `v`, `rev`, `updated` (epoch ms), `editor`, `status`, `precedence`, `type`, `firstResponder`, optional `incident` |
 | `patient` | `roster`, `name`, `unit`, `nationality`, `allergies`, `blood` |
 | `injury` | `time` (epoch ms), `moi` (comma list), `moiOther`, optional `tbsa`; children `wound loc kind` with optional `view` (`FRONT` or `BACK`), `x`, `y`, and for burns `pct`, `depth` |
 | `vitals` (repeated) | `time`, optional `pulse sys dia rr spo2 pain avpu src` |
@@ -31,6 +31,14 @@ greater `editor` string. Every device applies the same rule, so all devices conv
 100 wide by 220 high (see `BodyMap` in `core/`). The front view is drawn facing the casualty, so the
 casualty's right side is at low `x`; the back view is mirrored. A reader that does not know these
 attributes ignores them, and a wound without them is simply not drawn on the diagram.
+
+### Incident
+
+Added in plugin v0.6. `incident` on `__casualtykit` names the incident (a disaster, an exercise or a
+mission) the card belongs to. It is free text, set when the card is created and not changed
+afterwards; it is left out when none was set. It only labels the card for filtering the list: every
+device that receives the event still gets the card. Readers trim it; versions before 0.6 drop it when
+they save the card again.
 
 ### Burns
 

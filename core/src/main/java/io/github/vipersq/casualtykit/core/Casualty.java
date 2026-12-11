@@ -14,6 +14,11 @@ public class Casualty {
     public long updated;
     /** Callsign / UID of the device that made the last edit. */
     public String editor = "";
+    /**
+     * Incident (a disaster, an exercise or a mission) the card belongs to, set when the card is
+     * created; empty when none was set. A label for filtering the list, not access control.
+     */
+    public String incident = "";
 
     public double lat, lon;
     public double hae = Double.NaN;

@@ -116,7 +116,10 @@ class Ui {
         top.setGravity(Gravity.CENTER_VERTICAL);
         int dead = 0;
         for (Casualty c : all) if (c.status.isDead()) dead++;
-        top.addView(header(s(R.string.casualties), dead == 0 ? s(R.string.recorded, all.size()) : s(R.string.recorded_with_dead, all.size(), dead)),
+        String sub = dead == 0 ? s(R.string.recorded, all.size()) : s(R.string.recorded_with_dead, all.size(), dead);
+        String cur = ListFilter.incident();
+        if (!cur.isEmpty()) sub = s(ListFilter.allIncidents() ? R.string.incident_sub_all : R.string.incident_sub, sub, cur);
+        top.addView(header(s(R.string.casualties), sub),
                 new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1));
         if (!all.isEmpty()) top.addView(filterButton(), new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT));
         col.addView(top);
@@ -161,7 +164,7 @@ class Ui {
                 col.addView(listRow(c));
                 shown++;
             }
-            if (ListFilter.active()) col.addView(text(shown == 0 ? s(R.string.filter_none_match, all.size())
+            if (ListFilter.active() || shown < all.size()) col.addView(text(shown == 0 ? s(R.string.filter_none_match, all.size())
                     : s(R.string.filter_showing, shown, all.size()), 13, false, Style.MUTED), margins(2, 0, 0, 6));
             // Hidden dead are always counted on screen, and one tap shows them again.
             int hiddenDead = 0;
@@ -192,8 +195,22 @@ class Ui {
         LinearLayout l = new LinearLayout(dc);
         l.setOrientation(LinearLayout.VERTICAL);
         l.setPadding(px(16), px(8), px(16), px(8));
+        final String cur = ListFilter.incident();
+        TextView incLabel = new TextView(dc);
+        incLabel.setText(s(R.string.filter_incident));
+        l.addView(incLabel);
+        final RadioGroup inc = new RadioGroup(dc);
+        final RadioButton incThis = new RadioButton(dc), incAll = new RadioButton(dc);
+        incThis.setId(View.generateViewId()); incAll.setId(View.generateViewId());
+        incThis.setText(cur.isEmpty() ? s(R.string.filter_incident_unset) : s(R.string.filter_incident_this, cur));
+        incAll.setText(s(R.string.filter_incident_all));
+        incThis.setEnabled(!cur.isEmpty()); incAll.setEnabled(!cur.isEmpty());
+        inc.addView(incThis); inc.addView(incAll);
+        inc.check(ListFilter.allIncidents() || cur.isEmpty() ? incAll.getId() : incThis.getId());
+        l.addView(inc);
         TextView colourLabel = new TextView(dc);
         colourLabel.setText(s(R.string.filter_colour));
+        colourLabel.setPadding(0, px(8), 0, 0);
         l.addView(colourLabel);
         final RadioGroup colour = new RadioGroup(dc);
         int[] names = { R.string.filter_all, R.string.filter_red, R.string.filter_amber, R.string.filter_green };
@@ -229,6 +246,7 @@ class Ui {
                     ListFilter.setHideRequested(false);
                     ListFilter.setHideEvacuated(false);
                     ListFilter.setHideDeceased(false);
+                    ListFilter.setAllIncidents(true);
                     showList();
                 })
                 .setPositiveButton(s(R.string.ok), (d, w) -> {
@@ -236,6 +254,7 @@ class Ui {
                     ListFilter.setHideRequested(req.isChecked());
                     ListFilter.setHideEvacuated(evac.isChecked());
                     ListFilter.setHideDeceased(deadBox.isChecked());
+                    if (!cur.isEmpty()) ListFilter.setAllIncidents(inc.getCheckedRadioButtonId() == incAll.getId());
                     showList();
                 })
                 .show();
@@ -258,6 +277,19 @@ class Ui {
         }));
         lang.addView(text(s(R.string.language_note), 12, false, Style.MUTED));
         col.addView(lang);
+
+        LinearLayout incCard = card(s(R.string.incident_current));
+        final EditText inc = edit(s(R.string.hint_incident), ListFilter.incident(), TEXT);
+        incCard.addView(inc);
+        incCard.addView(text(s(R.string.incident_note), 12, false, Style.MUTED));
+        incCard.addView(secondary(s(R.string.save_short), () -> {
+            ListFilter.setIncident(str(inc));
+            // A newly set incident starts with the list limited to it.
+            ListFilter.setAllIncidents(false);
+            toast(s(R.string.incident_saved));
+            showSettings();
+        }), margins(0, 6, 0, 0));
+        col.addView(incCard);
     }
 
     // ------------------------------------------------------------------ labels
@@ -333,6 +365,9 @@ class Ui {
         final Treatment tq = c.earliestTourniquet();
         final TextView tqChip = tq == null ? null : chip("", Style.AMBER);
         if (tqChip != null) chips.addView(tqChip, chipParams());
+        String cur = ListFilter.incident();
+        if (!c.incident.isEmpty() && !c.incident.equals(cur)) chips.addView(chip(c.incident, Style.GREY), chipParams());
+        else if (c.incident.isEmpty() && !cur.isEmpty()) chips.addView(chip(s(R.string.incident_none), Style.GREY), chipParams());
         if (!c.injuries.isEmpty()) chips.addView(chip(res.getQuantityString(R.plurals.injury_count, c.injuries.size(), c.injuries.size()), Style.BLUE), chipParams());
         body.addView(chips, margins(0, 4, 0, 0));
         Runnable clock = () -> {
@@ -359,6 +394,7 @@ class Ui {
         c.lat = p[0]; c.lon = p[1];
         c.timeOfInjury = System.currentTimeMillis();
         c.firstResponder = repo.callsign();
+        c.incident = ListFilter.incident();
         c.rev = 0;
         showCard(c, true);
     }
@@ -382,6 +418,10 @@ class Ui {
         final EditText allergies = edit(s(R.string.hint_allergies), c.allergies, TEXT);
         final EditText blood = edit(s(R.string.hint_blood), c.bloodType, CAPS);
         id.addView(roster); id.addView(row(name, unit)); id.addView(row(allergies, blood));
+        // The incident is chosen when the card is created and is fixed afterwards.
+        final EditText incident = isNew ? edit(s(R.string.hint_incident), c.incident, TEXT) : null;
+        if (incident != null) id.addView(incident);
+        else id.addView(text(s(R.string.incident_line, c.incident.isEmpty() ? s(R.string.incident_none) : c.incident), 13, false, Style.MUTED), margins(2, 6, 0, 0));
         col.addView(id);
 
         // --- evacuation
@@ -591,6 +631,7 @@ class Ui {
         final Runnable apply = () -> {
             c.rosterId = str(roster); c.name = str(name); c.unit = str(unit); c.allergies = str(allergies); c.bloodType = str(blood);
             c.mechanismOther = str(moiOther); c.notes = str(notes); c.firstResponder = str(responder);
+            if (incident != null) c.incident = str(incident);
         };
         col.addView(row(
                 primary(s(R.string.save_send), () -> {

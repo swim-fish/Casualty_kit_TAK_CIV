@@ -77,5 +77,7 @@ Select *Requests* to list every 9-line on the map, newest first, including those
 #tak-slide[
   = Settings
 
+*Settings* also holds the *Current incident* (a disaster, an exercise or a mission). New cards take it, and a card keeps its incident afterwards. The list shows the current incident; under *Filter* choose *All incidents* to see every card. Cards from another incident are tagged with its name, and cards without an incident are always shown. Every device still receives every card: the incident is a label, not access control.
+
 *Settings* sets the language: follow ATAK, English or Chinese (Taiwan). The same choice is under ATAK Settings > Tool Preferences > CasualtyKit. The text on cards and in the data sent to other devices stays in English.
 ]

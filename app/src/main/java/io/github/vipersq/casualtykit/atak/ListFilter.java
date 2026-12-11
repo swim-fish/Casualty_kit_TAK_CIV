@@ -21,7 +21,10 @@ final class ListFilter {
     private static final String KEY_COLOUR = "casualtykit.filter.colour",
             KEY_HIDE_REQUESTED = "casualtykit.filter.hideRequested",
             KEY_HIDE_EVACUATED = "casualtykit.filter.hideEvacuated",
-            KEY_HIDE_DECEASED = "casualtykit.filter.hideDeceased";
+            KEY_HIDE_DECEASED = "casualtykit.filter.hideDeceased",
+            KEY_ALL_INCIDENTS = "casualtykit.filter.allIncidents";
+    /** Same key as the ATAK settings page (casualtykit_preferences.xml). */
+    static final String KEY_INCIDENT = "casualtykit.incident";
 
     private static SharedPreferences prefs() {
         return PreferenceManager.getDefaultSharedPreferences(MapView.getMapView().getContext());
@@ -38,6 +41,25 @@ final class ListFilter {
     static boolean hideDeceased() { return prefs().getBoolean(KEY_HIDE_DECEASED, false); }
     static void setHideDeceased(boolean on) { prefs().edit().putBoolean(KEY_HIDE_DECEASED, on).apply(); }
 
+    /** This device's current incident; new cards take it. Empty when none is set. */
+    static String incident() {
+        String s = prefs().getString(KEY_INCIDENT, "");
+        return s == null ? "" : s.trim();
+    }
+    static void setIncident(String s) { prefs().edit().putString(KEY_INCIDENT, s == null ? "" : s.trim()).apply(); }
+    /** The list shows every incident instead of the current one. */
+    static boolean allIncidents() { return prefs().getBoolean(KEY_ALL_INCIDENTS, false); }
+    static void setAllIncidents(boolean on) { prefs().edit().putBoolean(KEY_ALL_INCIDENTS, on).apply(); }
+
+    /**
+     * True when the card belongs to another incident and the list is limited to the current one.
+     * Cards without an incident are never hidden this way, so nothing disappears by accident.
+     */
+    static boolean otherIncident(Casualty c) {
+        String cur = incident();
+        return !cur.isEmpty() && !c.incident.isEmpty() && !c.incident.equals(cur);
+    }
+
     static int group(Tccc.Precedence p) {
         switch (p) {
             case URGENT: case URGENT_SURGICAL: return RED;
@@ -50,6 +72,7 @@ final class ListFilter {
 
     /** Whether the other filters let a casualty through; {@code hideDead} decides the deceased switch. */
     static boolean shows(Casualty c, boolean hideDead) {
+        if (!allIncidents() && otherIncident(c)) return false;
         int g = colour();
         if (g != ALL && group(c.precedence) != g) return false;
         if (hideRequested() && c.status == Tccc.Status.EVAC_REQUESTED) return false;
