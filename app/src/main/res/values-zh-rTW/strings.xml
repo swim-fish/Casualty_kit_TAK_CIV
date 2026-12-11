@@ -71,7 +71,7 @@
     <string name="add_injury_without_diagram">+ 不用人體圖新增傷勢</string>
     <string name="add_injury">新增傷勢</string>
     <string name="hint_injury_location">部位（例如左大腿）</string>
-    <string name="hint_injury_type_example">類型（例如槍傷、灼傷、骨折）</string>
+    <string name="hint_injury_type_example">類型（例如槍傷、燒燙傷、骨折）</string>
     <string name="injury_summary">%2$s %1$s</string>
     <string name="section_signs">症狀與徵象</string>
     <string name="no_vitals_dot">尚無生命徵象紀錄。</string>
@@ -236,7 +236,7 @@
     <string-array name="mechanism_labels">
         <item>砲擊</item>
         <item>鈍性外傷</item>
-        <item>灼傷</item>
+        <item>燒燙傷</item>
         <item>墜落</item>
         <item>手榴彈</item>
         <item>槍傷</item>
@@ -278,7 +278,7 @@
         <item>槍傷</item>
         <item>爆震／破片傷</item>
         <item>穿刺傷</item>
-        <item>灼傷</item>
+        <item>燒燙傷</item>
         <item>肢體斷離</item>
         <item>骨折</item>
         <item>撕裂傷</item>
@@ -316,4 +316,50 @@
         <item>抗生素</item>
         <item>戰傷藥包</item>
     </string-array>
+    <!-- burns -->
+    <string name="burn_type">%1$s %2$s%% %3$s</string>
+    <string name="burn_title">燒燙傷：%1$s</string>
+    <string name="burn_title_max">燒燙傷：%1$s（最多 %2$s%%）</string>
+    <string name="hint_burn_pct">占全身的百分比</string>
+    <string name="burn_whole">整區</string>
+    <string name="burn_depth">深度（可不填）</string>
+    <string name="save_short">儲存</string>
+    <string name="remove">移除</string>
+    <string name="tbsa_button">燒燙傷面積（TBSA）</string>
+    <string name="tbsa_title">燒燙傷總面積</string>
+    <string name="tbsa_note">直接輸入燒燙傷面積，例如以手掌法估算（傷患的手掌連同手指約為 1%%）。輸入值會取代已標記燒燙傷的合計（目前 %1$s%%）。表淺燒燙傷不計入。</string>
+    <string name="tbsa_use_sum">改用合計</string>
+    <string name="tbsa_total">燒燙傷面積 %1$s%% TBSA（成人）</string>
+    <string name="tbsa_estimate">燒燙傷面積 %1$s%% TBSA（成人，估計值）</string>
+    <string name="tbsa_part">%1$s %2$s</string>
+    <string name="tbsa_marked_sum">已標記的燒燙傷合計 %1$s%%</string>
+    <string name="depth_unknown_short">深度未記錄</string>
+    <string-array name="burn_depth_labels">
+        <item>表淺</item>
+        <item>部分皮層</item>
+        <item>全層</item>
+    </string-array>
+    <string-array name="burn_depth_choices">
+        <item>未記錄</item>
+        <item>表淺（一度），不計入</item>
+        <item>部分皮層（二度）</item>
+        <item>全層（三度）</item>
+    </string-array>
+    <string name="prefs_summary">CasualtyKit 的語言與其他設定</string>
+    <string-array name="language_entries">
+        <item>跟隨 ATAK</item>
+        <item>English</item>
+        <item>中文（臺灣正體）</item>
+    </string-array>
+    <string name="mode_all_injuries">全部傷勢</string>
+    <string name="mode_burns">燒燙傷</string>
+    <string name="tap_body_burn">點選部位以標記或編輯燒燙傷，各部位會顯示占全身的百分比。</string>
+    <string name="no_burns">尚未標記燒燙傷。</string>
+    <string-array name="burn_depth_short">
+        <item>表淺</item>
+        <item>部分皮層</item>
+        <item>全層</item>
+    </string-array>
+    <string name="tbsa_breakdown">（%1$s）</string>
+    <string name="tbsa_separator">、</string>
 </resources>

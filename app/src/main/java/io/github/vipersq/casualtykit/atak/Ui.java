@@ -15,6 +15,8 @@ import android.widget.CheckBox;
 import android.widget.EditText;
 import android.widget.FrameLayout;
 import android.widget.LinearLayout;
+import android.widget.RadioButton;
+import android.widget.RadioGroup;
 import android.widget.ScrollView;
 import android.widget.TextView;
 import android.widget.Toast;
@@ -30,6 +32,7 @@ import java.util.List;
 import java.util.Locale;
 
 import io.github.vipersq.casualtykit.core.BodyMap;
+import io.github.vipersq.casualtykit.core.Burns;
 import io.github.vipersq.casualtykit.core.Casualty;
 import io.github.vipersq.casualtykit.core.CotCodec;
 import io.github.vipersq.casualtykit.core.Injury;
@@ -47,6 +50,7 @@ class Ui {
     private static final int TEXT = InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_CAP_SENTENCES;
     private static final int CAPS = InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_CAP_CHARACTERS;
     private static final int NUM = InputType.TYPE_CLASS_NUMBER;
+    private static final int DECIMAL = InputType.TYPE_CLASS_NUMBER | InputType.TYPE_NUMBER_FLAG_DECIMAL;
     private static final long TICK_MS = 30_000L;
     private static final String[] INJURY_TYPES = { "GSW", "Blast / fragmentation", "Penetrating", "Burn", "Amputation",
             "Fracture", "Laceration", "Blunt trauma", "Other..." };
@@ -71,7 +75,11 @@ class Ui {
     private final float dp;
     /** Strings in the language chosen in the settings; see {@link Lang}. */
     private Resources res;
+    /** Language tag {@link #res} was loaded for. */
+    private String resTag = "";
     private boolean listVisible;
+    /** Injury diagram shows burns only; kept while the pane is open so it survives redraws. */
+    private boolean burnMode;
     /** True while the 9-line request list is on screen, so it can follow changes on the map. */
     private boolean requestsVisible;
     /** Updaters for the elapsed-time labels on the visible screen; run every {@link #TICK_MS}. */
@@ -91,6 +99,7 @@ class Ui {
         this.repo = repo;
         this.dp = pluginContext.getResources().getDisplayMetrics().density;
         this.res = Lang.resources(pluginContext);
+        this.resTag = Lang.tag();
         repo.onRemoteChange = () -> { if (listVisible) showList(); };
         repo.onRequestsChange = () -> { if (requestsVisible) showRequests(); else if (listVisible) showList(); };
     }
@@ -151,6 +160,7 @@ class Ui {
         lang.addView(picker(s(R.string.language), names, Lang.index(), i -> {
             Lang.set(Lang.TAGS[i]);
             res = Lang.resources(ctx);
+            resTag = Lang.tag();
             toast(s(R.string.language_changed));
             showSettings();
         }));
@@ -189,7 +199,10 @@ class Ui {
         return loc;
     }
     private String injuryLabel(Injury i) {
-        return s(R.string.injury_summary, fromList(i.type, INJURY_TYPES, R.array.injury_type_labels), place(i.location)).trim();
+        String type = fromList(i.type, INJURY_TYPES, R.array.injury_type_labels);
+        if (i.isBurn() && i.burnPct >= 0)
+            type = s(R.string.burn_type, type, Burns.fmt(i.burnPct), i.burnDepth == null ? "" : label(R.array.burn_depth_labels, i.burnDepth)).trim();
+        return s(R.string.injury_summary, type, place(i.location)).trim();
     }
     private String treatmentLabel(Treatment t) {
         String detail = fromList(t.detail, TQ_SITES, R.array.tq_site_labels);
@@ -317,7 +330,17 @@ class Ui {
 
         // --- injuries on the body diagram
         LinearLayout inj = card(s(R.string.section_injuries));
-        inj.addView(text(s(R.string.tap_body), 12, false, Style.MUTED));
+        // Two views of the same diagram: all injuries, or burns only with their area.
+        LinearLayout modeRow = new LinearLayout(ctx);
+        final Button[] modeBtn = new Button[2];
+        final Runnable[] setMode = new Runnable[1];
+        modeBtn[0] = button(s(R.string.mode_all_injuries), Style.CARD, Style.GREY, Style.TEXT, () -> { burnMode = false; setMode[0].run(); });
+        modeBtn[1] = button(s(R.string.mode_burns), Style.CARD, Style.GREY, Style.TEXT, () -> { burnMode = true; setMode[0].run(); });
+        modeRow.addView(modeBtn[0], new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1));
+        modeRow.addView(modeBtn[1], new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1));
+        inj.addView(modeRow);
+        final TextView tapHint = text(s(R.string.tap_body), 12, false, Style.MUTED);
+        inj.addView(tapHint);
         final BodyMapView body = new BodyMapView(ctx);
         body.setInjuries(c.injuries);
         body.setLabels(s(R.string.diagram_front), s(R.string.diagram_back), s(R.string.diagram_right), s(R.string.diagram_left));
@@ -327,9 +350,19 @@ class Ui {
         final Runnable[] drawInj = new Runnable[1];
         drawInj[0] = () -> {
             injBox.removeAllViews();
+            Burns.Total bt = Burns.of(c);
+            if (bt.any()) injBox.addView(text(tbsaText(bt), 14, true, Style.TEXT));
+            if (burnMode) {
+                injBox.addView(burnLegend());
+                if (!bt.any()) injBox.addView(text(s(R.string.no_burns), 13, false, Style.MUTED));
+            }
             for (int n = 0; n < c.injuries.size(); n++) {
                 final Injury i = c.injuries.get(n);
-                injBox.addView(removable((n + 1) + ".  " + injuryLabel(i), () -> { c.injuries.remove(i); drawInj[0].run(); }));
+                if (burnMode && !i.isBurn()) continue;
+                View row = removable(burnMode ? injuryLabel(i) : (n + 1) + ".  " + injuryLabel(i), () -> { c.injuries.remove(i); drawInj[0].run(); });
+                // In the burn view a row opens the same dialog as tapping its region.
+                if (burnMode) row.setOnClickListener(v -> burnDialog(c, i.location, i.view, i.x, i.y, drawInj[0]));
+                injBox.addView(row);
             }
             body.invalidate();
         };
@@ -337,8 +370,12 @@ class Ui {
         final String[] injuryChoices = new String[INJURY_TYPES.length];
         System.arraycopy(arr(R.array.injury_type_labels), 0, injuryChoices, 0, INJURY_TYPES.length - 1);
         injuryChoices[INJURY_TYPES.length - 1] = s(R.string.other_ellipsis);
-        body.setListener((view, region, nx, ny) -> choose(place(region.name), injuryChoices, k -> {
-            if (k < INJURY_TYPES.length - 1) {
+        body.setListener((view, region, nx, ny) -> {
+            if (burnMode) { burnDialog(c, region.name, view, nx, ny, drawInj[0]); return; }
+            choose(place(region.name), injuryChoices, k -> {
+            if (Burns.TYPE.equals(INJURY_TYPES[k])) {
+                burnDialog(c, region.name, view, nx, ny, drawInj[0]);
+            } else if (k < INJURY_TYPES.length - 1) {
                 c.injuries.add(new Injury(region.name, INJURY_TYPES[k]).at(view, nx, ny));
                 drawInj[0].run();
             } else {
@@ -348,12 +385,29 @@ class Ui {
                     drawInj[0].run();
                 });
             }
-        }));
-        inj.addView(secondary(s(R.string.add_injury_without_diagram), () -> form(s(R.string.add_injury),
+            });
+        });
+        final Button tbsaBtn = secondary(s(R.string.tbsa_button), () -> tbsaDialog(c, drawInj[0]));
+        inj.addView(tbsaBtn);
+        final Button addFree = secondary(s(R.string.add_injury_without_diagram), () -> form(s(R.string.add_injury),
                 new String[] { s(R.string.hint_injury_location), s(R.string.hint_injury_type_example) }, new int[] { TEXT, TEXT }, v -> {
                     if (v[0].isEmpty() && v[1].isEmpty()) return;
                     c.injuries.add(new Injury(v[0], v[1])); drawInj[0].run();
-                })));
+                }));
+        inj.addView(addFree);
+        setMode[0] = () -> {
+            for (int k = 0; k < 2; k++) {
+                boolean on = (k == 1) == burnMode;
+                modeBtn[k].setBackground(Style.pressable(on ? Style.BLUE : Style.CARD, on ? 0 : Style.GREY, px(8), on ? 0 : px(1)));
+                modeBtn[k].setTextColor(on ? Style.on(Style.BLUE) : Style.TEXT);
+            }
+            tapHint.setText(s(burnMode ? R.string.tap_body_burn : R.string.tap_body));
+            body.setBurnMode(burnMode);
+            tbsaBtn.setVisibility(burnMode ? View.VISIBLE : View.GONE);
+            addFree.setVisibility(burnMode ? View.GONE : View.VISIBLE);
+            drawInj[0].run();
+        };
+        setMode[0].run();
         col.addView(inj);
 
         // --- vitals
@@ -495,6 +549,109 @@ class Ui {
     interface VitalsCb { void on(Vitals v); }
 
     /** One dialog for a full set of vitals; AVPU is a button that steps through the four levels. */
+    /** "Burned area 23% TBSA (adult)" with the depth split, or the direct estimate and the marked sum. */
+    private String tbsaText(Burns.Total t) {
+        StringBuilder sb = new StringBuilder(s(t.isEstimate() ? R.string.tbsa_estimate : R.string.tbsa_total, Burns.fmt(t.tbsa())));
+        StringBuilder parts = new StringBuilder();
+        Tccc.BurnDepth[] d = { Tccc.BurnDepth.PARTIAL, Tccc.BurnDepth.FULL, null };
+        double[] v = { t.partial, t.full, t.unassessed };
+        for (int i = 0; i < d.length; i++) {
+            if (v[i] <= 0) continue;
+            if (parts.length() > 0) parts.append(s(R.string.tbsa_separator));
+            parts.append(s(R.string.tbsa_part, d[i] == null ? s(R.string.depth_unknown_short) : label(R.array.burn_depth_short, d[i]), Burns.fmt(v[i])));
+        }
+        if (parts.length() > 0) sb.append(s(R.string.tbsa_breakdown, parts.toString()));
+        if (t.isEstimate() && t.sum() > 0) sb.append("\n").append(s(R.string.tbsa_marked_sum, Burns.fmt(t.sum())));
+        return sb.toString();
+    }
+
+    /** Area and optional depth of the burn on one region; tapping a burned region again edits it. */
+    private void burnDialog(final Casualty c, final String region, final String view, final float nx, final float ny, final Runnable redraw) {
+        Context dc = dialogContext();
+        final Injury existing = Burns.find(c, region);
+        final double max = Burns.regionMax(region);
+        LinearLayout l = new LinearLayout(dc);
+        l.setOrientation(LinearLayout.VERTICAL);
+        l.setPadding(px(16), px(8), px(16), px(8));
+        final EditText pct = new EditText(dc);
+        pct.setHint(s(R.string.hint_burn_pct));
+        pct.setInputType(DECIMAL);
+        if (existing != null && existing.burnPct >= 0) pct.setText(Burns.fmt(existing.burnPct));
+        LinearLayout extent = new LinearLayout(dc);
+        extent.setOrientation(LinearLayout.HORIZONTAL);
+        String[] names = { s(R.string.burn_whole), "1/2", "1/4" };
+        double[] frac = { 1, 0.5, 0.25 };
+        for (int i = 0; i < names.length; i++) {
+            final double f = frac[i];
+            Button b = new Button(dc);
+            b.setText(names[i]);
+            b.setEnabled(!Double.isNaN(max));
+            b.setOnClickListener(v -> pct.setText(Burns.fmt(max * f)));
+            extent.addView(b, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1));
+        }
+        l.addView(extent);
+        l.addView(pct);
+        TextView depthLabel = new TextView(dc);
+        depthLabel.setText(s(R.string.burn_depth));
+        depthLabel.setPadding(0, px(8), 0, 0);
+        l.addView(depthLabel);
+        final RadioGroup depth = new RadioGroup(dc);
+        String[] depthNames = arr(R.array.burn_depth_choices);
+        final Tccc.BurnDepth[] depthValues = { null, Tccc.BurnDepth.SUPERFICIAL, Tccc.BurnDepth.PARTIAL, Tccc.BurnDepth.FULL };
+        final int[] ids = new int[depthValues.length];
+        for (int i = 0; i < depthValues.length; i++) {
+            RadioButton rb = new RadioButton(dc);
+            ids[i] = View.generateViewId();
+            rb.setId(ids[i]);
+            rb.setText(depthNames[i]);
+            depth.addView(rb);
+        }
+        depth.check(ids[existing == null || existing.burnDepth == null ? 0 : existing.burnDepth.ordinal() + 1]);
+        l.addView(depth);
+        ScrollView sv = new ScrollView(dc);
+        sv.addView(l);
+        AlertDialog.Builder b = new AlertDialog.Builder(dc)
+                .setTitle(Double.isNaN(max) ? s(R.string.burn_title, place(region)) : s(R.string.burn_title_max, place(region), Burns.fmt(max)))
+                .setView(sv)
+                .setNegativeButton(s(R.string.cancel), null)
+                .setPositiveButton(s(R.string.save_short), (d, w) -> {
+                    double v;
+                    try { v = Double.parseDouble(str(pct).replace(',', '.')); } catch (NumberFormatException x) { v = Double.isNaN(max) ? -1 : max; }
+                    Injury i = existing;
+                    if (i == null) { i = new Injury(region, Burns.TYPE).at(view, nx, ny); c.injuries.add(i); }
+                    i.burnPct = v < 0 ? -1 : Burns.clamp(region, v);
+                    i.burnDepth = null;
+                    for (int k = 0; k < ids.length; k++) if (ids[k] == depth.getCheckedRadioButtonId()) i.burnDepth = depthValues[k];
+                    redraw.run();
+                });
+        if (existing != null) b.setNeutralButton(s(R.string.remove), (d, w) -> { c.injuries.remove(existing); redraw.run(); });
+        b.show();
+    }
+
+    /** Total burned area entered directly, e.g. by the palm method; empty falls back to the sum of marked burns. */
+    private void tbsaDialog(final Casualty c, final Runnable redraw) {
+        Context dc = dialogContext();
+        LinearLayout l = new LinearLayout(dc);
+        l.setOrientation(LinearLayout.VERTICAL);
+        l.setPadding(px(16), px(8), px(16), px(8));
+        TextView note = new TextView(dc);
+        note.setText(s(R.string.tbsa_note, Burns.fmt(Burns.of(c).sum())));
+        l.addView(note);
+        final EditText pct = new EditText(dc);
+        pct.setHint(s(R.string.hint_burn_pct));
+        pct.setInputType(DECIMAL);
+        if (c.tbsaEstimate >= 0) pct.setText(Burns.fmt(c.tbsaEstimate));
+        l.addView(pct);
+        new AlertDialog.Builder(dc).setTitle(s(R.string.tbsa_title)).setView(l)
+                .setNegativeButton(s(R.string.cancel), null)
+                .setNeutralButton(s(R.string.tbsa_use_sum), (d, w) -> { c.tbsaEstimate = -1; redraw.run(); })
+                .setPositiveButton(s(R.string.save_short), (d, w) -> {
+                    try { c.tbsaEstimate = Math.max(0, Math.min(100, Double.parseDouble(str(pct).replace(',', '.')))); }
+                    catch (NumberFormatException x) { c.tbsaEstimate = -1; }
+                    redraw.run();
+                }).show();
+    }
+
     private void vitalsDialog(final VitalsCb cb) {
         Context dc = dialogContext();
         LinearLayout l = new LinearLayout(dc);
@@ -770,6 +927,8 @@ class Ui {
     private Context dialogContext() { return MapView.getMapView().getContext(); }
 
     private LinearLayout screen() {
+        // The language can also be changed under ATAK Settings while the pane is closed.
+        if (!Lang.tag().equals(resTag)) { resTag = Lang.tag(); res = Lang.resources(ctx); }
         listVisible = false;
         requestsVisible = false;
         clocks.clear();
@@ -898,6 +1057,34 @@ class Ui {
         CheckBox c = new CheckBox(ctx);
         c.setText(label); c.setChecked(on); c.setTextColor(Style.TEXT); c.setTextSize(13);
         return c;
+    }
+
+    /** Colour key for burn depths, as shaded on the diagram. */
+    private View burnLegend() {
+        // Two rows of two so the key fits a narrow pane without breaking words.
+        LinearLayout col = column();
+        String[] names = arr(R.array.burn_depth_labels);
+        Tccc.BurnDepth[] order = { Tccc.BurnDepth.SUPERFICIAL, Tccc.BurnDepth.PARTIAL, Tccc.BurnDepth.FULL, null };
+        LinearLayout row = null;
+        for (int k = 0; k < order.length; k++) {
+            if (k % 2 == 0) {
+                row = new LinearLayout(ctx);
+                row.setOrientation(LinearLayout.HORIZONTAL);
+                row.setGravity(Gravity.CENTER_VERTICAL);
+                col.addView(row, margins(0, 2, 0, 2));
+            }
+            Tccc.BurnDepth d = order[k];
+            LinearLayout item = new LinearLayout(ctx);
+            item.setGravity(Gravity.CENTER_VERTICAL);
+            View sw = new View(ctx);
+            sw.setBackground(Style.pressable(BodyMapView.burnColour(d), 0, px(3), 0));
+            LinearLayout.LayoutParams sp = new LinearLayout.LayoutParams(px(14), px(14));
+            sp.setMargins(0, 0, px(6), 0);
+            item.addView(sw, sp);
+            item.addView(text(d == null ? s(R.string.depth_unknown_short) : names[d.ordinal()], 12, false, Style.MUTED));
+            row.addView(item, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1));
+        }
+        return col;
     }
 
     private View removable(String s, Runnable onRemove) {

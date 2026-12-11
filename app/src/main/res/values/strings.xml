@@ -328,4 +328,55 @@
         <item>ANTIBIOTIC</item>
         <item>COMBAT-PILL-PACK</item>
     </string-array>
+    <!-- burns -->
+    <string name="burn_type">%1$s %2$s%% %3$s</string>
+    <string name="burn_title">Burn: %1$s</string>
+    <string name="burn_title_max">Burn: %1$s (up to %2$s%%)</string>
+    <string name="hint_burn_pct">Percent of whole body</string>
+    <string name="burn_whole">Whole</string>
+    <string name="burn_depth">Depth (optional)</string>
+    <string name="save_short">Save</string>
+    <string name="remove">Remove</string>
+    <string name="tbsa_button">BURNED AREA (TBSA)</string>
+    <string name="tbsa_title">Total burned area</string>
+    <string name="tbsa_note">Enter the burned area directly, e.g. by the palm method (the casualty\'s palm and fingers are about 1%%). It replaces the sum of the marked burns, now %1$s%%. Superficial burns are not counted.</string>
+    <string name="tbsa_use_sum">Use sum</string>
+    <string name="tbsa_total">Burned area %1$s%% TBSA (adult)</string>
+    <string name="tbsa_estimate">Burned area %1$s%% TBSA (adult, estimate)</string>
+    <string name="tbsa_part">%1$s %2$s</string>
+    <string name="tbsa_marked_sum">Marked burns add up to %1$s%%</string>
+    <string name="depth_unknown_short">depth not recorded</string>
+    <string-array name="burn_depth_labels">
+        <item>superficial</item>
+        <item>partial thickness</item>
+        <item>full thickness</item>
+    </string-array>
+    <string-array name="burn_depth_choices">
+        <item>Not recorded</item>
+        <item>Superficial (1st degree), not counted</item>
+        <item>Partial thickness (2nd degree)</item>
+        <item>Full thickness (3rd degree)</item>
+    </string-array>
+    <string name="prefs_summary">Language and other CasualtyKit settings</string>
+    <string-array name="language_entries">
+        <item>Follow ATAK</item>
+        <item>English</item>
+        <item>中文（臺灣正體）</item>
+    </string-array>
+    <string-array name="language_values" translatable="false">
+        <item></item>
+        <item>en</item>
+        <item>zh-TW</item>
+    </string-array>
+    <string name="mode_all_injuries">All injuries</string>
+    <string name="mode_burns">Burns</string>
+    <string name="tap_body_burn">Tap a region to mark or edit a burn. Each burn shows its share of the whole body.</string>
+    <string name="no_burns">No burns marked.</string>
+    <string-array name="burn_depth_short">
+        <item>SF</item>
+        <item>PT</item>
+        <item>FT</item>
+    </string-array>
+    <string name="tbsa_breakdown">"  (%1$s)"</string>
+    <string name="tbsa_separator">", "</string>
 </resources>

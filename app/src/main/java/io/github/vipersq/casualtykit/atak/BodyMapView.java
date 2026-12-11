@@ -4,6 +4,7 @@ import android.content.Context;
 import android.graphics.Canvas;
 import android.graphics.Paint;
 import android.graphics.Path;
+import android.graphics.RectF;
 import android.graphics.Typeface;
 import android.view.MotionEvent;
 import android.view.View;
@@ -13,6 +14,7 @@ import java.util.ArrayList;
 import java.util.List;
 
 import io.github.vipersq.casualtykit.core.BodyMap;
+import io.github.vipersq.casualtykit.core.Burns;
 import io.github.vipersq.casualtykit.core.Injury;
 
 /**
@@ -30,11 +32,15 @@ class BodyMapView extends View {
             text = new Paint(Paint.ANTI_ALIAS_FLAG), marker = new Paint(Paint.ANTI_ALIAS_FLAG),
             markerRing = new Paint(Paint.ANTI_ALIAS_FLAG), markerText = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final Paint guide = new Paint(Paint.ANTI_ALIAS_FLAG), guideFill = new Paint(Paint.ANTI_ALIAS_FLAG);
+    private final Paint pillFill = new Paint(Paint.ANTI_ALIAS_FLAG);
+    private final RectF pill = new RectF();
     private Path[] frontPaths, backPaths;
     private final float density;
     private final int touchSlop;
     private List<Injury> injuries = new ArrayList<>();
     private Listener listener;
+    /** Burn view: only burns are marked, each with its share of the body instead of a number. */
+    private boolean burnMode;
     private String pressedView;
     private BodyMap.Region pressedRegion;
     private float downX, downY;
@@ -67,12 +73,15 @@ class BodyMapView extends View {
         markerText.setColor(0xFFFFFFFF);
         markerText.setTextAlign(Paint.Align.CENTER);
         markerText.setTypeface(Typeface.DEFAULT_BOLD);
+        pillFill.setColor(0xE0202630);
     }
 
     void setListener(Listener l) { listener = l; }
 
     /** The list is kept by reference; call {@link #invalidate()} after changing it. */
     void setInjuries(List<Injury> list) { injuries = list; invalidate(); }
+
+    void setBurnMode(boolean on) { burnMode = on; invalidate(); }
 
     @Override
     protected void onMeasure(int widthSpec, int heightSpec) {
@@ -121,6 +130,12 @@ class BodyMapView extends View {
             // Which side of the casualty is on the viewer's left in this view.
             c.drawText(k == 0 ? right : left, ox + 8 * s, oy + 32 * s, text);
             c.drawText(k == 0 ? left : right, ox + 92 * s, oy + 32 * s, text);
+            // Translated side names also get R / L underneath, the letters used on the card and in CoT.
+            if (!"R".equals(right) || !"L".equals(left)) {
+                float dy = text.getTextSize() * 1.15f;
+                c.drawText(k == 0 ? "R" : "L", ox + 8 * s, oy + 32 * s + dy, text);
+                c.drawText(k == 0 ? "L" : "R", ox + 92 * s, oy + 32 * s + dy, text);
+            }
 
             List<BodyMap.Region> regions = BodyMap.regions(view);
             Path[] paths = pathsFor(view);
@@ -128,7 +143,10 @@ class BodyMapView extends View {
             c.translate(ox, oy);
             c.scale(s, s);
             for (int i = 0; i < paths.length; i++) {
-                fill.setColor(regions.get(i) == pressedRegion && view.equals(pressedView) ? Style.BODY_PRESSED : Style.BODY);
+                // Regions are shaded only in the burn view; the injury view marks tapped spots as before.
+                Injury burn = burnMode ? burnOn(regions.get(i).name) : null;
+                fill.setColor(regions.get(i) == pressedRegion && view.equals(pressedView) ? Style.BODY_PRESSED
+                        : burn != null ? burnColour(burn) : Style.BODY);
                 c.drawPath(paths[i], fill);
                 c.drawPath(paths[i], stroke);
             }
@@ -145,12 +163,40 @@ class BodyMapView extends View {
         markerText.setTextSize(rad * 1.15f);
         for (int i = 0; i < injuries.size(); i++) {
             Injury in = injuries.get(i);
-            if (!in.onDiagram()) continue;
+            if (!in.onDiagram() || burnMode && !in.isBurn()) continue;
             float cx = originX(BodyMap.BACK.equals(in.view) ? 1 : 0) + in.x * BodyMap.WIDTH * s;
             float cy = originY() + in.y * BodyMap.HEIGHT * s;
+            if (burnMode) { drawPill(c, cx, cy, rad, in.burnPct >= 0 ? Burns.fmt(in.burnPct) + "%" : "?"); continue; }
             c.drawCircle(cx, cy, rad, marker);
             c.drawCircle(cx, cy, rad, markerRing);
             c.drawText(String.valueOf(i + 1), cx, cy + rad * 0.4f, markerText);
+        }
+    }
+
+    /** A dark rounded label with white text, centred on (cx, cy). */
+    private void drawPill(Canvas c, float cx, float cy, float rad, String label) {
+        float half = markerText.measureText(label) / 2f + rad * 0.45f;
+        pill.set(cx - half, cy - rad * 0.85f, cx + half, cy + rad * 0.85f);
+        c.drawRoundRect(pill, rad * 0.85f, rad * 0.85f, pillFill);
+        c.drawRoundRect(pill, rad * 0.85f, rad * 0.85f, markerRing);
+        c.drawText(label, cx, cy + rad * 0.38f, markerText);
+    }
+
+    private Injury burnOn(String region) {
+        for (Injury in : injuries) if (in.isBurn() && in.location.equals(region)) return in;
+        return null;
+    }
+
+    /** Burned regions are shaded by depth; a burn with no depth recorded gets its own colour. */
+    private static int burnColour(Injury in) { return burnColour(in.burnDepth); }
+
+    /** Shade for a burn depth; null is a burn whose depth was not recorded. */
+    static int burnColour(io.github.vipersq.casualtykit.core.Tccc.BurnDepth d) {
+        if (d == null) return 0xFFE0B040;
+        switch (d) {
+            case SUPERFICIAL: return 0xFFF2B8B0;
+            case PARTIAL: return 0xFFE8743B;
+            default: return 0xFF9E2A2B;
         }
     }
 

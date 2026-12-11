@@ -30,6 +30,8 @@ public class Casualty {
     public Set<Tccc.Mechanism> mechanisms = EnumSet.noneOf(Tccc.Mechanism.class);
     public String mechanismOther = "";
     public List<Injury> injuries = new ArrayList<>();
+    /** Burned area entered directly (e.g. by the palm method), in percent; negative when not given. Overrides the sum of burns. */
+    public double tbsaEstimate = -1;
     public List<Vitals> vitals = new ArrayList<>();
     public List<Treatment> treatments = new ArrayList<>();
     public String notes = "";

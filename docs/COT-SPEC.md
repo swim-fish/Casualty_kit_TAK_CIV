@@ -17,7 +17,7 @@ This is the contract shared by the ATAK and WinTAK plugins. Both must read and w
 |---|---|
 | `__casualtykit` | `v`, `rev`, `updated` (epoch ms), `editor`, `status`, `precedence`, `type`, `firstResponder` |
 | `patient` | `roster`, `name`, `unit`, `nationality`, `allergies`, `blood` |
-| `injury` | `time` (epoch ms), `moi` (comma list), `moiOther`; children `wound loc kind` with optional `view` (`FRONT` or `BACK`), `x`, `y` |
+| `injury` | `time` (epoch ms), `moi` (comma list), `moiOther`, optional `tbsa`; children `wound loc kind` with optional `view` (`FRONT` or `BACK`), `x`, `y`, and for burns `pct`, `depth` |
 | `vitals` (repeated) | `time`, optional `pulse sys dia rr spo2 pain avpu src` |
 | `tx` (repeated) | `time`, `group` (M A R C H MEDS OTHER), `code`, `detail` |
 | `notes` | text |
@@ -31,6 +31,31 @@ greater `editor` string. Every device applies the same rule, so all devices conv
 100 wide by 220 high (see `BodyMap` in `core/`). The front view is drawn facing the casualty, so the
 casualty's right side is at low `x`; the back view is mirrored. A reader that does not know these
 attributes ignores them, and a wound without them is simply not drawn on the diagram.
+
+### Burns
+
+Added in plugin v0.6. A burn is a `wound` with `kind="Burn"`; there is at most one per `loc`.
+
+- `pct`: share of the whole body surface in percent, decimal with a dot (`4.75`). Readers clamp it
+  to 0..100 and to the region's adult share below.
+- `depth`: `SUPERFICIAL`, `PARTIAL` or `FULL`; absent when not assessed.
+- `tbsa` on `injury`: total burned area entered directly (for example by the palm method), 0..100.
+  When present it is reported instead of the sum of the burns.
+
+TBSA is the sum of `pct` over burns that are not `SUPERFICIAL`; a burn without `depth` counts. MIST
+reports it on the I line, e.g. `Burns 8.25% TBSA adult (PT 3.5, depth UNK 4.75)`, with `est` when
+`tbsa` is used.
+
+Region shares are the adult column of the Lund and Browder chart as printed in Hettiaratchy and
+Papini, BMJ 2004;329:101, figure 2, split evenly between front and back: head 3.5, neck 1, upper
+arm 2, forearm 1.5, thigh 4.75, lower leg 3.5, foot 1.75 per side and view; anterior and posterior
+trunk 13 each; buttocks 5; genitalia (front `Pelvis`) 1. That figure marks each hand 1.5 front and
+back, which totals 101; the plugin uses the common 2.5 per hand (1.25 per side) so the regions add up
+to 100. The chart does not split the trunk: `Chest`/`Abdomen` and `Upper back`/`Lower back` take 7
+and 6 of 13 by this plugin's choice. Children's proportions differ and are not modelled.
+
+Plugin versions before 0.6 read a burn as a plain wound and drop `pct`, `depth` and `tbsa` when
+they save the card again.
 
 ## 9-line request
 

@@ -69,8 +69,11 @@ public final class CotCodec {
             StringBuilder moi = new StringBuilder();
             for (Tccc.Mechanism m : c.mechanisms) { if (moi.length() > 0) moi.append(','); moi.append(m.name()); }
             inj.setAttribute("moi", moi.toString());
+            if (c.tbsaEstimate >= 0) inj.setAttribute("tbsa", Burns.fmt(Math.min(100, c.tbsaEstimate)));
             for (Injury i : c.injuries) {
                 Element w = child(d, inj, "wound"); w.setAttribute("loc", i.location); w.setAttribute("kind", i.type);
+                if (i.isBurn() && i.burnPct >= 0) w.setAttribute("pct", Burns.fmt(i.burnPct));
+                if (i.isBurn() && i.burnDepth != null) w.setAttribute("depth", i.burnDepth.name());
                 if (i.onDiagram()) {
                     w.setAttribute("view", i.view);
                     w.setAttribute("x", String.format(Locale.US, "%.3f", i.x));
@@ -122,6 +125,8 @@ public final class CotCodec {
             Element inj = first(k, "injury");
             if (inj != null) {
                 c.timeOfInjury = lng(inj, "time", 0); c.mechanismOther = inj.getAttribute("moiOther");
+                double tbsa = dbl(inj, "tbsa", -1);
+                if (tbsa >= 0) c.tbsaEstimate = Math.min(100, tbsa);
                 for (String s : inj.getAttribute("moi").split(",")) {
                     Tccc.Mechanism m = en(Tccc.Mechanism.class, s, null);
                     if (m != null) c.mechanisms.add(m);
@@ -133,6 +138,11 @@ public final class CotCodec {
                     float wx = (float) dbl(w, "x", -1), wy = (float) dbl(w, "y", -1);
                     String wv = w.getAttribute("view");
                     if ((BodyMap.FRONT.equals(wv) || BodyMap.BACK.equals(wv)) && wx >= 0 && wx <= 1 && wy >= 0 && wy <= 1) in.at(wv, wx, wy);
+                    if (in.isBurn()) {
+                        double pct = dbl(w, "pct", -1);
+                        if (pct >= 0) in.burnPct = Burns.clamp(in.location, pct);
+                        in.burnDepth = en(Tccc.BurnDepth.class, w.getAttribute("depth"), null);
+                    }
                     c.injuries.add(in);
                 }
             }

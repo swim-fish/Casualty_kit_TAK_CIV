@@ -37,6 +37,7 @@ The boxes at the top count open casualties per precedence, A to E.
 The card holds identity, evacuation precedence, mechanism and time of injury, injuries, vital signs, treatments grouped by MARCH, and notes.
 
 - *Injuries*: tap the front or back body figure where the casualty is injured, then choose the type. Each injury gets a numbered marker.
+- *Burns*: switch the injury card from *All injuries* to *Burns*. Burned regions are shaded by depth and labelled with their share of the body. Tap a region (or a burn in the list), then set the area (whole, 1/2, 1/4 or a percent of the whole body) and, if known, the depth. Tapping the region again edits the burn. The card shows the burned area as % TBSA using adult values; superficial burns are not counted, burns without a depth are. *Burned area (TBSA)* takes a total estimated directly, for example by the palm method, and *Use sum* goes back to the marked burns.
 - *Treatments*: the quick-add buttons record a common treatment at the current time. A tourniquet shows how long it has been on.
 
 - *Save + Send* stores the card, updates the marker and sends it to the team.
@@ -74,5 +75,5 @@ Select *Requests* to list every 9-line on the map, newest first, including those
 #tak-slide[
   = Settings
 
-*Settings* sets the language: follow ATAK, English or Chinese (Taiwan). The text on cards and in the data sent to other devices stays in English.
+*Settings* sets the language: follow ATAK, English or Chinese (Taiwan). The same choice is under ATAK Settings > Tool Preferences > CasualtyKit. The text on cards and in the data sent to other devices stays in English.
 ]

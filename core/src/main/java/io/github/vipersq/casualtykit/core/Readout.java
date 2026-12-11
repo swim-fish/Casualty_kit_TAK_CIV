@@ -31,7 +31,7 @@ public final class Readout {
         return sb.length() == 0 ? "UNK" : sb.toString();
     }
     public static String injuries(Casualty c) {
-        StringBuilder sb = new StringBuilder();
+        StringBuilder sb = new StringBuilder(Burns.summary(c));
         for (Injury i : c.injuries) { if (sb.length() > 0) sb.append("; "); sb.append(i.summary()); }
         return sb.length() == 0 ? "UNK" : sb.toString();
     }

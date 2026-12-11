@@ -16,6 +16,9 @@ Everything is shared with the team as standard Cursor-on-Target (CoT).
 - **TCCC card**: identity, precedence, mechanism and time of injury, injuries, vital signs,
   treatments grouped by MARCH, notes.
 - **Body diagram**: tap the front or back figure to record where the casualty is injured.
+- **Burns**: a Burns view of the body diagram shades burned regions by depth; each has an area
+  (whole, half, quarter or a percent) and optional depth; the card shows
+  the burned area as % TBSA from adult Lund and Browder values, or a total entered directly.
 - **Tourniquet clock**: time-on for every tourniquet, shown on the list and the card.
 - **Map markers**: each card is a marker with the MIST report in its remarks. With the plugin the
   marker is a status icon (below); any other TAK client sees a coloured dot.
@@ -31,8 +34,8 @@ Everything is shared with the team as standard Cursor-on-Target (CoT).
 - **Requests**: every 9-line on the map is listed, including those made with the stock tool. A
   request can be opened in ATAK's own form, or edited and re-sent under the same UID with its cards
   kept in step. Editing warns when someone else changed the request in the meantime.
-- **Languages**: English and Traditional Chinese (Taiwan), or follow ATAK. Data sent over CoT stays
-  in English.
+- **Languages**: English and Traditional Chinese (Taiwan), or follow ATAK, set in the plugin or
+  under ATAK Settings > Tool Preferences > CasualtyKit. Data sent over CoT stays in English.
 - **Toolbar icon** shows a dot in the colour of the most urgent open casualty.
 
 ## Screens and symbols
@@ -93,6 +96,7 @@ Raise `takStaticVersion` in `gradle.properties` for every submission.
 ## Known limits
 
 - Vital-sign alert limits in `VitalsAlerts` are placeholders and must be set by a medical lead.
+- Burned area uses adult proportions only, and no fluid volumes are calculated.
 - Cards are stored under `atak/tools/casualtykit/` through ATAK's IO provider. Unless ATAK is
   configured with an encrypting provider, they are plain text on the device.
 - Deleting a marker on the map does not delete the card.

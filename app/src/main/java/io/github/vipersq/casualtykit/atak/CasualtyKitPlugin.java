@@ -7,6 +7,7 @@ import android.graphics.drawable.LayerDrawable;
 import android.widget.FrameLayout;
 
 import com.atak.plugins.impl.PluginContextProvider;
+import com.atakmap.app.preferences.ToolsPreferenceFragment;
 
 import gov.tak.api.plugin.IPlugin;
 import gov.tak.api.plugin.IServiceController;
@@ -86,6 +87,12 @@ public class CasualtyKitPlugin implements IPlugin {
         repo.start();
         if (uiService != null)
             uiService.addToolbarItem(toolbarItem);
+        ToolsPreferenceFragment.register(new ToolsPreferenceFragment.ToolPreference(
+                pluginContext.getString(R.string.app_name),
+                pluginContext.getString(R.string.prefs_summary),
+                CasualtyKitPreferences.KEY,
+                pluginContext.getResources().getDrawable(R.drawable.ic_launcher, null),
+                new CasualtyKitPreferences(pluginContext)));
     }
 
     @Override
@@ -93,6 +100,7 @@ public class CasualtyKitPlugin implements IPlugin {
         repo.stop();
         if (uiService != null)
             uiService.removeToolbarItem(toolbarItem);
+        ToolsPreferenceFragment.unregister(CasualtyKitPreferences.KEY);
     }
 
     private void showPane() {

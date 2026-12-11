@@ -314,4 +314,68 @@ class CoreTest {
         // a status this version does not know falls back to ACTIVE instead of failing
         assertEquals(Tccc.Status.ACTIVE, CotCodec.casualtyFromCot(xml.replace("status=\"KIA\"", "status=\"FUTURE\"")).status);
     }
+    @Test void lundBrowderCoversEveryRegionAndAddsUpTo100() {
+        double sum = 0;
+        for (String view : new String[] { BodyMap.FRONT, BodyMap.BACK })
+            for (BodyMap.Region r : BodyMap.regions(view)) {
+                double v = Burns.regionMax(r.name);
+                assertFalse(Double.isNaN(v), r.name);
+                sum += v;
+            }
+        assertEquals(100.0, sum, 1e-9);
+        assertEquals(4.75, Burns.regionMax("R thigh (back)"), 1e-9);
+        assertTrue(Double.isNaN(Burns.regionMax("Tail")));
+    }
+
+    static Injury burn(String region, double pct, Tccc.BurnDepth depth) {
+        Injury i = new Injury(region, Burns.TYPE); i.burnPct = pct; i.burnDepth = depth; return i;
+    }
+
+    @Test void burnTotalsCountUnassessedButNotSuperficial() {
+        Casualty c = new Casualty();
+        c.injuries.add(burn("Chest", 7, Tccc.BurnDepth.PARTIAL));
+        c.injuries.add(burn("R thigh", 4.75, Tccc.BurnDepth.FULL));
+        c.injuries.add(burn("R hand", 1.25 / 4, null));
+        c.injuries.add(burn("Head", 3.5, Tccc.BurnDepth.SUPERFICIAL));
+        c.injuries.add(new Injury("L forearm", "GSW"));
+        Burns.Total t = Burns.of(c);
+        assertEquals(12.0625, t.sum(), 1e-9);
+        assertEquals(3.5, t.superficial, 1e-9);
+        assertEquals("Burns 12.06% TBSA adult (PT 7, FT 4.75, depth UNK 0.31)", Burns.summary(c));
+        assertTrue(Readout.mist(c).contains("I: Burns 12.06% TBSA adult"), Readout.mist(c));
+        assertTrue(Readout.injuries(c).contains("Burn 4.75% FT R thigh"));
+        // a direct entry overrides the sum; clearing it falls back to the sum
+        c.tbsaEstimate = 30;
+        assertEquals(30, Burns.of(c).tbsa(), 1e-9);
+        assertTrue(Burns.summary(c).startsWith("Burns 30% TBSA adult est (PT 7"));
+        c.tbsaEstimate = -1;
+        assertEquals(12.0625, Burns.of(c).tbsa(), 1e-9);
+        assertEquals("", Burns.summary(new Casualty()));
+    }
+
+    @Test void burnsRoundTripAndAreClampedOnRead() {
+        Casualty a = sample();
+        a.injuries.add(burn("Chest", 3.5, Tccc.BurnDepth.PARTIAL).at(BodyMap.FRONT, 0.5f, 0.3f));
+        a.injuries.add(burn("Upper back", 7, null));
+        a.tbsaEstimate = 18.5;
+        String xml = CotCodec.toCot(a, T0, 3_600_000);
+        assertTrue(xml.contains("pct=\"3.5\"") && xml.contains("depth=\"PARTIAL\""), xml);
+        assertTrue(xml.contains("tbsa=\"18.5\""), xml);
+        Casualty b = CotCodec.casualtyFromCot(xml);
+        Injury chest = Burns.find(b, "Chest"), back = Burns.find(b, "Upper back");
+        assertEquals(3.5, chest.burnPct, 1e-9); assertEquals(Tccc.BurnDepth.PARTIAL, chest.burnDepth); assertTrue(chest.onDiagram());
+        assertEquals(7, back.burnPct, 1e-9); assertNull(back.burnDepth);
+        assertEquals(18.5, b.tbsaEstimate, 1e-9);
+        // out-of-range values from another sender are clamped to the region and to 100
+        String bad = xml.replace("pct=\"3.5\"", "pct=\"40\"").replace("tbsa=\"18.5\"", "tbsa=\"250\"");
+        Casualty c = CotCodec.casualtyFromCot(bad);
+        assertEquals(7, Burns.find(c, "Chest").burnPct, 1e-9);
+        assertEquals(100, c.tbsaEstimate, 1e-9);
+        // a 0.6 card with a plain burn wound still reads: no area, no depth, no total
+        String old = xml.replace(" pct=\"3.5\"", "").replace(" depth=\"PARTIAL\"", "").replace(" tbsa=\"18.5\"", "");
+        Casualty o = CotCodec.casualtyFromCot(old);
+        assertEquals(-1, Burns.find(o, "Chest").burnPct, 1e-9);
+        assertNull(Burns.find(o, "Chest").burnDepth);
+        assertEquals(-1, o.tbsaEstimate, 1e-9);
+    }
 }

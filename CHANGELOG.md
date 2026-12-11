@@ -2,6 +2,14 @@
 
 ## 0.6 (unreleased)
 
+- Burns: the injury card switches between All injuries and Burns. In the Burns view a tap on a region
+  asks for the area (whole region, 1/2, 1/4 or a percent) and an optional depth; burned regions are
+  shaded by depth and labelled with their share of the body. All injuries keeps the numbered markers.
+  The card shows the burned area as
+  % TBSA from adult Lund and Browder values; superficial burns are not counted, burns without a
+  depth are. A total can also be entered directly (palm method) and replaces the sum. MIST reports
+  it on the I line.
+- CasualtyKit has a page under ATAK Settings > Tool Preferences with the language choice.
 - 9-line: Line 3 now writes `urgent_surgical` and `convenience` as ATAK 5 does, instead of folding B
   into `urgent` and E into `routine`, so the stock 9-line form shows all five categories. Reading a
   stock 9-line keeps them too.

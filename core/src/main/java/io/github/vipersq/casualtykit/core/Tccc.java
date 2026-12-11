@@ -41,6 +41,12 @@ public final class Tccc {
         public final String label;
         March(String l) { label = l; }
     }
+    /**
+     * Burn depth. An injury with no depth (null) has not been assessed; it still counts towards the
+     * burned area, because only superficial (first-degree) burns are left out of TBSA.
+     */
+    public enum BurnDepth { SUPERFICIAL("SF"), PARTIAL("PT"), FULL("FT");
+        public final String abbr; BurnDepth(String a) { abbr = a; } }
     /** 9-line, line 6 (index matches the stock ATAK CASEVAC tool). */
     public enum Security { NO_ENEMY('N'), POSSIBLE_ENEMY('P'), ENEMY_CAUTION('E'), ENEMY_ESCORT('X');
         public final char letter; Security(char l) { letter = l; } }
