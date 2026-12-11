@@ -1,6 +1,9 @@
 package io.github.vipersq.casualtykit.atak;
 
 import android.content.Context;
+import android.graphics.PorterDuff;
+import android.graphics.drawable.Drawable;
+import android.graphics.drawable.LayerDrawable;
 import android.widget.FrameLayout;
 
 import com.atak.plugins.impl.PluginContextProvider;
@@ -13,6 +16,8 @@ import gov.tak.api.ui.PaneBuilder;
 import gov.tak.api.ui.ToolbarItem;
 import gov.tak.api.ui.ToolbarItemAdapter;
 import gov.tak.platform.marshal.MarshalManager;
+import io.github.vipersq.casualtykit.core.Casualty;
+import io.github.vipersq.casualtykit.core.Tccc;
 
 /** Plugin entry point: a toolbar button that opens the casualty pane. */
 public class CasualtyKitPlugin implements IPlugin {
@@ -20,6 +25,12 @@ public class CasualtyKitPlugin implements IPlugin {
     private final Context pluginContext;
     private final IHostUIService uiService;
     private final ToolbarItem toolbarItem;
+    /**
+     * Tool icon. ATAK tints only layer 0 (the cross) with the user's icon colour. Layers 1 and 2,
+     * a dark ring and a dot, keep their own colours and show the most urgent open precedence.
+     */
+    private final LayerDrawable toolIcon;
+    private final Drawable iconRing, iconDot;
     private final Repo repo = new Repo();
     private Pane pane;
     private Ui ui;
@@ -30,19 +41,44 @@ public class CasualtyKitPlugin implements IPlugin {
         pluginContext.setTheme(R.style.ATAKPluginTheme);
         uiService = serviceController.getService(IHostUIService.class);
 
+        toolIcon = (LayerDrawable) pluginContext.getResources().getDrawable(R.drawable.ic_tool).mutate();
+        iconRing = toolIcon.findDrawableByLayerId(R.id.icon_ring);
+        iconDot = toolIcon.findDrawableByLayerId(R.id.icon_dot);
+        iconRing.setAlpha(0);
+        iconDot.setAlpha(0);
+        repo.onAnyChange = this::updateIcon;
+
+        // A Drawable keeps the layers; a Bitmap would flatten them and ATAK would tint the dot too.
         toolbarItem = new ToolbarItem.Builder(
                 pluginContext.getString(R.string.app_name),
                 MarshalManager.marshal(
-                        pluginContext.getResources().getDrawable(R.drawable.ic_launcher),
+                        toolIcon,
                         android.graphics.drawable.Drawable.class,
-                        gov.tak.api.commons.graphics.Bitmap.class))
+                        gov.tak.api.commons.graphics.Drawable.class))
                 .setListener(new ToolbarItemAdapter() {
                     @Override
                     public void onClick(ToolbarItem item) {
                         showPane();
                     }
                 })
+                .setIdentifier(pluginContext.getPackageName())
                 .build();
+    }
+
+    /**
+     * Shows a dot in the colour of the most urgent precedence among casualties still on scene
+     * (red A/B, amber C, green D/E) and hides it when there are none.
+     */
+    private void updateIcon() {
+        Tccc.Precedence top = null;
+        for (Casualty c : repo.store.sorted())
+            if (c.status.isOpen() && (top == null || c.precedence.ordinal() < top.ordinal())) top = c.precedence;
+        int alpha = top == null ? 0 : 255;
+        if (top != null) iconDot.setColorFilter(top.argb, PorterDuff.Mode.SRC_IN);
+        iconRing.setAlpha(alpha);
+        iconDot.setAlpha(alpha);
+        // Only the button that registered last gets this callback; others update on their next redraw.
+        toolIcon.invalidateSelf();
     }
 
     @Override

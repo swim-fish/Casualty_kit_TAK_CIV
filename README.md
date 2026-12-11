@@ -6,7 +6,7 @@ Everything is shared with the team as standard Cursor-on-Target (CoT).
 
 <p align="center"><img src="docs/icons/icon_C.png" width="96" alt="CasualtyKit icon"></p>
 
-> **Status: early test build (v0.5).** The code compiles against the ATAK-CIV 5.5.0 SDK, the tak.gov
+> **Status: early test build (v0.6).** The code compiles against the ATAK-CIV 5.5.0 SDK, the tak.gov
 > pipeline has built and signed it for ATAK 5.8.0, and the core logic is unit-tested. Device testing
 > so far is brief and informal. This software is unvalidated and is **not a medical device**.
 
@@ -21,10 +21,19 @@ Everything is shared with the team as standard Cursor-on-Target (CoT).
   marker is a status icon (below); any other TAK client sees a coloured dot.
 - **Statuses**: active, evacuation requested, evacuated, returned to duty, KIA (military) and
   deceased (civilian). The dead are left out of 9-line requests.
-- **Team sync**: cards merge across devices; the most recent edit wins on every device.
+- **Team sync**: cards merge across devices; the most recent edit wins on every device. Cards
+  arriving through a TAK Server or mesh are read from their map markers.
 - **Alerts** when a received or entered set of vitals crosses the configured limits.
 - **9-line MEDEVAC**: lines 3, 5 and 8 are filled in from the selected cards. The request is sent in
   the stock ATAK CASEVAC format, so clients without the plugin open it in their built-in tool.
+  Line 3 uses all five precedence categories; at most nine ZMIST entries are written, because stock
+  ATAK corrupts ten or more.
+- **Requests**: every 9-line on the map is listed, including those made with the stock tool. A
+  request can be opened in ATAK's own form, or edited and re-sent under the same UID with its cards
+  kept in step. Editing warns when someone else changed the request in the meantime.
+- **Languages**: English and Traditional Chinese (Taiwan), or follow ATAK. Data sent over CoT stays
+  in English.
+- **Toolbar icon** shows a dot in the colour of the most urgent open casualty.
 
 ## Screens and symbols
 
@@ -42,7 +51,7 @@ These two pictures are design previews drawn from the plugin's geometry and colo
 
 | Platform | State |
 |---|---|
-| ATAK (Android) | v0.5, this repository |
+| ATAK (Android) | v0.6, this repository |
 | WinTAK (Windows) | Planned. Will share the CoT format in [`docs/COT-SPEC.md`](docs/COT-SPEC.md) |
 | iTAK (iOS) | No plugin planned; iTAK users see the markers and MIST text |
 
@@ -87,7 +96,9 @@ Raise `takStaticVersion` in `gradle.properties` for every submission.
 - Cards are stored under `atak/tools/casualtykit/` through ATAK's IO provider. Unless ATAK is
   configured with an encrypting provider, they are plain text on the device.
 - Deleting a marker on the map does not delete the card.
-- The interface is English only.
+- The interface is in English and Traditional Chinese (Taiwan) only.
+- A card that is open on screen is not refreshed when another device updates it; saving it then
+  replaces the other device's change.
 - No reading of vitals from wearables yet.
 
 ## Licence

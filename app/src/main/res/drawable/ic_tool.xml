@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Toolbar icon. ATAK tints only layer 0 (the white cross) with the user's icon
+     colour and draws later layers in their own colours. Layers 1 and 2 are a dark
+     ring and a status dot in the corner; CasualtyKitPlugin shows them and colours
+     the dot at run time. -->
+<layer-list xmlns:android="http://schemas.android.com/apk/res/android">
+    <item android:id="@+id/icon_base" android:drawable="@drawable/ic_launcher" />
+    <item android:id="@+id/icon_ring" android:drawable="@drawable/ic_tool_ring" />
+    <item android:id="@+id/icon_dot" android:drawable="@drawable/ic_tool_dot" />
+</layer-list>

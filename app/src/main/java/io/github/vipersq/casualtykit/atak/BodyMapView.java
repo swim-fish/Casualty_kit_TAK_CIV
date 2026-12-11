@@ -39,6 +39,14 @@ class BodyMapView extends View {
     private BodyMap.Region pressedRegion;
     private float downX, downY;
 
+    /** Captions drawn on the canvas: front, back, patient's right, patient's left. */
+    private String front = BodyMap.FRONT, back = BodyMap.BACK, right = "R", left = "L";
+
+    void setLabels(String front, String back, String right, String left) {
+        this.front = front; this.back = back; this.right = right; this.left = left;
+        invalidate();
+    }
+
     BodyMapView(Context ctx) {
         super(ctx);
         density = ctx.getResources().getDisplayMetrics().density;
@@ -109,10 +117,10 @@ class BodyMapView extends View {
             String view = k == 0 ? BodyMap.FRONT : BodyMap.BACK;
             float ox = originX(k), oy = originY();
             text.setTypeface(Typeface.DEFAULT_BOLD);
-            c.drawText(view, ox + BodyMap.WIDTH * s / 2, CAPTION * s * 0.75f, text);
+            c.drawText(k == 0 ? front : back, ox + BodyMap.WIDTH * s / 2, CAPTION * s * 0.75f, text);
             // Which side of the casualty is on the viewer's left in this view.
-            c.drawText(k == 0 ? "R" : "L", ox + 8 * s, oy + 32 * s, text);
-            c.drawText(k == 0 ? "L" : "R", ox + 92 * s, oy + 32 * s, text);
+            c.drawText(k == 0 ? right : left, ox + 8 * s, oy + 32 * s, text);
+            c.drawText(k == 0 ? left : right, ox + 92 * s, oy + 32 * s, text);
 
             List<BodyMap.Region> regions = BodyMap.regions(view);
             Path[] paths = pathsFor(view);

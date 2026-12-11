@@ -38,6 +38,36 @@ attributes ignores them, and a wound without them is simply not drawn on the dia
   CASEVAC tool (checked against ATAK-CIV 4.6.0.5 `MedicalDetailHandler`). Stock ATAK and WinTAK open
   it in their own 9-line form.
 - `security` and `hlz_marking` are list indexes, as in the stock tool.
-- `zMistsMap/zMist` carries one MIST per casualty.
+- Line 3 writes one count per category, as ATAK 5 does: `urgent` (A), `urgent_surgical` (B),
+  `priority` (C), `routine` (D) and `convenience` (E). A zero count is left out. Plugin 0.4 and
+  earlier folded B into `urgent` and E into `routine`; readers still take the exact split from
+  `<__casualtykit9 precedence>` when it is present.
+- `zMistsMap/zMist` carries one MIST per casualty, most urgent first, titled `ZMIST1` to `ZMIST9`.
+  At most nine are written: stock ATAK sorts the titles as text when it opens a 9-line and renumbers
+  them in place, so with ten or more `ZMIST10` sorts before `ZMIST2` and entries overwrite each
+  other. The labels of the casualties left out are appended to `medline_remarks` as
+  `[+N MIST on casualty cards: label, label]`, and every casualty is still linked by `casualty uid`.
+  Readers strip that note from the remarks.
+- `medline_remarks`, `freq`, `hlz_other`, `equipment_detail` and `terrain_other_detail` are always
+  written, empty if need be. On receipt ATAK resets the Line 3, 4, 5, 8 and 9 counts and flags but
+  keeps any other attribute that an update leaves out, so an emptied text field must be sent empty.
+- Line 3 when reading: `<__casualtykit9 precedence>` is used only for a request from plugin 0.4 or
+  earlier, recognised by having no `urgent_surgical` or `convenience` attribute and stock counts equal
+  to the folded split (A+B, C, D+E). Otherwise the stock attributes win, so a Line 3 edited in the
+  stock 9-line form after sending is read correctly.
+- `casevac` is kept as read, and `_medevac_` attributes the plugin does not model (for example
+  `obstacles` or `zone_prot_selection` from the stock tool) are written back unchanged when a request
+  is edited and re-sent.
+- New requests write `casevac="false"` and default the title to `MED.<day>.<HHmmss>` (device time),
+  as the stock tool does. Stock ATAK (checked on 5.8.0.12) offers no MEDEVAC/CASEVAC choice and
+  always writes `false`, so `false` means "not stated", not MEDEVAC.
+
+### Requests on the map
+
+The plugin lists every `b-r-f-h-c` marker on the map, including requests made with the stock CASEVAC
+tool, by reading the marker back as CoT. The marker is the record: nothing is stored separately.
+Editing a request re-sends it with the same UID and `rev` one higher. Before sending, the plugin
+reads the marker again; if it changed since the form was opened, the user chooses between reloading
+and overwriting.
 - `<__casualtykit9>` adds what the stock schema lacks: `callsign`, `grid`, `nbc`, the exact A to E
   precedence split, and `casualty uid` links back to the cards.

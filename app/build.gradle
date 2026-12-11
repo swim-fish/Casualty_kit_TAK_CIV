@@ -8,7 +8,7 @@
 
 buildscript {
 
-    ext.PLUGIN_VERSION = "0.5"
+    ext.PLUGIN_VERSION = "0.6"
     ext.ATAK_VERSION = "5.5.0"
 
     def takdevVersion = '3.+'
@@ -126,6 +126,10 @@ android {
     bundle {
         storeArchive {
             enable = false
+        }
+        // The plugin switches its own language at run time, so every language must be in the APK.
+        language {
+            enableSplit = false
         }
     }
 

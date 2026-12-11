@@ -162,6 +162,21 @@ public final class CotCodec {
 
     // ---------------------------------------------------------------- 9-line
 
+    /** {@code _medevac_} attributes this codec reads and writes itself; any other is kept in {@link NineLine#extra}. */
+    private static final java.util.Set<String> MEDEVAC_ATTRS = new java.util.HashSet<>(java.util.Arrays.asList(
+            "casevac", "title", "freq", "medline_remarks",
+            "urgent", "urgent_surgical", "priority", "routine", "convenience",
+            "equipment_none", "hoist", "extraction_equipment", "ventilator", "equipment_other", "equipment_detail",
+            "litter", "ambulatory", "security", "hlz_marking", "hlz_other",
+            "us_military", "us_civilian", "nonus_military", "nonus_civilian", "epw", "child",
+            "terrain_none", "terrain_slope", "terrain_slope_dir", "terrain_rough", "terrain_loose", "terrain_other",
+            "terrain_other_detail"));
+
+    /** Added to the stock remarks when some casualties do not fit in the ZMIST list. */
+    private static final String OVERFLOW_NOTE = "[+%d MIST on casualty cards: %s]";
+    private static final java.util.regex.Pattern OVERFLOW_PATTERN =
+            java.util.regex.Pattern.compile("\\n?\\[\\+\\d+ MIST on casualty cards: [^\\]]*\\]$");
+
     public static String toCot(NineLine n, long now, long staleMs) {
         try {
             Document d = newDoc();
@@ -171,26 +186,39 @@ public final class CotCodec {
 
             // Standard detail, attribute names as written by the stock ATAK CASEVAC tool.
             Element m = child(d, detail, "_medevac_");
-            m.setAttribute("casevac", "false");
+            for (java.util.Map.Entry<String, String> e : n.extra.entrySet())
+                if (!MEDEVAC_ATTRS.contains(e.getKey())) m.setAttribute(e.getKey(), e.getValue());
+            m.setAttribute("casevac", String.valueOf(n.casevac));
             m.setAttribute("title", n.title);
             m.setAttribute("freq", n.freq);
-            if (!n.remarks.isEmpty()) m.setAttribute("medline_remarks", n.remarks);
+            int shown = Math.min(n.zmist.size(), NineLine.MAX_STOCK_ZMIST);
+            String remarks = n.remarks;
+            if (n.zmist.size() > shown) {
+                StringBuilder more = new StringBuilder();
+                for (int i = shown; i < n.zmist.size(); i++) { if (more.length() > 0) more.append(", "); more.append(n.zmist.get(i)[0]); }
+                remarks = (remarks.isEmpty() ? "" : remarks + "\n") + String.format(Locale.US, OVERFLOW_NOTE, n.zmist.size() - shown, more);
+            }
+            // Written even when empty: a receiving ATAK keeps the old value of an attribute that is left out.
+            m.setAttribute("medline_remarks", remarks);
             int[] pr = n.precedence;
-            // The stock schema has three precedence buckets; the exact A-E split is in our own detail.
-            count(m, "urgent", pr[Tccc.Precedence.URGENT.ordinal()] + pr[Tccc.Precedence.URGENT_SURGICAL.ordinal()]);
+            // One attribute per Line 3 category, as ATAK 5 writes them (MedicalDetailHandler).
+            count(m, "urgent", pr[Tccc.Precedence.URGENT.ordinal()]);
+            count(m, "urgent_surgical", pr[Tccc.Precedence.URGENT_SURGICAL.ordinal()]);
             count(m, "priority", pr[Tccc.Precedence.PRIORITY.ordinal()]);
-            count(m, "routine", pr[Tccc.Precedence.ROUTINE.ordinal()] + pr[Tccc.Precedence.CONVENIENCE.ordinal()]);
+            count(m, "routine", pr[Tccc.Precedence.ROUTINE.ordinal()]);
+            count(m, "convenience", pr[Tccc.Precedence.CONVENIENCE.ordinal()]);
             boolean other = !n.equipmentOther.isEmpty();
             if (!n.hoist && !n.extraction && !n.ventilator && !other) m.setAttribute("equipment_none", "true");
             if (n.hoist) m.setAttribute("hoist", "true");
             if (n.extraction) m.setAttribute("extraction_equipment", "true");
             if (n.ventilator) m.setAttribute("ventilator", "true");
-            if (other) { m.setAttribute("equipment_other", "true"); m.setAttribute("equipment_detail", n.equipmentOther); }
+            if (other) m.setAttribute("equipment_other", "true");
+            m.setAttribute("equipment_detail", n.equipmentOther);
             count(m, "litter", n.litter);
             count(m, "ambulatory", n.ambulatory);
             m.setAttribute("security", String.valueOf(n.security.ordinal()));
             m.setAttribute("hlz_marking", String.valueOf(n.marking.ordinal()));
-            if (!n.markingOther.isEmpty()) m.setAttribute("hlz_other", n.markingOther);
+            m.setAttribute("hlz_other", n.markingOther);
             String[] natAttr = { "us_military", "us_civilian", "nonus_military", "nonus_civilian", "epw", "child" };
             for (int i = 0; i < natAttr.length; i++) count(m, natAttr[i], n.nationality[i]);
             boolean anyTerrain = n.terrainSlope || n.terrainRough || n.terrainLoose || !n.terrainOther.isEmpty();
@@ -198,13 +226,14 @@ public final class CotCodec {
             if (n.terrainSlope) { m.setAttribute("terrain_slope", "true"); m.setAttribute("terrain_slope_dir", n.terrainSlopeDir); }
             if (n.terrainRough) m.setAttribute("terrain_rough", "true");
             if (n.terrainLoose) m.setAttribute("terrain_loose", "true");
-            if (!n.terrainOther.isEmpty()) { m.setAttribute("terrain_other", "true"); m.setAttribute("terrain_other_detail", n.terrainOther); }
-            if (!n.zmist.isEmpty()) {
+            if (!n.terrainOther.isEmpty()) m.setAttribute("terrain_other", "true");
+            m.setAttribute("terrain_other_detail", n.terrainOther);
+            if (shown > 0) {
                 Element map = child(d, m, "zMistsMap");
-                int i = 1;
-                for (String[] z : n.zmist) {
+                for (int i = 0; i < shown; i++) {
+                    String[] z = n.zmist.get(i);
                     Element e = child(d, map, "zMist");
-                    e.setAttribute("title", "ZMIST" + i++);
+                    e.setAttribute("title", "ZMIST" + (i + 1));
                     e.setAttribute("z", z[0]); e.setAttribute("m", z[1]); e.setAttribute("i", z[2]);
                     e.setAttribute("s", z[3]); e.setAttribute("t", z[4]);
                 }
@@ -237,10 +266,19 @@ public final class CotCodec {
             n.uid = ev.getAttribute("uid");
             Element pt = first(ev, "point");
             n.lat = dbl(pt, "lat", 0); n.lon = dbl(pt, "lon", 0);
-            n.title = m.getAttribute("title"); n.freq = m.getAttribute("freq"); n.remarks = m.getAttribute("medline_remarks");
+            org.w3c.dom.NamedNodeMap attrs = m.getAttributes();
+            for (int i = 0; i < attrs.getLength(); i++) {
+                Node a = attrs.item(i);
+                if (!MEDEVAC_ATTRS.contains(a.getNodeName())) n.extra.put(a.getNodeName(), a.getNodeValue());
+            }
+            n.casevac = bool(m, "casevac");
+            n.title = m.getAttribute("title"); n.freq = m.getAttribute("freq");
+            n.remarks = OVERFLOW_PATTERN.matcher(m.getAttribute("medline_remarks")).replaceFirst("");
             n.precedence[Tccc.Precedence.URGENT.ordinal()] = (int) lng(m, "urgent", 0);
+            n.precedence[Tccc.Precedence.URGENT_SURGICAL.ordinal()] = (int) lng(m, "urgent_surgical", 0);
             n.precedence[Tccc.Precedence.PRIORITY.ordinal()] = (int) lng(m, "priority", 0);
             n.precedence[Tccc.Precedence.ROUTINE.ordinal()] = (int) lng(m, "routine", 0);
+            n.precedence[Tccc.Precedence.CONVENIENCE.ordinal()] = (int) lng(m, "convenience", 0);
             n.hoist = bool(m, "hoist"); n.extraction = bool(m, "extraction_equipment"); n.ventilator = bool(m, "ventilator");
             n.equipmentOther = m.getAttribute("equipment_detail");
             n.litter = (int) lng(m, "litter", 0); n.ambulatory = (int) lng(m, "ambulatory", 0);
@@ -261,9 +299,9 @@ public final class CotCodec {
             if (k != null) {
                 n.rev = (int) lng(k, "rev", 1); n.updated = lng(k, "updated", 0);
                 n.callsign = k.getAttribute("callsign"); n.locationText = k.getAttribute("grid"); n.nbc = k.getAttribute("nbc");
-                String[] parts = k.getAttribute("precedence").split(",");
-                if (parts.length == n.precedence.length)
-                    for (int i = 0; i < parts.length; i++) n.precedence[i] = Integer.parseInt(parts[i].trim());
+                n.fromKit = true;
+                int[] split = splitFrom(k.getAttribute("precedence"));
+                if (split != null && isLegacyFold(m, split)) n.precedence = split;
                 NodeList cs = k.getElementsByTagName("casualty");
                 for (int i = 0; i < cs.getLength(); i++) n.casualtyUids.add(((Element) cs.item(i)).getAttribute("uid"));
             } else {
@@ -274,6 +312,33 @@ public final class CotCodec {
         } catch (Exception e) {
             return null;
         }
+    }
+
+    /** Our exact A-E split, or null if the attribute is missing or malformed. */
+    private static int[] splitFrom(String s) {
+        String[] parts = s.split(",");
+        int[] out = new int[Tccc.Precedence.values().length];
+        if (parts.length != out.length) return null;
+        try {
+            for (int i = 0; i < parts.length; i++) out[i] = Integer.parseInt(parts[i].trim());
+        } catch (NumberFormatException e) {
+            return null;
+        }
+        return out;
+    }
+
+    /**
+     * Plugin 0.4 and earlier folded B into urgent and E into routine, so our own split is the only
+     * place the exact counts survive. Use it only for such a request: no B or E attribute, and the
+     * folded split matches the stock counts. Anything else means the stock counts are exact, or
+     * were edited in the stock 9-line tool after we sent the request, and they win.
+     */
+    private static boolean isLegacyFold(Element m, int[] split) {
+        if (m.hasAttribute("urgent_surgical") || m.hasAttribute("convenience")) return false;
+        int a = Tccc.Precedence.URGENT.ordinal(), b = Tccc.Precedence.URGENT_SURGICAL.ordinal(), c = Tccc.Precedence.PRIORITY.ordinal();
+        int d = Tccc.Precedence.ROUTINE.ordinal(), e = Tccc.Precedence.CONVENIENCE.ordinal();
+        return lng(m, "urgent", 0) == split[a] + split[b] && lng(m, "priority", 0) == split[c]
+                && lng(m, "routine", 0) == split[d] + split[e];
     }
 
     // ---------------------------------------------------------------- helpers

@@ -1,5 +1,30 @@
 # Changelog
 
+## 0.6 (unreleased)
+
+- 9-line: Line 3 now writes `urgent_surgical` and `convenience` as ATAK 5 does, instead of folding B
+  into `urgent` and E into `routine`, so the stock 9-line form shows all five categories. Reading a
+  stock 9-line keeps them too.
+- 9-line: at most nine ZMIST entries are written, most urgent first. Stock ATAK corrupts ten or more
+  when it opens the 9-line; the others are named in the remarks and stay linked by casualty UID.
+- New REQUESTS screen lists every 9-line on the map, including those made with the stock ATAK
+  CASEVAC tool. A request shows its 9-line, links to its casualty cards and opens in ATAK's own
+  9-line form. Cards show the requests that list them.
+- A request can be edited and re-sent under the same UID. Cards added to it become EVAC_REQUESTED,
+  cards taken out go back to ACTIVE unless another request lists them, and fields the stock tool
+  set but the plugin does not model are kept. If the request changed on the map while it was being
+  edited, the user is asked before it is overwritten.
+- Requests are labelled CASEVAC only when `casevac="true"`; stock ATAK always writes `false`, so
+  the MEDEVAC label is gone. The default title now matches the stock tool, `MED.<day>.<HHmmss>`.
+- Saving a card that left the scene reminds the user of requests that still list it.
+- A Line 3 changed in the stock 9-line form after sending is now read correctly.
+- Fix cards from other devices never being merged. ATAK imports card events as spot markers and
+  then skips plugin CoT listeners, so received cards are now read from the marker instead.
+- Settings screen with a language choice (follow ATAK, English, Chinese (Taiwan)) and a Traditional
+  Chinese (Taiwan) translation. Data on the card and in CoT stays in English.
+- Toolbar icon shows a dot in the colour of the most urgent open precedence.
+- `scripts/ui_screenshots.py` captures every screen in each language for manuals and reviews.
+
 ## 0.5 (unreleased)
 
 - Fix toolbar icon showing as a white square in ATAK: the icon is now a white glyph on a transparent

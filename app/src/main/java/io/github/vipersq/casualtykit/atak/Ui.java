@@ -4,6 +4,7 @@ import android.app.AlertDialog;
 import android.content.ClipData;
 import android.content.ClipboardManager;
 import android.content.Context;
+import android.content.res.Resources;
 import android.graphics.Typeface;
 import android.text.InputType;
 import android.view.Gravity;
@@ -27,7 +28,6 @@ import java.util.ArrayList;
 import java.util.Date;
 import java.util.List;
 import java.util.Locale;
-import java.util.TimeZone;
 
 import io.github.vipersq.casualtykit.core.BodyMap;
 import io.github.vipersq.casualtykit.core.Casualty;
@@ -51,12 +51,29 @@ class Ui {
     private static final String[] INJURY_TYPES = { "GSW", "Blast / fragmentation", "Penetrating", "Burn", "Amputation",
             "Fracture", "Laceration", "Blunt trauma", "Other..." };
     private static final String[] TQ_SITES = { "R arm", "L arm", "R leg", "L leg", "Junctional", "Truncal" };
+    /** Treatment codes in the order of R.array.tx_code_labels. */
+    private static final String[] TX_CODES = { Treatment.TQ_EXTREMITY, Treatment.TQ_JUNCTIONAL, Treatment.TQ_TRUNCAL,
+            Treatment.DRESSING_HEMOSTATIC, Treatment.DRESSING_PRESSURE, Treatment.NPA, Treatment.CRIC, Treatment.ET_TUBE,
+            Treatment.SGA, Treatment.O2, Treatment.NEEDLE_D, Treatment.CHEST_TUBE, Treatment.CHEST_SEAL, Treatment.FLUID,
+            Treatment.BLOOD, Treatment.TXA, Treatment.HYPOTHERMIA_PREVENTION, Treatment.EYE_SHIELD, Treatment.SPLINT,
+            Treatment.ANALGESIC, Treatment.ANTIBIOTIC, Treatment.COMBAT_PILL_PACK };
+    /** English body-part words as BodyMap builds region names, with the matching label. */
+    private static final String[] BODY_WORDS = { "Head", "Neck", "Chest", "Upper back", "Abdomen", "Lower back", "Pelvis",
+            "Buttocks", "upper arm", "forearm", "hand", "thigh", "lower leg", "foot" };
+    private static final int[] BODY_LABELS = { R.string.body_head, R.string.body_neck, R.string.body_chest,
+            R.string.body_upper_back, R.string.body_abdomen, R.string.body_lower_back, R.string.body_pelvis,
+            R.string.body_buttocks, R.string.body_upper_arm, R.string.body_forearm, R.string.body_hand,
+            R.string.body_thigh, R.string.body_lower_leg, R.string.body_foot };
 
     private final Context ctx;
     private final FrameLayout root;
     private final Repo repo;
     private final float dp;
+    /** Strings in the language chosen in the settings; see {@link Lang}. */
+    private Resources res;
     private boolean listVisible;
+    /** True while the 9-line request list is on screen, so it can follow changes on the map. */
+    private boolean requestsVisible;
     /** Updaters for the elapsed-time labels on the visible screen; run every {@link #TICK_MS}. */
     private final List<Runnable> clocks = new ArrayList<>();
     private boolean ticking;
@@ -73,7 +90,9 @@ class Ui {
         this.root = root;
         this.repo = repo;
         this.dp = pluginContext.getResources().getDisplayMetrics().density;
+        this.res = Lang.resources(pluginContext);
         repo.onRemoteChange = () -> { if (listVisible) showList(); };
+        repo.onRequestsChange = () -> { if (requestsVisible) showRequests(); else if (listVisible) showList(); };
     }
 
     // ------------------------------------------------------------------ triage board
@@ -83,7 +102,7 @@ class Ui {
         listVisible = true;
         List<Casualty> all = repo.store.sorted();
 
-        col.addView(header("CASUALTIES", all.size() + " recorded"));
+        col.addView(header(s(R.string.casualties), s(R.string.recorded, all.size())));
 
         // Count per evacuation precedence, the way a triage board is read.
         int[] counts = new int[Tccc.Precedence.values().length];
@@ -101,36 +120,80 @@ class Ui {
         col.addView(board, margins(0, 0, 0, 10));
 
         col.addView(row(
-                primary("+ AT MY POSITION", () -> newCasualty(true)),
-                secondary("+ AT MAP CENTRE", () -> newCasualty(false))));
-        col.addView(secondary("9-LINE MEDEVAC REQUEST", this::showNineLine), margins(0, 6, 0, 10));
+                primary(s(R.string.add_at_my_position), () -> newCasualty(true)),
+                secondary(s(R.string.add_at_map_centre), () -> newCasualty(false))));
+        col.addView(row(
+                secondary(s(R.string.nine_line_request), () -> showNineLine(null)),
+                secondary(s(R.string.requests_button, repo.requests().size()), this::showRequests)), margins(0, 6, 0, 10));
 
         if (all.isEmpty()) {
             LinearLayout empty = card();
-            empty.addView(text("No casualties recorded.", 15, true, Style.TEXT));
-            empty.addView(text("Add the first one with the buttons above. It appears on the map and is shared with the team when you send it.", 13, false, Style.MUTED));
+            empty.addView(text(s(R.string.no_casualties), 15, true, Style.TEXT));
+            empty.addView(text(s(R.string.no_casualties_hint), 13, false, Style.MUTED));
             col.addView(empty);
         }
         for (final Casualty c : all) col.addView(listRow(c));
-        col.addView(text("Unvalidated software. Not a medical device.", 11, false, Style.MUTED));
+        col.addView(secondary(s(R.string.settings), this::showSettings), margins(0, 6, 0, 6));
+        col.addView(text(s(R.string.disclaimer), 11, false, Style.MUTED));
         startClocks();
     }
 
     private static boolean isOpen(Casualty c) { return c.status.isOpen(); }
 
-    /** Status names as shown to the user; DECEASED is the civilian term, KIA the military one. */
-    private static String statusLabel(Tccc.Status st) {
-        switch (st) {
-            case DECEASED: return "DECEASED (civilian)";
-            case KIA: return "KIA (military)";
-            default: return st.name().replace('_', ' ');
-        }
+    // ------------------------------------------------------------------ settings
+
+    void showSettings() {
+        LinearLayout col = screen();
+        col.addView(secondary(s(R.string.back), this::showList), margins(0, 0, 0, 8));
+        col.addView(header(s(R.string.settings_title), null));
+        LinearLayout lang = card(s(R.string.language));
+        String[] names = { s(R.string.language_follow), s(R.string.language_en), s(R.string.language_zh_tw) };
+        lang.addView(picker(s(R.string.language), names, Lang.index(), i -> {
+            Lang.set(Lang.TAGS[i]);
+            res = Lang.resources(ctx);
+            toast(s(R.string.language_changed));
+            showSettings();
+        }));
+        lang.addView(text(s(R.string.language_note), 12, false, Style.MUTED));
+        col.addView(lang);
     }
-    private static String[] statusLabels() {
-        Tccc.Status[] v = Tccc.Status.values();
-        String[] out = new String[v.length];
-        for (int i = 0; i < v.length; i++) out[i] = statusLabel(v[i]);
-        return out;
+
+    // ------------------------------------------------------------------ labels
+
+    private String s(int id, Object... args) { return args.length == 0 ? res.getString(id) : res.getString(id, args); }
+    private String[] arr(int id) { return res.getStringArray(id); }
+    private String label(int arrayId, Enum<?> e) { return arr(arrayId)[e.ordinal()]; }
+    private String precedenceLabel(Tccc.Precedence p) { return label(R.array.precedence_labels, p); }
+    private String typeLabel(Tccc.PatientType p) { return label(R.array.patient_type_labels, p); }
+    /** Status names as shown to the user; DECEASED is the civilian term, KIA the military one. */
+    private String statusLabel(Tccc.Status st) { return label(R.array.status_labels, st); }
+    private String elapsed(long from, long now) {
+        long min = Math.max(0, (now - from) / 60000L);
+        return min < 60 ? s(R.string.elapsed_min, min) : s(R.string.elapsed_h_min, min / 60, min % 60);
+    }
+    /** Label for a stored English value from a fixed list; values typed by the user are shown as stored. */
+    private String fromList(String value, String[] english, int labelsId) {
+        String[] labels = arr(labelsId);
+        for (int i = 0; i < english.length && i < labels.length; i++) if (english[i].equals(value)) return labels[i];
+        return value;
+    }
+    private String txLabel(String code) { return fromList(code, TX_CODES, R.array.tx_code_labels); }
+    /** Translates a BodyMap region name such as "L upper arm (back)"; other text is returned as it is. */
+    private String place(String loc) {
+        String rest = loc, side = "", back = "";
+        if (rest.endsWith(" (back)")) { back = s(R.string.back_suffix); rest = rest.substring(0, rest.length() - 7); }
+        if (rest.startsWith("R ")) { side = s(R.string.side_right); rest = rest.substring(2); }
+        else if (rest.startsWith("L ")) { side = s(R.string.side_left); rest = rest.substring(2); }
+        for (int i = 0; i < BODY_WORDS.length; i++)
+            if (BODY_WORDS[i].equals(rest)) return side + s(BODY_LABELS[i]) + back;
+        return loc;
+    }
+    private String injuryLabel(Injury i) {
+        return s(R.string.injury_summary, fromList(i.type, INJURY_TYPES, R.array.injury_type_labels), place(i.location)).trim();
+    }
+    private String treatmentLabel(Treatment t) {
+        String detail = fromList(t.detail, TQ_SITES, R.array.tq_site_labels);
+        return detail.isEmpty() ? txLabel(t.code) : txLabel(t.code) + " (" + detail + ")";
     }
 
     private View listRow(final Casualty c) {
@@ -142,7 +205,7 @@ class Ui {
         row.setBackground(Style.pressable(Style.CARD, Style.STROKE, px(10), px(1)));
         row.setOnClickListener(v -> showCard(copy(c), false));
 
-        TextView badge = dead ? text(c.status == Tccc.Status.KIA ? "KIA" : "DEC", 13, true, 0xFFFFFFFF)
+        TextView badge = dead ? text(s(c.status == Tccc.Status.KIA ? R.string.badge_kia : R.string.badge_deceased), 13, true, 0xFFFFFFFF)
                 : text(String.valueOf(c.precedence.letter), 22, true, Style.on(colour));
         badge.setGravity(Gravity.CENTER);
         badge.setBackground(Style.round(colour, dead ? Style.MUTED : 0, px(8), dead ? px(1) : 0));
@@ -153,10 +216,10 @@ class Ui {
         LinearLayout body = column();
         body.setPadding(px(6), px(8), px(8), px(8));
         body.addView(text(c.label() + (c.name.isEmpty() ? "" : "   " + c.name), 16, true, Style.TEXT));
-        body.addView(text(dead ? statusLabel(c.status) : c.precedence.name().replace('_', ' ') + "  ·  " + c.patientType
+        body.addView(text(dead ? statusLabel(c.status) : precedenceLabel(c.precedence) + "  ·  " + typeLabel(c.patientType)
                 + (c.status == Tccc.Status.ACTIVE ? "" : "  ·  " + statusLabel(c.status)), 12, false, Style.MUTED));
         Vitals v = c.latestVitals();
-        body.addView(text(v == null ? "No vitals recorded" : v.summary(), 13, false, v == null ? Style.MUTED : Style.TEXT));
+        body.addView(text(v == null ? s(R.string.no_vitals) : v.summary(), 13, false, v == null ? Style.MUTED : Style.TEXT));
 
         LinearLayout chips = new LinearLayout(ctx);
         chips.setOrientation(LinearLayout.HORIZONTAL);
@@ -165,18 +228,18 @@ class Ui {
         final Treatment tq = c.earliestTourniquet();
         final TextView tqChip = tq == null ? null : chip("", Style.AMBER);
         if (tqChip != null) chips.addView(tqChip, chipParams());
-        if (!c.injuries.isEmpty()) chips.addView(chip(c.injuries.size() + (c.injuries.size() == 1 ? " injury" : " injuries"), Style.BLUE), chipParams());
+        if (!c.injuries.isEmpty()) chips.addView(chip(res.getQuantityString(R.plurals.injury_count, c.injuries.size(), c.injuries.size()), Style.BLUE), chipParams());
         body.addView(chips, margins(0, 4, 0, 0));
         Runnable clock = () -> {
             long now = System.currentTimeMillis();
-            age.setText("Injured " + Readout.elapsed(c.timeOfInjury, now) + " ago");
-            if (tqChip != null) tqChip.setText("TQ on " + Readout.elapsed(tq.time, now));
+            age.setText(s(R.string.injured_ago, elapsed(c.timeOfInjury, now)));
+            if (tqChip != null) tqChip.setText(s(R.string.tq_on_chip, elapsed(tq.time, now)));
         };
         clock.run();
         clocks.add(clock);
 
         List<String> al = repo.alerts.check(v);
-        if (!al.isEmpty() && isOpen(c)) body.addView(text("ALERT  " + join(al), 13, true, Style.RED));
+        if (!al.isEmpty() && isOpen(c)) body.addView(text(s(R.string.alert_line, join(al)), 13, true, Style.RED));
         row.addView(body, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1));
 
         FrameLayout wrap = new FrameLayout(ctx);
@@ -203,57 +266,61 @@ class Ui {
 
     void showCard(final Casualty c, final boolean isNew) {
         final LinearLayout col = screen();
-        col.addView(secondary("‹  BACK  (discard changes)", this::showList), margins(0, 0, 0, 8));
-        col.addView(header(isNew ? "NEW CASUALTY" : "TCCC CARD  " + c.label(), repo.mgrs(c.lat, c.lon)));
+        col.addView(secondary(s(R.string.back_discard), this::showList), margins(0, 0, 0, 8));
+        col.addView(header(isNew ? s(R.string.new_casualty) : s(R.string.tccc_card, c.label()), repo.mgrs(c.lat, c.lon)));
 
         // --- identity
-        LinearLayout id = card("CASUALTY");
-        final EditText roster = edit("Battle roster no. (e.g. JS1234)", c.rosterId, CAPS);
-        final EditText name = edit("Name", c.name, TEXT);
-        final EditText unit = edit("Unit", c.unit, TEXT);
-        final EditText allergies = edit("Allergies", c.allergies, TEXT);
-        final EditText blood = edit("Blood type", c.bloodType, CAPS);
+        LinearLayout id = card(s(R.string.section_casualty));
+        final EditText roster = edit(s(R.string.hint_roster), c.rosterId, CAPS);
+        final EditText name = edit(s(R.string.hint_name), c.name, TEXT);
+        final EditText unit = edit(s(R.string.hint_unit), c.unit, TEXT);
+        final EditText allergies = edit(s(R.string.hint_allergies), c.allergies, TEXT);
+        final EditText blood = edit(s(R.string.hint_blood), c.bloodType, CAPS);
         id.addView(roster); id.addView(row(name, unit)); id.addView(row(allergies, blood));
         col.addView(id);
 
         // --- evacuation
-        LinearLayout ev = card("EVACUATION");
+        LinearLayout ev = card(s(R.string.section_evacuation));
         ev.addView(row(
-                picker("Precedence", names(Tccc.Precedence.values()), c.precedence.ordinal(), i -> c.precedence = Tccc.Precedence.values()[i]),
-                picker("Type", names(Tccc.PatientType.values()), c.patientType.ordinal(), i -> c.patientType = Tccc.PatientType.values()[i])));
+                picker(s(R.string.label_precedence), arr(R.array.precedence_labels), c.precedence.ordinal(), i -> c.precedence = Tccc.Precedence.values()[i]),
+                picker(s(R.string.label_type), arr(R.array.patient_type_labels), c.patientType.ordinal(), i -> c.patientType = Tccc.PatientType.values()[i])));
         ev.addView(row(
-                picker("Nationality", names(Tccc.Nationality.values()), c.nationality.ordinal(), i -> c.nationality = Tccc.Nationality.values()[i]),
-                picker("Status", statusLabels(), c.status.ordinal(), i -> c.status = Tccc.Status.values()[i])));
+                picker(s(R.string.label_nationality), arr(R.array.nationality_labels), c.nationality.ordinal(), i -> c.nationality = Tccc.Nationality.values()[i]),
+                picker(s(R.string.label_status), arr(R.array.status_labels), c.status.ordinal(), i -> c.status = Tccc.Status.values()[i])));
+        final List<NineLine> inRequests = isNew ? new ArrayList<NineLine>() : repo.requestsFor(c.uid);
+        for (final NineLine n : inRequests)
+            ev.addView(secondary(s(R.string.in_request, n.title), () -> showRequest(n.uid)), margins(0, 4, 0, 0));
         col.addView(ev);
 
         // --- mechanism
-        LinearLayout moi = card("MECHANISM OF INJURY");
+        LinearLayout moi = card(s(R.string.section_moi));
         final TextView toi = text("", 14, true, Style.TEXT);
-        final Runnable showToi = () -> toi.setText("Time of injury  " + Readout.dtg(c.timeOfInjury)
-                + "   (" + Readout.elapsed(c.timeOfInjury, System.currentTimeMillis()) + " ago)");
+        final Runnable showToi = () -> toi.setText(s(R.string.time_of_injury, Readout.dtg(c.timeOfInjury),
+                elapsed(c.timeOfInjury, System.currentTimeMillis())));
         showToi.run();
         clocks.add(showToi);
         moi.addView(toi);
         moi.addView(row(
-                secondary("-5 MIN", () -> { c.timeOfInjury -= 5 * 60000L; showToi.run(); }),
-                secondary("NOW", () -> { c.timeOfInjury = System.currentTimeMillis(); showToi.run(); }),
-                secondary("+5 MIN", () -> { c.timeOfInjury = Math.min(System.currentTimeMillis(), c.timeOfInjury + 5 * 60000L); showToi.run(); })));
+                secondary(s(R.string.minus_5_min), () -> { c.timeOfInjury -= 5 * 60000L; showToi.run(); }),
+                secondary(s(R.string.now), () -> { c.timeOfInjury = System.currentTimeMillis(); showToi.run(); }),
+                secondary(s(R.string.plus_5_min), () -> { c.timeOfInjury = Math.min(System.currentTimeMillis(), c.timeOfInjury + 5 * 60000L); showToi.run(); })));
         LinearLayout moiRow = null;
         for (final Tccc.Mechanism m : Tccc.Mechanism.values()) {
             if (moiRow == null || moiRow.getChildCount() == 3) { moiRow = new LinearLayout(ctx); moi.addView(moiRow); }
-            final CheckBox cb = check(m.name(), c.mechanisms.contains(m));
+            final CheckBox cb = check(label(R.array.mechanism_labels, m), c.mechanisms.contains(m));
             cb.setOnClickListener(v -> { if (cb.isChecked()) c.mechanisms.add(m); else c.mechanisms.remove(m); });
             moiRow.addView(cb, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1));
         }
-        final EditText moiOther = edit("Other mechanism (detail)", c.mechanismOther, TEXT);
+        final EditText moiOther = edit(s(R.string.hint_moi_other), c.mechanismOther, TEXT);
         moi.addView(moiOther);
         col.addView(moi);
 
         // --- injuries on the body diagram
-        LinearLayout inj = card("INJURIES");
-        inj.addView(text("Tap the body where the casualty is injured.", 12, false, Style.MUTED));
+        LinearLayout inj = card(s(R.string.section_injuries));
+        inj.addView(text(s(R.string.tap_body), 12, false, Style.MUTED));
         final BodyMapView body = new BodyMapView(ctx);
         body.setInjuries(c.injuries);
+        body.setLabels(s(R.string.diagram_front), s(R.string.diagram_back), s(R.string.diagram_right), s(R.string.diagram_left));
         inj.addView(body, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
         final LinearLayout injBox = column();
         inj.addView(injBox);
@@ -262,93 +329,100 @@ class Ui {
             injBox.removeAllViews();
             for (int n = 0; n < c.injuries.size(); n++) {
                 final Injury i = c.injuries.get(n);
-                injBox.addView(removable((n + 1) + ".  " + i.summary(), () -> { c.injuries.remove(i); drawInj[0].run(); }));
+                injBox.addView(removable((n + 1) + ".  " + injuryLabel(i), () -> { c.injuries.remove(i); drawInj[0].run(); }));
             }
             body.invalidate();
         };
         drawInj[0].run();
-        body.setListener((view, region, nx, ny) -> choose(region.name, INJURY_TYPES, k -> {
+        final String[] injuryChoices = new String[INJURY_TYPES.length];
+        System.arraycopy(arr(R.array.injury_type_labels), 0, injuryChoices, 0, INJURY_TYPES.length - 1);
+        injuryChoices[INJURY_TYPES.length - 1] = s(R.string.other_ellipsis);
+        body.setListener((view, region, nx, ny) -> choose(place(region.name), injuryChoices, k -> {
             if (k < INJURY_TYPES.length - 1) {
                 c.injuries.add(new Injury(region.name, INJURY_TYPES[k]).at(view, nx, ny));
                 drawInj[0].run();
             } else {
-                form("Injury: " + region.name, new String[] { "Type of injury" }, new int[] { TEXT }, v -> {
+                form(s(R.string.injury_title, place(region.name)), new String[] { s(R.string.hint_injury_type) }, new int[] { TEXT }, v -> {
                     if (v[0].isEmpty()) return;
                     c.injuries.add(new Injury(region.name, v[0]).at(view, nx, ny));
                     drawInj[0].run();
                 });
             }
         }));
-        inj.addView(secondary("+ INJURY WITHOUT DIAGRAM", () -> form("Add injury",
-                new String[] { "Location (e.g. L thigh)", "Type (e.g. GSW, burn, fracture)" }, new int[] { TEXT, TEXT }, v -> {
+        inj.addView(secondary(s(R.string.add_injury_without_diagram), () -> form(s(R.string.add_injury),
+                new String[] { s(R.string.hint_injury_location), s(R.string.hint_injury_type_example) }, new int[] { TEXT, TEXT }, v -> {
                     if (v[0].isEmpty() && v[1].isEmpty()) return;
                     c.injuries.add(new Injury(v[0], v[1])); drawInj[0].run();
                 })));
         col.addView(inj);
 
         // --- vitals
-        LinearLayout vit = card("SIGNS & SYMPTOMS");
+        LinearLayout vit = card(s(R.string.section_signs));
         final LinearLayout vitBox = column();
         vit.addView(vitBox);
         final Runnable[] drawVit = new Runnable[1];
         drawVit[0] = () -> {
             vitBox.removeAllViews();
-            if (c.vitals.isEmpty()) vitBox.addView(text("No vitals recorded.", 13, false, Style.MUTED));
+            if (c.vitals.isEmpty()) vitBox.addView(text(s(R.string.no_vitals_dot), 13, false, Style.MUTED));
             for (final Vitals v : c.vitals) {
                 List<String> al = repo.alerts.check(v);
                 View line = removable(Readout.dtg(v.time) + "   " + v.summary(), () -> { c.vitals.remove(v); drawVit[0].run(); });
                 vitBox.addView(line);
-                if (!al.isEmpty()) vitBox.addView(text("ALERT  " + join(al), 12, true, Style.RED));
+                if (!al.isEmpty()) vitBox.addView(text(s(R.string.alert_line, join(al)), 12, true, Style.RED));
             }
         };
         drawVit[0].run();
-        vit.addView(primary("+ VITALS", () -> vitalsDialog(v -> {
+        vit.addView(primary(s(R.string.add_vitals), () -> vitalsDialog(v -> {
             c.vitals.add(v); drawVit[0].run();
             List<String> al = repo.alerts.check(v);
-            if (!al.isEmpty()) toast("ALERT: " + join(al));
+            if (!al.isEmpty()) toast(s(R.string.alert_toast, join(al)));
         })));
         col.addView(vit);
 
         // --- treatments
-        LinearLayout tx = card("TREATMENTS (MARCH)");
+        LinearLayout tx = card(s(R.string.section_treatments));
         final LinearLayout txBox = column();
         final Runnable[] drawTx = new Runnable[1];
         drawTx[0] = () -> {
             txBox.removeAllViews();
-            if (c.treatments.isEmpty()) txBox.addView(text("No treatments recorded.", 13, false, Style.MUTED));
+            if (c.treatments.isEmpty()) txBox.addView(text(s(R.string.no_treatments), 13, false, Style.MUTED));
             long now = System.currentTimeMillis();
             for (final Treatment t : c.treatments) {
-                String line = Readout.dtg(t.time) + "   " + t.group + "  " + t.summary();
+                String line = Readout.dtg(t.time) + "   " + t.group + "  " + treatmentLabel(t);
                 txBox.addView(removable(line, () -> { c.treatments.remove(t); drawTx[0].run(); }));
-                if (t.isTourniquet()) txBox.addView(text("Tourniquet on for " + Readout.elapsed(t.time, now), 12, true, Style.AMBER));
+                if (t.isTourniquet()) txBox.addView(text(s(R.string.tq_on_for, elapsed(t.time, now)), 12, true, Style.AMBER));
             }
         };
         clocks.add(drawTx[0]);
-        tx.addView(text("Quick add (time is set to now)", 12, false, Style.MUTED));
+        tx.addView(text(s(R.string.quick_add), 12, false, Style.MUTED));
         tx.addView(row(
-                quick("TOURNIQUET", () -> choose("Tourniquet site", TQ_SITES, k -> {
+                quick(s(R.string.quick_tourniquet), () -> choose(s(R.string.tq_site), arr(R.array.tq_site_labels), k -> {
                     String code = k < 4 ? Treatment.TQ_EXTREMITY : k == 4 ? Treatment.TQ_JUNCTIONAL : Treatment.TQ_TRUNCAL;
                     addTx(c, Tccc.March.M, code, TQ_SITES[k], drawTx[0]);
                 })),
-                quick("PRESSURE DRESSING", () -> addTx(c, Tccc.March.M, Treatment.DRESSING_PRESSURE, "", drawTx[0])),
-                quick("CHEST SEAL", () -> addTx(c, Tccc.March.R, Treatment.CHEST_SEAL, "", drawTx[0]))));
+                quick(s(R.string.quick_pressure_dressing), () -> addTx(c, Tccc.March.M, Treatment.DRESSING_PRESSURE, "", drawTx[0])),
+                quick(s(R.string.quick_chest_seal), () -> addTx(c, Tccc.March.R, Treatment.CHEST_SEAL, "", drawTx[0]))));
         tx.addView(row(
-                quick("NPA", () -> addTx(c, Tccc.March.A, Treatment.NPA, "", drawTx[0])),
-                quick("TXA", () -> addTx(c, Tccc.March.C, Treatment.TXA, "", drawTx[0])),
-                quick("HYPOTHERMIA KIT", () -> addTx(c, Tccc.March.H, Treatment.HYPOTHERMIA_PREVENTION, "", drawTx[0]))));
+                quick(s(R.string.quick_npa), () -> addTx(c, Tccc.March.A, Treatment.NPA, "", drawTx[0])),
+                quick(s(R.string.quick_txa), () -> addTx(c, Tccc.March.C, Treatment.TXA, "", drawTx[0])),
+                quick(s(R.string.quick_hypothermia), () -> addTx(c, Tccc.March.H, Treatment.HYPOTHERMIA_PREVENTION, "", drawTx[0]))));
         tx.addView(txBox, margins(0, 8, 0, 4));
         drawTx[0].run();
-        tx.addView(secondary("+ OTHER TREATMENT / MEDICATION", () -> {
+        tx.addView(secondary(s(R.string.add_other_treatment), () -> {
             final Tccc.March[] groups = Tccc.March.values();
+            final String[] groupLabels = arr(R.array.march_labels);
             String[] labels = new String[groups.length];
-            for (int i = 0; i < groups.length; i++) labels[i] = groups[i].name() + " - " + groups[i].label;
-            choose("Treatment group", labels, g -> {
+            for (int i = 0; i < groups.length; i++) labels[i] = groups[i].name() + " - " + groupLabels[i];
+            choose(s(R.string.treatment_group), labels, g -> {
                 final Tccc.March group = groups[g];
                 final String[] codes = codesFor(group);
-                choose(group.label, codes, k -> {
+                final String[] codeLabels = new String[codes.length];
+                for (int i = 0; i < codes.length - 1; i++) codeLabels[i] = txLabel(codes[i]);
+                codeLabels[codes.length - 1] = s(R.string.other_ellipsis);
+                choose(groupLabels[g], codeLabels, k -> {
                     final boolean other = k == codes.length - 1;
-                    form(other ? "Other treatment" : codes[k],
-                            other ? new String[] { "Treatment", "Detail (dose, route, site)" } : new String[] { "Detail (dose, route, site)" },
+                    form(other ? s(R.string.other_treatment) : codeLabels[k],
+                            other ? new String[] { s(R.string.hint_treatment), s(R.string.hint_treatment_detail) } : new String[] { s(R.string.hint_treatment_detail) },
                             other ? new int[] { CAPS, TEXT } : new int[] { TEXT }, v -> {
                                 String code = other ? v[0] : codes[k];
                                 if (code.isEmpty()) return;
@@ -360,11 +434,11 @@ class Ui {
         col.addView(tx);
 
         // --- notes
-        LinearLayout nt = card("NOTES");
-        final EditText notes = edit("Notes", c.notes, TEXT | InputType.TYPE_TEXT_FLAG_MULTI_LINE);
+        LinearLayout nt = card(s(R.string.section_notes));
+        final EditText notes = edit(s(R.string.hint_notes), c.notes, TEXT | InputType.TYPE_TEXT_FLAG_MULTI_LINE);
         notes.setMinLines(2);
         notes.setGravity(Gravity.TOP | Gravity.START);
-        final EditText responder = edit("First responder", c.firstResponder, TEXT);
+        final EditText responder = edit(s(R.string.hint_first_responder), c.firstResponder, TEXT);
         nt.addView(notes); nt.addView(responder);
         col.addView(nt);
 
@@ -373,24 +447,29 @@ class Ui {
             c.mechanismOther = str(moiOther); c.notes = str(notes); c.firstResponder = str(responder);
         };
         col.addView(row(
-                primary("SAVE + SEND", () -> {
+                primary(s(R.string.save_send), () -> {
                     apply.run();
-                    toast(repo.save(c, true) ? "Saved and sent: " + c.label() : "Saved, but ATAK rejected the message");
+                    toast(repo.save(c, true) ? s(R.string.saved_sent, c.label()) : s(R.string.saved_rejected));
+                    remindStillListed(c, inRequests);
                     showList();
                 }),
-                secondary("SAVE ONLY", () -> { apply.run(); repo.save(c, false); toast("Saved on this device: " + c.label()); showList(); })));
+                secondary(s(R.string.save_only), () -> {
+                    apply.run(); repo.save(c, false); toast(s(R.string.saved_local, c.label()));
+                    remindStillListed(c, inRequests);
+                    showList();
+                })));
         col.addView(row(
-                secondary("MIST REPORT", () -> { apply.run(); report("MIST", Readout.mist(c)); }),
-                secondary("SHOW ON MAP", () -> {
+                secondary(s(R.string.mist_report), () -> { apply.run(); report("MIST", Readout.mist(c)); }),
+                secondary(s(R.string.show_on_map), () -> {
                     MapItem mi = MapView.getMapView().getRootGroup().deepFindUID(c.uid);
-                    if (mi != null) ATAKUtilities.scaleToFit(mi); else toast("Save the card first");
+                    if (mi != null) ATAKUtilities.scaleToFit(mi); else toast(s(R.string.save_first));
                 })), margins(0, 6, 0, 0));
         if (!isNew) {
-            col.addView(danger("DELETE CARD FROM THIS DEVICE", () -> new AlertDialog.Builder(dialogContext())
-                    .setTitle("Delete " + c.label() + "?")
-                    .setMessage("The card and its marker are removed from this device only. Other devices keep their copy, and the card comes back if one of them sends it again.")
-                    .setNegativeButton("Cancel", null)
-                    .setPositiveButton("Delete", (d, w) -> { repo.delete(c.uid); toast("Deleted: " + c.label()); showList(); })
+            col.addView(danger(s(R.string.delete_card), () -> new AlertDialog.Builder(dialogContext())
+                    .setTitle(s(R.string.delete_title, c.label()))
+                    .setMessage(s(R.string.delete_message))
+                    .setNegativeButton(s(R.string.cancel), null)
+                    .setPositiveButton(s(R.string.delete), (d, w) -> { repo.delete(c.uid); toast(s(R.string.deleted, c.label())); showList(); })
                     .show()), margins(0, 18, 0, 0));
         }
         startClocks();
@@ -421,7 +500,8 @@ class Ui {
         LinearLayout l = new LinearLayout(dc);
         l.setOrientation(LinearLayout.VERTICAL);
         l.setPadding(px(16), px(8), px(16), px(8));
-        final String[] hints = { "Pulse", "Resp rate", "BP systolic", "BP diastolic", "SpO2 %", "Pain 0-10" };
+        final String[] hints = { s(R.string.hint_pulse), s(R.string.hint_resp_rate), s(R.string.hint_systolic),
+                s(R.string.hint_diastolic), s(R.string.hint_spo2), s(R.string.hint_pain) };
         final EditText[] f = new EditText[hints.length];
         for (int i = 0; i < hints.length; i += 2) {
             LinearLayout r = new LinearLayout(dc);
@@ -435,90 +515,115 @@ class Ui {
         }
         final Tccc.Avpu[] avpu = { null };
         final Button avpuBtn = new Button(dc);
-        avpuBtn.setText("AVPU: not assessed (tap to set)");
+        avpuBtn.setText(s(R.string.avpu_not_assessed));
         avpuBtn.setOnClickListener(v -> {
             Tccc.Avpu[] all = Tccc.Avpu.values();
             avpu[0] = avpu[0] == null ? all[0] : avpu[0].ordinal() == all.length - 1 ? null : all[avpu[0].ordinal() + 1];
-            avpuBtn.setText(avpu[0] == null ? "AVPU: not assessed (tap to set)" : "AVPU: " + avpu[0]);
+            avpuBtn.setText(avpu[0] == null ? s(R.string.avpu_not_assessed) : s(R.string.avpu_value, label(R.array.avpu_labels, avpu[0])));
         });
         l.addView(avpuBtn);
         ScrollView sv = new ScrollView(dc);
         sv.addView(l);
-        new AlertDialog.Builder(dc).setTitle("Vital signs (leave blank if not taken)").setView(sv)
-                .setNegativeButton("Cancel", null)
-                .setPositiveButton("Add", (d, w) -> {
+        new AlertDialog.Builder(dc).setTitle(s(R.string.vitals_title)).setView(sv)
+                .setNegativeButton(s(R.string.cancel), null)
+                .setPositiveButton(s(R.string.add), (d, w) -> {
                     Vitals v = new Vitals(System.currentTimeMillis());
                     v.pulse = num(str(f[0]), 0, 300); v.respRate = num(str(f[1]), 0, 99);
                     v.systolic = num(str(f[2]), 0, 300); v.diastolic = num(str(f[3]), 0, 250);
                     v.spo2 = num(str(f[4]), 0, 100); v.pain = num(str(f[5]), 0, 10);
                     v.avpu = avpu[0];
                     v.source = "manual";
-                    if (v.summary().isEmpty()) { toast("No valid values entered"); return; }
+                    if (v.summary().isEmpty()) { toast(s(R.string.no_valid_values)); return; }
                     cb.on(v);
                 }).show();
     }
 
     // ------------------------------------------------------------------ 9-line
 
-    void showNineLine() {
+    /**
+     * The 9-line form. With {@code base} null it writes a new request; otherwise it edits that
+     * request, as read from the map, and re-sends it under the same UID with a higher revision.
+     */
+    void showNineLine(final NineLine base) {
+        final boolean editing = base != null;
         final LinearLayout col = screen();
-        col.addView(secondary("‹  BACK", this::showList), margins(0, 0, 0, 8));
-        col.addView(header("9-LINE MEDEVAC", "Lines 3, 5 and 8 come from the selected cards"));
+        col.addView(secondary(s(R.string.back), editing ? () -> showRequest(base.uid) : this::showList), margins(0, 0, 0, 8));
+        col.addView(header(editing ? s(R.string.edit_request_title, base.title) : s(R.string.nine_line_title), s(R.string.nine_line_sub)));
 
+        // Cards still on scene, plus, when editing, the cards the request already lists.
         final List<Casualty> candidates = new ArrayList<>();
-        for (Casualty c : repo.store.sorted()) if (isOpen(c)) candidates.add(c);
+        for (Casualty c : repo.store.sorted())
+            if (isOpen(c) || (editing && base.casualtyUids.contains(c.uid))) candidates.add(c);
         final List<CheckBox> boxes = new ArrayList<>();
-        LinearLayout who = card("CASUALTIES TO EVACUATE");
-        if (candidates.isEmpty()) who.addView(text("No active casualties. Add a casualty card first.", 14, false, Style.MUTED));
+        LinearLayout who = card(s(R.string.section_to_evacuate));
+        if (candidates.isEmpty()) who.addView(text(s(R.string.no_active), 14, false, Style.MUTED));
         for (Casualty c : candidates) {
-            CheckBox cb = check(c.label() + "   " + c.precedence.letter + " " + c.precedence.name().replace('_', ' ') + "   " + c.patientType,
-                    c.status == Tccc.Status.ACTIVE);
+            String rowText = s(R.string.evacuate_row, c.label(), String.valueOf(c.precedence.letter), precedenceLabel(c.precedence), typeLabel(c.patientType));
+            if (!isOpen(c)) rowText += "   [" + statusLabel(c.status) + "]";
+            CheckBox cb = check(rowText, editing ? base.casualtyUids.contains(c.uid) : c.status == Tccc.Status.ACTIVE);
             boxes.add(cb); who.addView(cb);
         }
+        if (editing && !base.fromKit) who.addView(text(s(R.string.stock_request_note), 12, false, Style.MUTED));
         col.addView(who);
 
-        final boolean[] atSelf = { true };
-        LinearLayout l12 = card("LINE 1-2: LOCATION, FREQUENCY, CALLSIGN");
-        l12.addView(picker("Pickup site", new String[] { "MY POSITION", "MAP CENTRE" }, 0, i -> atSelf[0] = i == 0));
-        SimpleDateFormat f = new SimpleDateFormat("HHmm", Locale.US);
-        f.setTimeZone(TimeZone.getTimeZone("UTC"));
-        final EditText titleEt = edit("Request title", "MED." + f.format(new Date()), CAPS);
-        final EditText freq = edit("Frequency", "", TEXT);
-        final EditText callsign = edit("Callsign", repo.callsign(), CAPS);
+        // 0 = my position, 1 = map centre, 2 = keep the request's site (editing only)
+        final int[] site = { editing ? 2 : 0 };
+        LinearLayout l12 = card(s(R.string.section_line12));
+        String[] sites = editing ? new String[] { s(R.string.my_position), s(R.string.map_centre), s(R.string.keep_site) }
+                : new String[] { s(R.string.my_position), s(R.string.map_centre) };
+        l12.addView(picker(s(R.string.pickup_site), sites, site[0], i -> site[0] = i));
+        // Same default title as the stock ATAK CASEVAC tool: MED.<day>.<HHmmss>, device time.
+        SimpleDateFormat f = new SimpleDateFormat("dd.HHmmss", Locale.US);
+        final EditText titleEt = edit(s(R.string.hint_request_title), editing ? base.title : "MED." + f.format(new Date()), CAPS);
+        final EditText freq = edit(s(R.string.hint_frequency), editing ? base.freq : "", TEXT);
+        final EditText callsign = edit(s(R.string.hint_callsign), editing ? base.callsign : repo.callsign(), CAPS);
         l12.addView(titleEt); l12.addView(row(freq, callsign));
         col.addView(l12);
 
-        LinearLayout l4 = card("LINE 4: SPECIAL EQUIPMENT");
-        final CheckBox hoist = check("Hoist", false), extraction = check("Extraction", false), ventilator = check("Ventilator", false);
+        LinearLayout l4 = card(s(R.string.section_line4));
+        final CheckBox hoist = check(s(R.string.hoist), editing && base.hoist), extraction = check(s(R.string.extraction), editing && base.extraction),
+                ventilator = check(s(R.string.ventilator), editing && base.ventilator);
         l4.addView(row(hoist, extraction, ventilator));
-        final EditText equipOther = edit("Other equipment", "", TEXT);
+        final EditText equipOther = edit(s(R.string.hint_other_equipment), editing ? base.equipmentOther : "", TEXT);
         l4.addView(equipOther);
         col.addView(l4);
 
-        LinearLayout l67 = card("LINE 6-7: SECURITY, MARKING");
-        final int[] sec = { 0 }, mark = { Tccc.Marking.NONE.ordinal() };
-        l67.addView(picker("Security", names(Tccc.Security.values()), sec[0], i -> sec[0] = i));
-        l67.addView(picker("Marking", names(Tccc.Marking.values()), mark[0], i -> mark[0] = i));
-        final EditText markOther = edit("Marking detail (e.g. smoke colour)", "", TEXT);
+        LinearLayout l67 = card(s(R.string.section_line67));
+        final int[] sec = { editing ? base.security.ordinal() : 0 }, mark = { editing ? base.marking.ordinal() : Tccc.Marking.NONE.ordinal() };
+        l67.addView(picker(s(R.string.label_security), arr(R.array.security_labels), sec[0], i -> sec[0] = i));
+        l67.addView(picker(s(R.string.label_marking), arr(R.array.marking_labels), mark[0], i -> mark[0] = i));
+        final EditText markOther = edit(s(R.string.hint_marking_detail), editing ? base.markingOther : "", TEXT);
         l67.addView(markOther);
         col.addView(l67);
 
-        LinearLayout l9 = card("LINE 9: NBC / TERRAIN");
-        final EditText nbc = edit("NBC contamination (N, B, C or blank)", "", CAPS);
-        final CheckBox slope = check("Slope", false), rough = check("Rough", false), loose = check("Loose", false);
+        LinearLayout l9 = card(s(R.string.section_line9));
+        final EditText nbc = edit(s(R.string.hint_nbc), editing ? base.nbc : "", CAPS);
+        final CheckBox slope = check(s(R.string.slope), editing && base.terrainSlope), rough = check(s(R.string.rough), editing && base.terrainRough),
+                loose = check(s(R.string.loose), editing && base.terrainLoose);
         l9.addView(nbc); l9.addView(row(slope, rough, loose));
-        final EditText terrainOther = edit("Other terrain / obstacles", "", TEXT);
-        final EditText remarks = edit("Remarks", "", TEXT);
+        final EditText terrainOther = edit(s(R.string.hint_terrain_other), editing ? base.terrainOther : "", TEXT);
+        final EditText remarks = edit(s(R.string.hint_remarks), editing ? base.remarks : "", TEXT);
         l9.addView(terrainOther); l9.addView(remarks);
         col.addView(l9);
 
-        col.addView(primary("REVIEW AND SEND", () -> {
+        col.addView(primary(s(R.string.review_send), () -> {
             final List<Casualty> chosen = new ArrayList<>();
             for (int i = 0; i < boxes.size(); i++) if (boxes.get(i).isChecked()) chosen.add(candidates.get(i));
-            if (chosen.isEmpty()) { toast("Select at least one casualty"); return; }
-            double[] p = repo.here(atSelf[0]);
-            final NineLine n = NineLine.fromCasualties(str(titleEt), chosen, p[0], p[1]);
-            n.locationText = repo.mgrs(n.lat, n.lon);
+            if (chosen.isEmpty()) { toast(s(R.string.select_one)); return; }
+            final NineLine n;
+            if (editing && site[0] == 2) {
+                n = NineLine.fromCasualties(str(titleEt), chosen, base.lat, base.lon);
+                n.locationText = base.locationText.isEmpty() ? repo.mgrs(n.lat, n.lon) : base.locationText;
+            } else {
+                double[] p = repo.here(site[0] == 0);
+                n = NineLine.fromCasualties(str(titleEt), chosen, p[0], p[1]);
+                n.locationText = repo.mgrs(n.lat, n.lon);
+            }
+            if (editing) {
+                // Same request: same UID, the stock-only fields kept, one revision up.
+                n.uid = base.uid; n.rev = base.rev + 1; n.casevac = base.casevac; n.extra = base.extra;
+                n.terrainSlopeDir = base.terrainSlopeDir;
+            }
             n.freq = str(freq); n.callsign = str(callsign);
             n.hoist = hoist.isChecked(); n.extraction = extraction.isChecked(); n.ventilator = ventilator.isChecked();
             n.equipmentOther = str(equipOther);
@@ -526,21 +631,138 @@ class Ui {
             n.nbc = str(nbc); n.terrainSlope = slope.isChecked(); n.terrainRough = rough.isChecked(); n.terrainLoose = loose.isChecked();
             n.terrainOther = str(terrainOther); n.remarks = str(remarks);
             new AlertDialog.Builder(dialogContext())
-                    .setTitle("Send this 9-line to the team?")
+                    .setTitle(s(R.string.send_title))
                     .setMessage(Readout.nineLine(n))
-                    .setNegativeButton("Edit", null)
-                    .setPositiveButton("SEND", (d, w) -> {
-                        if (!repo.send(n)) { toast("ATAK rejected the 9-line; nothing was sent"); return; }
-                        for (Casualty c : chosen) {
-                            Casualty e = copy(c);
-                            e.status = Tccc.Status.EVAC_REQUESTED;
-                            repo.save(e, true);
-                        }
-                        toast("9-line sent: " + n.title);
-                        showList();
+                    .setNegativeButton(s(R.string.edit), null)
+                    .setPositiveButton(s(R.string.send), (d, w) -> {
+                        if (!editing) { sendRequest(n, chosen, null); return; }
+                        // Someone may have changed the request on the map, here or on another device, while it was open.
+                        NineLine now = repo.request(base.uid);
+                        if (now == null || !changedSince(base, now)) { sendRequest(n, chosen, base); return; }
+                        final NineLine latest = now;
+                        new AlertDialog.Builder(dialogContext())
+                                .setTitle(s(R.string.conflict_title))
+                                .setMessage(s(R.string.conflict_message, base.title))
+                                .setNegativeButton(s(R.string.reload), (d2, w2) -> showNineLine(latest))
+                                .setPositiveButton(s(R.string.send_anyway), (d2, w2) -> {
+                                    n.rev = Math.max(n.rev, latest.rev + 1);
+                                    sendRequest(n, chosen, base);
+                                })
+                                .show();
                     })
                     .show();
         }));
+    }
+
+    /** Send a new or edited request and update the status of the cards it adds or drops. */
+    private void sendRequest(NineLine n, List<Casualty> chosen, NineLine base) {
+        if (!repo.send(n)) { toast(s(R.string.nine_line_rejected)); return; }
+        for (Casualty c : chosen) {
+            if (c.status != Tccc.Status.ACTIVE) continue;
+            Casualty e = copy(c);
+            e.status = Tccc.Status.EVAC_REQUESTED;
+            repo.save(e, true);
+        }
+        if (base != null) {
+            // A card taken out of the request goes back on scene, unless another request still lists it.
+            for (String uid : base.casualtyUids) {
+                Casualty c = repo.store.get(uid);
+                if (c == null || n.casualtyUids.contains(uid) || c.status != Tccc.Status.EVAC_REQUESTED) continue;
+                boolean elsewhere = false;
+                for (NineLine other : repo.requestsFor(uid)) if (!other.uid.equals(n.uid)) elsewhere = true;
+                if (elsewhere) continue;
+                Casualty e = copy(c);
+                e.status = Tccc.Status.ACTIVE;
+                repo.save(e, true);
+            }
+        }
+        toast(s(base == null ? R.string.nine_line_sent : R.string.nine_line_updated, n.title));
+        if (base == null) showList(); else showRequest(n.uid);
+    }
+
+    /** True if the request on the map is no longer the one the form was opened with. */
+    private static boolean changedSince(NineLine base, NineLine now) {
+        return now.rev != base.rev || now.updated != base.updated || !Readout.nineLine(now).equals(Readout.nineLine(base))
+                || !now.casualtyUids.equals(base.casualtyUids);
+    }
+
+    /** After a card leaves the scene, point out the requests that still list it. */
+    private void remindStillListed(Casualty c, List<NineLine> requests) {
+        if (isOpen(c) || requests.isEmpty()) return;
+        StringBuilder titles = new StringBuilder();
+        for (NineLine n : requests) { if (titles.length() > 0) titles.append(", "); titles.append(n.title); }
+        toast(s(R.string.still_listed, c.label(), titles));
+    }
+
+    // ------------------------------------------------------------------ 9-line requests on the map
+
+    private String line3(NineLine n) {
+        StringBuilder sb = new StringBuilder();
+        for (Tccc.Precedence p : Tccc.Precedence.values())
+            if (n.precedence[p.ordinal()] > 0) sb.append(n.precedence[p.ordinal()]).append(p.letter).append(' ');
+        return sb.length() == 0 ? "-" : sb.toString().trim();
+    }
+
+    void showRequests() {
+        LinearLayout col = screen();
+        requestsVisible = true;
+        List<NineLine> all = repo.requests();
+        col.addView(secondary(s(R.string.back), this::showList), margins(0, 0, 0, 8));
+        col.addView(header(s(R.string.requests_title), s(R.string.requests_sub, all.size())));
+        if (all.isEmpty()) {
+            LinearLayout empty = card();
+            empty.addView(text(s(R.string.no_requests), 14, false, Style.MUTED));
+            col.addView(empty);
+        }
+        long now = System.currentTimeMillis();
+        for (final NineLine n : all) {
+            LinearLayout c = card();
+            LinearLayout top = new LinearLayout(ctx);
+            top.setGravity(Gravity.CENTER_VERTICAL);
+            top.addView(text(n.title, 16, true, Style.TEXT), chipParams());
+            // Stock ATAK always writes casevac="false", so only a true value says anything.
+            if (n.casevac) top.addView(chip("CASEVAC", Style.GREY), chipParams());
+            top.addView(chip(n.fromKit ? "CasualtyKit" : "ATAK", n.fromKit ? Style.GREEN : Style.GREY), chipParams());
+            c.addView(top);
+            c.addView(text(s(R.string.request_summary, line3(n), n.total(), n.locationText.isEmpty() ? "-" : n.locationText), 13, false, Style.TEXT));
+            if (n.updated > 0) c.addView(text(s(R.string.updated_ago, elapsed(n.updated, now)), 12, false, Style.MUTED));
+            c.setOnClickListener(v -> showRequest(n.uid));
+            col.addView(c);
+        }
+    }
+
+    void showRequest(final String uid) {
+        final NineLine n = repo.request(uid);
+        if (n == null) { toast(s(R.string.request_gone)); showRequests(); return; }
+        LinearLayout col = screen();
+        col.addView(secondary(s(R.string.back), this::showRequests), margins(0, 0, 0, 8));
+        col.addView(header(n.title, (n.casevac ? "CASEVAC   " : "") + (n.fromKit ? "CasualtyKit" : "ATAK")));
+
+        LinearLayout body = card(s(R.string.section_request));
+        TextView t = text(Readout.nineLine(n), 13, false, Style.TEXT);
+        t.setTypeface(Typeface.MONOSPACE);
+        body.addView(t);
+        col.addView(body);
+
+        LinearLayout linked = card(s(R.string.section_linked));
+        if (!n.fromKit) linked.addView(text(s(R.string.stock_request_note), 12, false, Style.MUTED));
+        int missing = 0;
+        for (String cu : n.casualtyUids) {
+            final Casualty c = repo.store.get(cu);
+            if (c == null) { missing++; continue; }
+            linked.addView(secondary(s(R.string.linked_row, c.label(), String.valueOf(c.precedence.letter), precedenceLabel(c.precedence), statusLabel(c.status)),
+                    () -> showCard(copy(c), false)), margins(0, 2, 0, 2));
+        }
+        if (missing > 0) linked.addView(text(s(R.string.cards_not_here, missing), 12, false, Style.MUTED));
+        col.addView(linked);
+
+        col.addView(row(
+                primary(s(R.string.edit_resend), () -> showNineLine(n)),
+                secondary(s(R.string.open_in_atak), () -> { if (!repo.openNative(uid)) toast(s(R.string.request_gone)); })));
+        col.addView(secondary(s(R.string.show_on_map), () -> {
+            MapItem mi = MapView.getMapView().getRootGroup().deepFindUID(uid);
+            if (mi != null) ATAKUtilities.scaleToFit(mi); else toast(s(R.string.request_gone));
+        }), margins(0, 6, 0, 0));
     }
 
     // ------------------------------------------------------------------ widgets
@@ -549,6 +771,7 @@ class Ui {
 
     private LinearLayout screen() {
         listVisible = false;
+        requestsVisible = false;
         clocks.clear();
         root.removeAllViews();
         ScrollView sv = new ScrollView(ctx);
@@ -690,15 +913,15 @@ class Ui {
 
     /** A button showing "label: value" that opens a single-choice list. */
     private Button picker(final String label, final String[] items, int current, final Pick cb) {
-        final Button b = secondary(label + ": " + items[current], () -> { });
-        b.setOnClickListener(v -> choose(label, items, i -> { b.setText(label + ": " + items[i]); cb.on(i); }));
+        final Button b = secondary(s(R.string.picker_value, label, items[current]), () -> { });
+        b.setOnClickListener(v -> choose(label, items, i -> { b.setText(s(R.string.picker_value, label, items[i])); cb.on(i); }));
         return b;
     }
 
     private void choose(String title, String[] items, final Pick cb) {
         new AlertDialog.Builder(dialogContext()).setTitle(title)
                 .setItems(items, (d, which) -> cb.on(which))
-                .setNegativeButton("Cancel", null).show();
+                .setNegativeButton(s(R.string.cancel), null).show();
     }
 
     private void form(String title, String[] hints, int[] types, final Form cb) {
@@ -715,8 +938,8 @@ class Ui {
         ScrollView sv = new ScrollView(dc);
         sv.addView(l);
         new AlertDialog.Builder(dc).setTitle(title).setView(sv)
-                .setNegativeButton("Cancel", null)
-                .setPositiveButton("Add", (d, w) -> {
+                .setNegativeButton(s(R.string.cancel), null)
+                .setPositiveButton(s(R.string.add), (d, w) -> {
                     String[] out = new String[fields.length];
                     for (int i = 0; i < fields.length; i++) out[i] = str(fields[i]);
                     cb.on(out);
@@ -725,11 +948,11 @@ class Ui {
 
     private void report(String title, final String body) {
         new AlertDialog.Builder(dialogContext()).setTitle(title).setMessage(body)
-                .setNegativeButton("Close", null)
-                .setPositiveButton("Copy", (d, w) -> {
+                .setNegativeButton(s(R.string.close), null)
+                .setPositiveButton(s(R.string.copy), (d, w) -> {
                     ClipboardManager cm = (ClipboardManager) dialogContext().getSystemService(Context.CLIPBOARD_SERVICE);
                     if (cm != null) cm.setPrimaryClip(ClipData.newPlainText("MIST", body));
-                    toast("Copied");
+                    toast(s(R.string.copied));
                 }).show();
     }
 
@@ -739,11 +962,6 @@ class Ui {
     private static String str(EditText e) { return e.getText().toString().trim(); }
     private static Integer num(String s, int min, int max) {
         try { int v = Integer.parseInt(s.trim()); return v < min || v > max ? null : v; } catch (Exception e) { return null; }
-    }
-    private static String[] names(Enum<?>[] vals) {
-        String[] out = new String[vals.length];
-        for (int i = 0; i < vals.length; i++) out[i] = vals[i].name().replace('_', ' ');
-        return out;
     }
     private static String join(List<String> l) {
         StringBuilder sb = new StringBuilder();

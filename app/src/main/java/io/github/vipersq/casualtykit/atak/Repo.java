@@ -1,9 +1,12 @@
 package io.github.vipersq.casualtykit.atak;
 
+import android.content.Intent;
 import android.os.Bundle;
 import android.widget.Toast;
 
 import com.atakmap.android.cot.CotMapComponent;
+import com.atakmap.android.importexport.CotEventFactory;
+import com.atakmap.android.ipc.AtakBroadcast;
 import com.atakmap.android.maps.MapEvent;
 import com.atakmap.android.maps.MapEventDispatcher;
 import com.atakmap.android.maps.MapItem;
@@ -26,6 +29,9 @@ import java.io.File;
 import java.io.InputStream;
 import java.io.OutputStream;
 import java.nio.charset.StandardCharsets;
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.Comparator;
 import java.util.List;
 
 import io.github.vipersq.casualtykit.core.Casualty;
@@ -47,6 +53,13 @@ class Repo implements CotServiceRemote.CotEventListener {
     private File dir;
     /** Set by the UI; called on the UI thread when a record arrives from the network. */
     Runnable onRemoteChange;
+    /** Set by the plugin; called on the UI thread whenever the set of cards changes, e.g. to recolour the tool icon. */
+    Runnable onAnyChange;
+    /** Set by the UI; called on the UI thread when a 9-line request appears, changes or goes away on the map. */
+    Runnable onRequestsChange;
+    private final Runnable requestsChanged = new Runnable() {
+        @Override public void run() { if (onRequestsChange != null) onRequestsChange.run(); }
+    };
     private boolean started;
     private static final String META_ICON = "casualtykit_icon";
     /** Gives our markers their status icon whenever ATAK adds or refreshes them (also after a restart). */
@@ -54,7 +67,18 @@ class Repo implements CotServiceRemote.CotEventListener {
         @Override public void onMapEvent(MapEvent event) {
             try {
                 MapItem item = event.getItem();
-                if (item != null) applyIcon(item, false);
+                if (item == null) return;
+                if (CotCodec.TYPE_NINE_LINE.equals(item.getType())) {
+                    // Several events can arrive for one change; refresh the screen once.
+                    MapView mv = MapView.getMapView();
+                    mv.removeCallbacks(requestsChanged);
+                    mv.postDelayed(requestsChanged, 300);
+                } else {
+                    // ATAK imports card events as spot markers itself and then skips the CoT
+                    // listeners, so a card from another device only shows up here.
+                    if (!MapEvent.ITEM_REMOVED.equals(event.getType())) acceptFromMarker(item);
+                    applyIcon(item, false);
+                }
             } catch (Exception e) {
                 Log.e(TAG, "could not set marker icon", e);
             }
@@ -82,7 +106,15 @@ class Repo implements CotServiceRemote.CotEventListener {
         MapEventDispatcher med = MapView.getMapView().getMapEventDispatcher();
         med.addMapEventListener(MapEvent.ITEM_ADDED, iconListener);
         med.addMapEventListener(MapEvent.ITEM_REFRESH, iconListener);
+        med.addMapEventListener(MapEvent.ITEM_REMOVED, iconListener);
         for (Casualty c : store.sorted()) refreshIcon(c.uid);
+        changed();
+    }
+
+    /** Run {@link #onAnyChange} on the UI thread. */
+    private void changed() {
+        final Runnable r = onAnyChange;
+        if (r != null) MapView.getMapView().post(r);
     }
 
     void stop() {
@@ -92,6 +124,7 @@ class Repo implements CotServiceRemote.CotEventListener {
         MapEventDispatcher med = MapView.getMapView().getMapEventDispatcher();
         med.removeMapEventListener(MapEvent.ITEM_ADDED, iconListener);
         med.removeMapEventListener(MapEvent.ITEM_REFRESH, iconListener);
+        med.removeMapEventListener(MapEvent.ITEM_REMOVED, iconListener);
     }
 
     /** Casualty markers carry our UID prefix; 9-line markers keep the stock CASEVAC icon. */
@@ -178,6 +211,7 @@ class Repo implements CotServiceRemote.CotEventListener {
         write(new File(dir, safe(c.uid) + ".cot"), xml);
         boolean ok = publish(xml, send);
         refreshIcon(c.uid);
+        changed();
         return ok;
     }
 
@@ -192,6 +226,61 @@ class Repo implements CotServiceRemote.CotEventListener {
         }
         MapItem mi = MapView.getMapView().getRootGroup().deepFindUID(uid);
         if (mi != null) mi.removeFromGroup();
+        changed();
+    }
+
+    // ------------------------------------------------------------------ 9-line requests
+
+    /**
+     * Every 9-line request on the map, newest first: ours, other devices' and those made with the
+     * stock CASEVAC tool. The map marker is the record, so edits made in the stock 9-line form and
+     * requests made on this device are included; nothing is stored separately.
+     */
+    List<NineLine> requests() {
+        List<NineLine> out = new ArrayList<>();
+        for (MapItem mi : MapView.getMapView().getRootGroup().deepFindItems("type", CotCodec.TYPE_NINE_LINE)) {
+            NineLine n = request(mi);
+            if (n != null) out.add(n);
+        }
+        Collections.sort(out, new Comparator<NineLine>() {
+            @Override public int compare(NineLine a, NineLine b) { return Long.compare(b.updated, a.updated); }
+        });
+        return out;
+    }
+
+    /** The request with this UID as it is on the map now, or null. */
+    NineLine request(String uid) {
+        return request(MapView.getMapView().getRootGroup().deepFindUID(uid));
+    }
+
+    private NineLine request(MapItem mi) {
+        if (mi == null || !CotCodec.TYPE_NINE_LINE.equals(mi.getType())) return null;
+        try {
+            CotEvent ev = CotEventFactory.createCotEvent(mi);
+            NineLine n = ev == null ? null : CotCodec.nineLineFromCot(ev.toString());
+            if (n == null) return null;
+            if (!n.fromKit) n.updated = mi.getMetaLong("lastUpdateTime", 0);
+            return n;
+        } catch (Exception e) {
+            Log.e(TAG, "could not read 9-line " + mi.getUID(), e);
+            return null;
+        }
+    }
+
+    /** Requests that list this casualty card. */
+    List<NineLine> requestsFor(String casualtyUid) {
+        List<NineLine> out = new ArrayList<>();
+        for (NineLine n : requests()) if (n.casualtyUids.contains(casualtyUid)) out.add(n);
+        return out;
+    }
+
+    /** Open the request in ATAK's own 9-line form. Returns false if it is no longer on the map. */
+    boolean openNative(String uid) {
+        if (MapView.getMapView().getRootGroup().deepFindUID(uid) == null) return false;
+        Intent i = new Intent("com.atakmap.android.MED_LINE");
+        i.putExtra("targetUID", uid);
+        AtakBroadcast.getInstance().sendBroadcast(i);
+        return true;
     }
 
     boolean send(NineLine n) {
@@ -215,13 +304,35 @@ class Repo implements CotServiceRemote.CotEventListener {
         try {
             if (ev == null || !CotCodec.TYPE_CASUALTY.equals(ev.getType()) || ev.getDetail() == null
                     || ev.getDetail().getFirstChildByName(0, CotCodec.DETAIL_CASUALTY) == null) return;
-            final Casualty c = CotCodec.casualtyFromCot(ev.toString());
+            accept(CotCodec.casualtyFromCot(ev.toString()));
+        } catch (Exception e) {
+            Log.e(TAG, "failed to handle incoming casualty", e);
+        }
+    }
+
+    /** Merge the card a casualty marker carries, if it is newer than ours. */
+    private void acceptFromMarker(MapItem item) {
+        if (!isCasualtyUid(item.getUID()) || !CotCodec.TYPE_CASUALTY.equals(item.getType())) return;
+        try {
+            CotEvent ev = CotEventFactory.createCotEvent(item);
+            if (ev == null || ev.getDetail() == null
+                    || ev.getDetail().getFirstChildByName(0, CotCodec.DETAIL_CASUALTY) == null) return;
+            accept(CotCodec.casualtyFromCot(ev.toString()));
+        } catch (Exception e) {
+            Log.e(TAG, "could not read casualty " + item.getUID(), e);
+        }
+    }
+
+    /** Store a received card if it supersedes ours, save it and tell the UI. */
+    private void accept(final Casualty c) {
+        try {
             if (c == null) return;
             Casualty old = store.get(c.uid);
             Vitals before = old == null ? null : old.latestVitals();
             if (!store.mergeRemote(c)) return;
             write(new File(dir, safe(c.uid) + ".cot"), CotCodec.toCot(c, System.currentTimeMillis(), STALE_MS));
             refreshIcon(c.uid);
+            changed();
             final List<String> fresh = alerts.newAlerts(before, c.latestVitals());
             final MapView mv = MapView.getMapView();
             mv.post(new Runnable() {

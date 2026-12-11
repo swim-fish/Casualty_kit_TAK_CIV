@@ -3,7 +3,7 @@
 
 #show: userguide.with(
    plugin-name: "CasualtyKit",
-   plugin-version: "0.5",
+   plugin-version: "0.6",
    platform: "ATAK",
    platform-version: "5.8.0",
 )
@@ -56,4 +56,23 @@ On the map each casualty has a round icon. Its colour is the evacuation preceden
 Select *9-line MEDEVAC request*, tick the casualties to evacuate, and complete lines 1, 2, 4, 6, 7 and 9. Lines 3, 5 and 8 are filled in from the cards.
 
 *Review and send* shows the full request before it is sent. The request uses the standard CASEVAC format, so devices without the plugin open it in the built-in tool. Selected casualties are marked as evacuation requested.
+
+The default title is `MED.<day>.<time>`, as in the built-in tool. At most nine ZMIST entries are sent; the rest are named in the remarks.
+]
+
+#tak-slide[
+  = Requests
+
+Select *Requests* to list every 9-line on the map, newest first, including those made with the built-in CASEVAC tool. A request marked CASEVAC was flagged so by the sender.
+
+- Select a request to see its 9-line and the casualty cards it lists.
+- *Edit and resend* opens the request with its values filled in. Cards added become evacuation requested; cards taken out go back to active unless another request lists them. If the request changed while you were editing, choose *Reload* or *Send anyway*.
+- *Open in ATAK* opens the request in the built-in 9-line form.
+- Saving a card that has left the scene reminds you of requests that still list it.
+]
+
+#tak-slide[
+  = Settings
+
+*Settings* sets the language: follow ATAK, English or Chinese (Taiwan). The text on cards and in the data sent to other devices stays in English.
 ]

@@ -1,0 +1,319 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">CasualtyKit</string>
+    <string name="app_desc">傷患紀錄：TCCC 傷患卡（DD1380）、MARCH 處置、生命徵象、MIST 報告與 9-Line 醫療後送請求，透過 CoT 分享。本軟體未經驗證，不是醫療器材。</string>
+
+    <!-- settings -->
+    <string name="settings">設定</string>
+    <string name="settings_title">設定</string>
+    <string name="language">語言</string>
+    <string name="language_follow">使用 ATAK 的語言</string>
+    <string name="language_note">選「使用 ATAK 的語言」時，畫面語言和 ATAK 相同。這個設定只切換本外掛套件的畫面。地圖標籤、CoT、MIST 與 9-Line 報告維持英文，讓每台裝置都能讀取。</string>
+    <string name="language_changed">已切換語言</string>
+
+    <!-- shared -->
+    <string name="back">‹  返回</string>
+    <string name="cancel">取消</string>
+    <string name="add">新增</string>
+    <string name="close">關閉</string>
+    <string name="copy">複製</string>
+    <string name="copied">已複製</string>
+    <string name="other_ellipsis">其他……</string>
+    <string name="alert_line">警示  %1$s</string>
+    <string name="alert_toast">警示：%1$s</string>
+    <string name="elapsed_min">%1$d 分鐘</string>
+    <string name="elapsed_h_min">%1$d 小時 %2$02d 分鐘</string>
+    <string name="picker_value">%1$s：%2$s</string>
+
+    <!-- triage board -->
+    <string name="casualties">傷患</string>
+    <string name="recorded">已記錄 %1$d 人</string>
+    <string name="add_at_my_position">+ 在我的位置</string>
+    <string name="add_at_map_centre">+ 在地圖中心</string>
+    <string name="nine_line_request">9-Line 醫療後送請求</string>
+    <string name="no_casualties">尚未記錄傷患。</string>
+    <string name="no_casualties_hint">用上方按鈕新增第一位傷患。傷患會顯示在地圖上，送出後會分享給團隊。</string>
+    <string name="disclaimer">本軟體未經驗證，不是醫療器材。</string>
+    <string name="badge_kia">陣亡</string>
+    <string name="badge_deceased">死亡</string>
+    <string name="no_vitals">尚無生命徵象紀錄</string>
+    <plurals name="injury_count">
+        <item quantity="other">%1$d 處傷勢</item>
+    </plurals>
+    <string name="injured_ago">受傷已 %1$s</string>
+    <string name="tq_on_chip">止血帶 %1$s</string>
+
+    <!-- card -->
+    <string name="back_discard">‹  返回（放棄變更）</string>
+    <string name="new_casualty">新增傷患</string>
+    <string name="tccc_card">TCCC 傷患卡  %1$s</string>
+    <string name="section_casualty">傷患</string>
+    <string name="hint_roster">戰鬥名冊編號（例如 JS1234）</string>
+    <string name="hint_name">姓名</string>
+    <string name="hint_unit">單位</string>
+    <string name="hint_allergies">過敏史</string>
+    <string name="hint_blood">血型</string>
+    <string name="section_evacuation">後送</string>
+    <string name="label_precedence">後送優先等級</string>
+    <string name="label_type">運送方式</string>
+    <string name="label_nationality">國籍</string>
+    <string name="label_status">狀態</string>
+    <string name="section_moi">受傷機轉</string>
+    <string name="time_of_injury">受傷時間  %1$s（%2$s 前）</string>
+    <string name="minus_5_min">−5 分鐘</string>
+    <string name="now">現在</string>
+    <string name="plus_5_min">+5 分鐘</string>
+    <string name="hint_moi_other">其他受傷機轉（說明）</string>
+    <string name="section_injuries">傷勢</string>
+    <string name="tap_body">點選人體圖上的受傷部位。</string>
+    <string name="injury_title">傷勢：%1$s</string>
+    <string name="hint_injury_type">傷勢類型</string>
+    <string name="add_injury_without_diagram">+ 不用人體圖新增傷勢</string>
+    <string name="add_injury">新增傷勢</string>
+    <string name="hint_injury_location">部位（例如左大腿）</string>
+    <string name="hint_injury_type_example">類型（例如槍傷、灼傷、骨折）</string>
+    <string name="injury_summary">%2$s %1$s</string>
+    <string name="section_signs">症狀與徵象</string>
+    <string name="no_vitals_dot">尚無生命徵象紀錄。</string>
+    <string name="add_vitals">+ 生命徵象</string>
+    <string name="section_treatments">處置（MARCH）</string>
+    <string name="no_treatments">尚無處置紀錄。</string>
+    <string name="tq_on_for">止血帶已使用 %1$s</string>
+    <string name="quick_add">快速新增（時間設為現在）</string>
+    <string name="quick_tourniquet">止血帶</string>
+    <string name="quick_pressure_dressing">加壓敷料</string>
+    <string name="quick_chest_seal">胸部封閉敷料</string>
+    <string name="quick_npa">鼻咽呼吸道</string>
+    <string name="quick_txa">TXA</string>
+    <string name="quick_hypothermia">失溫預防包</string>
+    <string name="tq_site">止血帶位置</string>
+    <string name="add_other_treatment">+ 其他處置／藥物</string>
+    <string name="treatment_group">處置類別</string>
+    <string name="other_treatment">其他處置</string>
+    <string name="hint_treatment">處置</string>
+    <string name="hint_treatment_detail">說明（劑量、途徑、部位）</string>
+    <string name="section_notes">備註</string>
+    <string name="hint_notes">備註</string>
+    <string name="hint_first_responder">第一線救護人員</string>
+    <string name="save_send">儲存並送出</string>
+    <string name="saved_sent">已儲存並送出：%1$s</string>
+    <string name="saved_rejected">已儲存，但 ATAK 拒絕送出這則訊息</string>
+    <string name="save_only">只儲存</string>
+    <string name="saved_local">已儲存在本機：%1$s</string>
+    <string name="mist_report">MIST 報告</string>
+    <string name="show_on_map">在地圖上顯示</string>
+    <string name="save_first">請先儲存傷患卡</string>
+    <string name="delete_card">從本機刪除傷患卡</string>
+    <string name="delete_title">要刪除 %1$s 嗎？</string>
+    <string name="delete_message">只會從這台裝置移除傷患卡和地圖標記。其他裝置仍保留副本；只要有裝置再次送出，這張卡就會回來。</string>
+    <string name="delete">刪除</string>
+    <string name="deleted">已刪除：%1$s</string>
+
+    <!-- vitals dialog -->
+    <string name="vitals_title">生命徵象（未測量請留白）</string>
+    <string name="hint_pulse">脈搏</string>
+    <string name="hint_resp_rate">呼吸速率</string>
+    <string name="hint_systolic">收縮壓</string>
+    <string name="hint_diastolic">舒張壓</string>
+    <string name="hint_spo2">血氧飽和度 %</string>
+    <string name="hint_pain">疼痛 0–10</string>
+    <string name="avpu_not_assessed">AVPU：未評估（點選設定）</string>
+    <string name="avpu_value">AVPU：%1$s</string>
+    <string name="no_valid_values">沒有輸入有效數值</string>
+
+    <!-- 9-line -->
+    <string name="nine_line_title">9-Line 醫療後送</string>
+    <string name="nine_line_sub">第 3、5、8 行由選取的傷患卡產生</string>
+    <string name="section_to_evacuate">要後送的傷患</string>
+    <string name="no_active">沒有現場處置中的傷患。請先新增傷患卡。</string>
+    <string name="evacuate_row">%1$s   %2$s %3$s   %4$s</string>
+    <string name="section_line12">第 1–2 行：位置、頻率、呼號</string>
+    <string name="pickup_site">接運點</string>
+    <string name="my_position">我的位置</string>
+    <string name="map_centre">地圖中心</string>
+    <string name="hint_request_title">請求標題</string>
+    <string name="hint_frequency">頻率</string>
+    <string name="hint_callsign">呼號</string>
+    <string name="section_line4">第 4 行：特殊裝備</string>
+    <string name="hoist">吊掛裝備</string>
+    <string name="extraction">救出裝備</string>
+    <string name="ventilator">呼吸器</string>
+    <string name="hint_other_equipment">其他裝備</string>
+    <string name="section_line67">第 6–7 行：接運點安全狀況、標示方式</string>
+    <string name="label_security">安全狀況</string>
+    <string name="label_marking">標示方式</string>
+    <string name="hint_marking_detail">標示說明（例如煙幕顏色）</string>
+    <string name="section_line9">第 9 行：核生化／地形</string>
+    <string name="hint_nbc">核生化污染（N、B、C 或留白）</string>
+    <string name="slope">坡地</string>
+    <string name="rough">崎嶇地形</string>
+    <string name="loose">鬆軟沙土</string>
+    <string name="hint_terrain_other">其他地形／障礙物</string>
+    <string name="hint_remarks">備註</string>
+    <string name="review_send">檢查並送出</string>
+    <string name="select_one">請至少選取一位傷患</string>
+    <string name="send_title">要把這份 9-Line 送給團隊嗎？</string>
+    <string name="edit">修改</string>
+    <string name="send">送出</string>
+    <string name="nine_line_rejected">ATAK 拒絕這份 9-Line，沒有送出任何資料</string>
+    <string name="nine_line_sent">9-Line 已送出：%1$s</string>
+    <string name="nine_line_updated">9-Line 已更新並送出：%1$s</string>
+    <string name="requests_button">後送請求（%1$d）</string>
+    <string name="requests_title">後送請求</string>
+    <string name="requests_sub">地圖上共 %1$d 份，包含 ATAK 原生工具建立的請求</string>
+    <string name="no_requests">地圖上沒有後送請求。</string>
+    <string name="request_summary">第 3 行：%1$s　傷患 %2$d 位　%3$s</string>
+    <string name="updated_ago">%1$s前更新</string>
+    <string name="request_gone">這份請求已不在地圖上。</string>
+    <string name="section_request">請求內容</string>
+    <string name="section_linked">此請求的傷患</string>
+    <string name="linked_row">%1$s   %2$s %3$s   %4$s</string>
+    <string name="cards_not_here">本裝置沒有的傷患卡：%1$d 張</string>
+    <string name="stock_request_note">這份請求由 ATAK 原生工具建立，沒有連結傷患卡。</string>
+    <string name="edit_resend">編輯並重送</string>
+    <string name="open_in_atak">在 ATAK 開啟</string>
+    <string name="edit_request_title">編輯 %1$s</string>
+    <string name="keep_site">維持原接運點</string>
+    <string name="conflict_title">請求已被更新</string>
+    <string name="conflict_message">你編輯期間，地圖上的 %1$s 已被更新。現在送出會覆蓋那次更新。</string>
+    <string name="send_anyway">仍要送出</string>
+    <string name="reload">重新載入</string>
+    <string name="in_request">已列入後送請求 %1$s</string>
+    <string name="still_listed">%2$s 仍列有 %1$s，請到「後送請求」更新。</string>
+
+    <!-- body diagram captions -->
+    <string name="diagram_front">正面</string>
+    <string name="diagram_back">背面</string>
+    <string name="diagram_right">右</string>
+    <string name="diagram_left">左</string>
+
+    <!-- body locations -->
+    <string name="side_right">右</string>
+    <string name="side_left">左</string>
+    <string name="back_suffix">（背面）</string>
+    <string name="body_head">頭部</string>
+    <string name="body_neck">頸部</string>
+    <string name="body_chest">胸部</string>
+    <string name="body_upper_back">上背部</string>
+    <string name="body_abdomen">腹部</string>
+    <string name="body_lower_back">下背部</string>
+    <string name="body_pelvis">骨盆</string>
+    <string name="body_buttocks">臀部</string>
+    <string name="body_upper_arm">上臂</string>
+    <string name="body_forearm">前臂</string>
+    <string name="body_hand">手</string>
+    <string name="body_thigh">大腿</string>
+    <string name="body_lower_leg">小腿</string>
+    <string name="body_foot">足</string>
+
+    <string-array name="precedence_labels">
+        <item>緊急</item>
+        <item>緊急手術</item>
+        <item>優先</item>
+        <item>常規</item>
+        <item>便利</item>
+    </string-array>
+    <string-array name="patient_type_labels">
+        <item>擔架</item>
+        <item>可行走</item>
+    </string-array>
+    <string-array name="nationality_labels">
+        <item>美軍</item>
+        <item>美國平民</item>
+        <item>非美國軍人</item>
+        <item>非美國平民</item>
+        <item>敵方戰俘</item>
+        <item>兒童</item>
+    </string-array>
+    <string-array name="status_labels">
+        <item>現場處置中</item>
+        <item>已請求後送</item>
+        <item>已後送</item>
+        <item>已歸隊</item>
+        <item>死亡（民間）</item>
+        <item>陣亡（軍方）</item>
+    </string-array>
+    <string-array name="mechanism_labels">
+        <item>砲擊</item>
+        <item>鈍性外傷</item>
+        <item>灼傷</item>
+        <item>墜落</item>
+        <item>手榴彈</item>
+        <item>槍傷</item>
+        <item>簡易爆炸裝置</item>
+        <item>地雷</item>
+        <item>車禍</item>
+        <item>火箭推進榴彈</item>
+        <item>其他</item>
+    </string-array>
+    <string-array name="avpu_labels">
+        <item>清醒</item>
+        <item>對聲音有反應</item>
+        <item>對疼痛有反應</item>
+        <item>無反應</item>
+    </string-array>
+    <string-array name="march_labels">
+        <item>大量出血</item>
+        <item>呼吸道</item>
+        <item>呼吸</item>
+        <item>循環</item>
+        <item>低體溫／頭部傷害</item>
+        <item>藥物</item>
+        <item>其他</item>
+    </string-array>
+    <string-array name="security_labels">
+        <item>無敵軍</item>
+        <item>可能有敵軍</item>
+        <item>有敵軍，小心接近</item>
+        <item>有敵軍，需武裝護送</item>
+    </string-array>
+    <string-array name="marking_labels">
+        <item>布板</item>
+        <item>煙火信號</item>
+        <item>煙幕</item>
+        <item>無</item>
+        <item>其他</item>
+    </string-array>
+    <string-array name="injury_type_labels">
+        <item>槍傷</item>
+        <item>爆震／破片傷</item>
+        <item>穿刺傷</item>
+        <item>灼傷</item>
+        <item>肢體斷離</item>
+        <item>骨折</item>
+        <item>撕裂傷</item>
+        <item>鈍性外傷</item>
+    </string-array>
+    <string-array name="tq_site_labels">
+        <item>右臂</item>
+        <item>左臂</item>
+        <item>右腿</item>
+        <item>左腿</item>
+        <item>交界處</item>
+        <item>軀幹</item>
+    </string-array>
+    <string-array name="tx_code_labels">
+        <item>肢體止血帶</item>
+        <item>交界處止血帶</item>
+        <item>軀幹止血帶</item>
+        <item>止血敷料</item>
+        <item>加壓敷料</item>
+        <item>鼻咽呼吸道</item>
+        <item>環甲膜切開術</item>
+        <item>氣管內管</item>
+        <item>聲門上呼吸道</item>
+        <item>氧氣</item>
+        <item>針刺減壓</item>
+        <item>胸管</item>
+        <item>胸部封閉敷料</item>
+        <item>輸液</item>
+        <item>血液製品</item>
+        <item>TXA</item>
+        <item>失溫預防</item>
+        <item>護眼罩</item>
+        <item>夾板</item>
+        <item>止痛藥</item>
+        <item>抗生素</item>
+        <item>戰傷藥包</item>
+    </string-array>
+</resources>

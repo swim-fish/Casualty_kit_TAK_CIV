@@ -1,7 +1,11 @@
 package io.github.vipersq.casualtykit.core;
 
 import java.util.ArrayList;
+import java.util.Collections;
+import java.util.Comparator;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.UUID;
 
 /** A 9-line MEDEVAC/CASEVAC request, normally generated from the selected casualty cards. */
@@ -39,11 +43,33 @@ public class NineLine {
     public List<String> casualtyUids = new ArrayList<>();
     public List<String[]> zmist = new ArrayList<>();
 
+    /** True for a CASEVAC (any vehicle) request, false for MEDEVAC (dedicated medical vehicle). */
+    public boolean casevac;
+    /** True when the request carries our own detail, i.e. it was written by this plugin. */
+    public boolean fromKit;
+    /**
+     * Attributes of the stock {@code _medevac_} detail that this model does not use, such as HLZ
+     * fields written by the stock tool. Kept so that re-sending a request does not wipe them.
+     */
+    public Map<String, String> extra = new LinkedHashMap<>();
+
+    /**
+     * Most ZMIST entries the stock 9-line can hold. When stock ATAK opens a 9-line it sorts the
+     * ZMIST titles as text and renumbers them in place, so with ten or more ZMIST10 sorts before
+     * ZMIST2 and entries overwrite each other. No choice of titles avoids this.
+     */
+    public static final int MAX_STOCK_ZMIST = 9;
+
     /** Fill lines 3, 5 and 8 and the MIST list from the cards. Only casualties still on scene are counted; the dead, the evacuated and those returned to duty are skipped. */
     public static NineLine fromCasualties(String title, List<Casualty> cards, double lat, double lon) {
         NineLine n = new NineLine();
         n.title = title; n.lat = lat; n.lon = lon;
-        for (Casualty c : cards) {
+        // Most urgent first, so the stock ZMIST list, which is capped, keeps the casualties that matter most.
+        List<Casualty> ordered = new ArrayList<>(cards);
+        Collections.sort(ordered, new Comparator<Casualty>() {
+            @Override public int compare(Casualty a, Casualty b) { return a.precedence.compareTo(b.precedence); }
+        });
+        for (Casualty c : ordered) {
             if (!c.status.isOpen()) continue;
             n.precedence[c.precedence.ordinal()]++;
             n.nationality[c.nationality.ordinal()]++;

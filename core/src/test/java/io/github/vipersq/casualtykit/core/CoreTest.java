@@ -79,13 +79,97 @@ class CoreTest {
 
         String xml = CotCodec.toCot(n, T0, 3_600_000);
         // what a stock ATAK/WinTAK client reads
-        assertTrue(xml.contains("type=\"b-r-f-h-c\"")); assertTrue(xml.contains("urgent=\"1\"")); assertTrue(xml.contains("priority=\"1\""));
+        assertTrue(xml.contains("type=\"b-r-f-h-c\"")); assertTrue(xml.contains("urgent_surgical=\"1\"")); assertTrue(xml.contains("priority=\"1\""));
+        assertFalse(xml.contains(" urgent=\""), xml);
         assertTrue(xml.contains("security=\"2\"")); assertTrue(xml.contains("hlz_marking=\"2\"")); assertTrue(xml.contains("hoist=\"true\""));
         assertTrue(xml.contains("nonus_military=\"1\"")); assertTrue(xml.contains("title=\"ZMIST1\"")); assertFalse(xml.contains("routine="));
 
         NineLine m = CotCodec.nineLineFromCot(xml);
         assertEquals(text, Readout.nineLine(m));
         assertEquals(n.casualtyUids, m.casualtyUids); assertEquals("JS1234", m.zmist.get(0)[0]);
+    }
+
+    @Test void nineLineWritesEveryPrecedenceCategory() {
+        Tccc.Precedence[] all = Tccc.Precedence.values();
+        java.util.List<Casualty> cards = new java.util.ArrayList<>();
+        for (int i = 0; i < all.length; i++)
+            for (int k = 0; k <= i; k++) { Casualty c = new Casualty(); c.precedence = all[i]; cards.add(c); }
+        NineLine n = NineLine.fromCasualties("MED.2", cards, 0, 0);
+        String xml = CotCodec.toCot(n, T0, 1000);
+        // ATAK 5 shows each Line 3 category from its own attribute
+        assertTrue(xml.contains(" urgent=\"1\""), xml); assertTrue(xml.contains("urgent_surgical=\"2\""));
+        assertTrue(xml.contains("priority=\"3\"")); assertTrue(xml.contains("routine=\"4\"")); assertTrue(xml.contains("convenience=\"5\""));
+        // a reader without our own detail still gets the exact split
+        String stockOnly = xml.replaceAll("<__casualtykit9.*</__casualtykit9>", "");
+        assertFalse(stockOnly.contains("__casualtykit9"));
+        assertArrayEquals(new int[] { 1, 2, 3, 4, 5 }, CotCodec.nineLineFromCot(stockOnly).precedence);
+    }
+
+    @Test void stockZmistListIsCappedAtNine() {
+        java.util.List<Casualty> cards = new java.util.ArrayList<>();
+        for (int i = 1; i <= 11; i++) {
+            Casualty c = new Casualty(); c.rosterId = String.format("R%02d", i);
+            c.precedence = i == 11 ? Tccc.Precedence.URGENT : Tccc.Precedence.ROUTINE;
+            cards.add(c);
+        }
+        NineLine n = NineLine.fromCasualties("MED.3", cards, 0, 0);
+        n.remarks = "LZ hot";
+        // the most urgent casualty comes first even though it was listed last
+        assertEquals("R11", n.zmist.get(0)[0]);
+        String xml = CotCodec.toCot(n, T0, 1000);
+        // ten or more ZMIST entries are corrupted when stock ATAK opens the 9-line, so only nine are written
+        assertEquals(9, xml.split("<zMist ", -1).length - 1, xml);
+        assertTrue(xml.contains("title=\"ZMIST9\"")); assertFalse(xml.contains("title=\"ZMIST10\""));
+        assertTrue(xml.contains("medline_remarks=\"LZ hot&#10;[+2 MIST on casualty cards: R09, R10]\""), xml);
+        NineLine m = CotCodec.nineLineFromCot(xml);
+        assertEquals("LZ hot", m.remarks);
+        assertEquals(11, m.casualtyUids.size()); assertEquals(11, m.total());
+    }
+
+    static NineLine oneCard(Tccc.Precedence p) {
+        Casualty c = new Casualty(); c.precedence = p; c.rosterId = "Q1";
+        return NineLine.fromCasualties("MED.4", Arrays.asList(c), 0, 0);
+    }
+
+    @Test void stockLine3EditWinsOverOurSplit() {
+        // sent as 1 x A, then changed to 1 x B in the stock 9-line tool, which keeps our detail as it was
+        String xml = CotCodec.toCot(oneCard(Tccc.Precedence.URGENT), T0, 1000);
+        assertTrue(xml.contains(" urgent=\"1\""), xml);
+        String edited = xml.replace(" urgent=\"1\"", " urgent_surgical=\"1\"");
+        NineLine m = CotCodec.nineLineFromCot(edited);
+        assertTrue(m.fromKit);
+        assertArrayEquals(new int[] { 0, 1, 0, 0, 0 }, m.precedence);
+    }
+
+    @Test void legacyFoldedLine3UsesOurSplit() {
+        // plugin 0.4 wrote B as urgent; our own detail still has the exact split
+        String xml = CotCodec.toCot(oneCard(Tccc.Precedence.URGENT_SURGICAL), T0, 1000);
+        String legacy = xml.replace(" urgent_surgical=\"1\"", " urgent=\"1\"");
+        assertArrayEquals(new int[] { 0, 1, 0, 0, 0 }, CotCodec.nineLineFromCot(legacy).precedence);
+        // without our detail there is nothing better than the stock bucket
+        String plain = legacy.replaceAll("<__casualtykit9.*</__casualtykit9>", "");
+        assertArrayEquals(new int[] { 1, 0, 0, 0, 0 }, CotCodec.nineLineFromCot(plain).precedence);
+    }
+
+    @Test void resendClearsTextFieldsAndKeepsStockOnlyAttributes() {
+        String stock = "<event version='2.0' uid='s1' type='b-r-f-h-c' time='2026-11-10T20:00:00Z' start='2026-11-10T20:00:00Z' stale='2026-11-10T21:00:00Z' how='h-g-i-g-o'>"
+                + "<point lat='1' lon='2' hae='0' ce='0' le='0'/><detail>"
+                + "<_medevac_ casevac='true' title='MED.9' freq='30.0' urgent='1' litter='1' hoist='true' medline_remarks='old' hlz_other='VS-17' hlz_marking='4'"
+                + " zone_prot_selection='0' obstacles='wires'>"
+                + "<zMistsMap><zMist title='ZMIST1' z='Z1' m='' i='' s='' t=''/></zMistsMap></_medevac_></detail></event>";
+        NineLine n = CotCodec.nineLineFromCot(stock);
+        assertTrue(n.casevac); assertFalse(n.fromKit);
+        assertEquals("0", n.extra.get("zone_prot_selection")); assertEquals("wires", n.extra.get("obstacles"));
+        assertFalse(n.extra.containsKey("hoist"));
+        // the user clears the remarks, the marking detail and the hoist, then sends it again
+        n.remarks = ""; n.markingOther = ""; n.hoist = false; n.rev = 2;
+        String xml = CotCodec.toCot(n, T0, 1000);
+        // a receiving ATAK resets the counts and flags itself but keeps text it is not sent, so text goes out empty
+        assertTrue(xml.contains("medline_remarks=\"\""), xml); assertTrue(xml.contains("hlz_other=\"\""));
+        assertFalse(xml.contains("hoist=")); assertTrue(xml.contains("equipment_none=\"true\""));
+        assertTrue(xml.contains("casevac=\"true\"")); assertTrue(xml.contains("zone_prot_selection=\"0\"")); assertTrue(xml.contains("obstacles=\"wires\""));
+        NineLine back = CotCodec.nineLineFromCot(xml);
+        assertTrue(back.fromKit); assertEquals(2, back.rev); assertEquals("wires", back.extra.get("obstacles"));
     }
 
     @Test void readsStockCasevac() {

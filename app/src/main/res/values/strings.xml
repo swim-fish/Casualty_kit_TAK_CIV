@@ -2,4 +2,330 @@
 <resources>
     <string name="app_name">CasualtyKit</string>
     <string name="app_desc">Casualty reporting: TCCC card (DD1380), MARCH treatments, vitals, MIST and 9-line MEDEVAC shared over CoT. Unvalidated software, not a medical device.</string>
+
+    <!-- Labels only. Values stored on the card or sent over CoT stay in English
+         (enum names, treatment codes, injury types, body locations). -->
+
+    <!-- settings -->
+    <string name="settings">SETTINGS</string>
+    <string name="settings_title">SETTINGS</string>
+    <string name="language">Language</string>
+    <string name="language_follow">Follow ATAK</string>
+    <string name="language_en" translatable="false">English</string>
+    <string name="language_zh_tw" translatable="false">中文（臺灣正體）</string>
+    <string name="language_note">Follow ATAK uses the language ATAK shows. Only the screens of this plugin change: map labels, CoT, MIST and 9-line reports stay in English so every device can read them.</string>
+    <string name="language_changed">Language changed</string>
+
+    <!-- shared -->
+    <string name="back">‹  BACK</string>
+    <string name="cancel">Cancel</string>
+    <string name="add">Add</string>
+    <string name="close">Close</string>
+    <string name="copy">Copy</string>
+    <string name="copied">Copied</string>
+    <string name="other_ellipsis">Other...</string>
+    <string name="alert_line">ALERT  %1$s</string>
+    <string name="alert_toast">ALERT: %1$s</string>
+    <string name="elapsed_min">%1$d min</string>
+    <string name="elapsed_h_min">%1$d h %2$02d min</string>
+    <string name="picker_value">%1$s: %2$s</string>
+
+    <!-- triage board -->
+    <string name="casualties">CASUALTIES</string>
+    <string name="recorded">%1$d recorded</string>
+    <string name="add_at_my_position">+ AT MY POSITION</string>
+    <string name="add_at_map_centre">+ AT MAP CENTRE</string>
+    <string name="nine_line_request">9-LINE MEDEVAC REQUEST</string>
+    <string name="no_casualties">No casualties recorded.</string>
+    <string name="no_casualties_hint">Add the first one with the buttons above. It appears on the map and is shared with the team when you send it.</string>
+    <string name="disclaimer">Unvalidated software. Not a medical device.</string>
+    <string name="badge_kia">KIA</string>
+    <string name="badge_deceased">DEC</string>
+    <string name="no_vitals">No vitals recorded</string>
+    <plurals name="injury_count">
+        <item quantity="one">%1$d injury</item>
+        <item quantity="other">%1$d injuries</item>
+    </plurals>
+    <string name="injured_ago">Injured %1$s ago</string>
+    <string name="tq_on_chip">TQ on %1$s</string>
+
+    <!-- card -->
+    <string name="back_discard">‹  BACK  (discard changes)</string>
+    <string name="new_casualty">NEW CASUALTY</string>
+    <string name="tccc_card">TCCC CARD  %1$s</string>
+    <string name="section_casualty">CASUALTY</string>
+    <string name="hint_roster">Battle roster no. (e.g. JS1234)</string>
+    <string name="hint_name">Name</string>
+    <string name="hint_unit">Unit</string>
+    <string name="hint_allergies">Allergies</string>
+    <string name="hint_blood">Blood type</string>
+    <string name="section_evacuation">EVACUATION</string>
+    <string name="label_precedence">Precedence</string>
+    <string name="label_type">Type</string>
+    <string name="label_nationality">Nationality</string>
+    <string name="label_status">Status</string>
+    <string name="section_moi">MECHANISM OF INJURY</string>
+    <string name="time_of_injury">Time of injury  %1$s   (%2$s ago)</string>
+    <string name="minus_5_min">-5 MIN</string>
+    <string name="now">NOW</string>
+    <string name="plus_5_min">+5 MIN</string>
+    <string name="hint_moi_other">Other mechanism (detail)</string>
+    <string name="section_injuries">INJURIES</string>
+    <string name="tap_body">Tap the body where the casualty is injured.</string>
+    <string name="injury_title">Injury: %1$s</string>
+    <string name="hint_injury_type">Type of injury</string>
+    <string name="add_injury_without_diagram">+ INJURY WITHOUT DIAGRAM</string>
+    <string name="add_injury">Add injury</string>
+    <string name="hint_injury_location">Location (e.g. L thigh)</string>
+    <string name="hint_injury_type_example">Type (e.g. GSW, burn, fracture)</string>
+    <!-- %1$s injury type, %2$s body location -->
+    <string name="injury_summary">%1$s %2$s</string>
+    <string name="section_signs">SIGNS &amp; SYMPTOMS</string>
+    <string name="no_vitals_dot">No vitals recorded.</string>
+    <string name="add_vitals">+ VITALS</string>
+    <string name="section_treatments">TREATMENTS (MARCH)</string>
+    <string name="no_treatments">No treatments recorded.</string>
+    <string name="tq_on_for">Tourniquet on for %1$s</string>
+    <string name="quick_add">Quick add (time is set to now)</string>
+    <string name="quick_tourniquet">TOURNIQUET</string>
+    <string name="quick_pressure_dressing">PRESSURE DRESSING</string>
+    <string name="quick_chest_seal">CHEST SEAL</string>
+    <string name="quick_npa">NPA</string>
+    <string name="quick_txa">TXA</string>
+    <string name="quick_hypothermia">HYPOTHERMIA KIT</string>
+    <string name="tq_site">Tourniquet site</string>
+    <string name="add_other_treatment">+ OTHER TREATMENT / MEDICATION</string>
+    <string name="treatment_group">Treatment group</string>
+    <string name="other_treatment">Other treatment</string>
+    <string name="hint_treatment">Treatment</string>
+    <string name="hint_treatment_detail">Detail (dose, route, site)</string>
+    <string name="section_notes">NOTES</string>
+    <string name="hint_notes">Notes</string>
+    <string name="hint_first_responder">First responder</string>
+    <string name="save_send">SAVE + SEND</string>
+    <string name="saved_sent">Saved and sent: %1$s</string>
+    <string name="saved_rejected">Saved, but ATAK rejected the message</string>
+    <string name="save_only">SAVE ONLY</string>
+    <string name="saved_local">Saved on this device: %1$s</string>
+    <string name="mist_report">MIST REPORT</string>
+    <string name="show_on_map">SHOW ON MAP</string>
+    <string name="save_first">Save the card first</string>
+    <string name="delete_card">DELETE CARD FROM THIS DEVICE</string>
+    <string name="delete_title">Delete %1$s?</string>
+    <string name="delete_message">The card and its marker are removed from this device only. Other devices keep their copy, and the card comes back if one of them sends it again.</string>
+    <string name="delete">Delete</string>
+    <string name="deleted">Deleted: %1$s</string>
+
+    <!-- vitals dialog -->
+    <string name="vitals_title">Vital signs (leave blank if not taken)</string>
+    <string name="hint_pulse">Pulse</string>
+    <string name="hint_resp_rate">Resp rate</string>
+    <string name="hint_systolic">BP systolic</string>
+    <string name="hint_diastolic">BP diastolic</string>
+    <string name="hint_spo2">SpO2 %</string>
+    <string name="hint_pain">Pain 0-10</string>
+    <string name="avpu_not_assessed">AVPU: not assessed (tap to set)</string>
+    <string name="avpu_value">AVPU: %1$s</string>
+    <string name="no_valid_values">No valid values entered</string>
+
+    <!-- 9-line -->
+    <string name="nine_line_title">9-LINE MEDEVAC</string>
+    <string name="nine_line_sub">Lines 3, 5 and 8 come from the selected cards</string>
+    <string name="section_to_evacuate">CASUALTIES TO EVACUATE</string>
+    <string name="no_active">No active casualties. Add a casualty card first.</string>
+    <!-- %1$s label, %2$s precedence letter, %3$s precedence, %4$s patient type -->
+    <string name="evacuate_row">%1$s   %2$s %3$s   %4$s</string>
+    <string name="section_line12">LINE 1-2: LOCATION, FREQUENCY, CALLSIGN</string>
+    <string name="pickup_site">Pickup site</string>
+    <string name="my_position">MY POSITION</string>
+    <string name="map_centre">MAP CENTRE</string>
+    <string name="hint_request_title">Request title</string>
+    <string name="hint_frequency">Frequency</string>
+    <string name="hint_callsign">Callsign</string>
+    <string name="section_line4">LINE 4: SPECIAL EQUIPMENT</string>
+    <string name="hoist">Hoist</string>
+    <string name="extraction">Extraction</string>
+    <string name="ventilator">Ventilator</string>
+    <string name="hint_other_equipment">Other equipment</string>
+    <string name="section_line67">LINE 6-7: SECURITY, MARKING</string>
+    <string name="label_security">Security</string>
+    <string name="label_marking">Marking</string>
+    <string name="hint_marking_detail">Marking detail (e.g. smoke colour)</string>
+    <string name="section_line9">LINE 9: NBC / TERRAIN</string>
+    <string name="hint_nbc">NBC contamination (N, B, C or blank)</string>
+    <string name="slope">Slope</string>
+    <string name="rough">Rough</string>
+    <string name="loose">Loose</string>
+    <string name="hint_terrain_other">Other terrain / obstacles</string>
+    <string name="hint_remarks">Remarks</string>
+    <string name="review_send">REVIEW AND SEND</string>
+    <string name="select_one">Select at least one casualty</string>
+    <string name="send_title">Send this 9-line to the team?</string>
+    <string name="edit">Edit</string>
+    <string name="send">SEND</string>
+    <string name="nine_line_rejected">ATAK rejected the 9-line; nothing was sent</string>
+    <string name="nine_line_sent">9-line sent: %1$s</string>
+    <string name="nine_line_updated">9-line updated and sent: %1$s</string>
+    <string name="requests_button">REQUESTS (%1$d)</string>
+    <string name="requests_title">9-line requests</string>
+    <string name="requests_sub">%1$d on the map, including those made with the ATAK CASEVAC tool</string>
+    <string name="no_requests">No 9-line requests on the map.</string>
+    <string name="request_summary">Line 3: %1$s   Casualties: %2$d   %3$s</string>
+    <string name="updated_ago">Updated %1$s ago</string>
+    <string name="request_gone">This request is no longer on the map.</string>
+    <string name="section_request">REQUEST</string>
+    <string name="section_linked">CASUALTIES IN THIS REQUEST</string>
+    <string name="linked_row">%1$s   %2$s %3$s   %4$s</string>
+    <string name="cards_not_here">Cards not on this device: %1$d</string>
+    <string name="stock_request_note">Made with the ATAK CASEVAC tool, so no casualty cards are linked.</string>
+    <string name="edit_resend">EDIT AND RESEND</string>
+    <string name="open_in_atak">OPEN IN ATAK</string>
+    <string name="edit_request_title">Edit %1$s</string>
+    <string name="keep_site">KEEP CURRENT SITE</string>
+    <string name="conflict_title">Request changed</string>
+    <string name="conflict_message">%1$s changed on the map while you were editing it. Sending now replaces that change.</string>
+    <string name="send_anyway">SEND ANYWAY</string>
+    <string name="reload">RELOAD</string>
+    <string name="in_request">In request %1$s</string>
+    <string name="still_listed">%2$s still lists %1$s. Update it under REQUESTS.</string>
+
+    <!-- body diagram captions; R and L are the patient's sides -->
+    <string name="diagram_front">FRONT</string>
+    <string name="diagram_back">BACK</string>
+    <string name="diagram_right">R</string>
+    <string name="diagram_left">L</string>
+
+    <!-- body locations, built as side + part + back suffix; \u0020 keeps the space Android would trim -->
+    <string name="side_right">R\u0020</string>
+    <string name="side_left">L\u0020</string>
+    <string name="back_suffix"> (back)</string>
+    <string name="body_head">Head</string>
+    <string name="body_neck">Neck</string>
+    <string name="body_chest">Chest</string>
+    <string name="body_upper_back">Upper back</string>
+    <string name="body_abdomen">Abdomen</string>
+    <string name="body_lower_back">Lower back</string>
+    <string name="body_pelvis">Pelvis</string>
+    <string name="body_buttocks">Buttocks</string>
+    <string name="body_upper_arm">upper arm</string>
+    <string name="body_forearm">forearm</string>
+    <string name="body_hand">hand</string>
+    <string name="body_thigh">thigh</string>
+    <string name="body_lower_leg">lower leg</string>
+    <string name="body_foot">foot</string>
+
+    <!-- arrays in enum order (core/Tccc.java) -->
+    <string-array name="precedence_labels">
+        <item>URGENT</item>
+        <item>URGENT SURGICAL</item>
+        <item>PRIORITY</item>
+        <item>ROUTINE</item>
+        <item>CONVENIENCE</item>
+    </string-array>
+    <string-array name="patient_type_labels">
+        <item>LITTER</item>
+        <item>AMBULATORY</item>
+    </string-array>
+    <string-array name="nationality_labels">
+        <item>US MILITARY</item>
+        <item>US CIVILIAN</item>
+        <item>NONUS MILITARY</item>
+        <item>NONUS CIVILIAN</item>
+        <item>EPW</item>
+        <item>CHILD</item>
+    </string-array>
+    <string-array name="status_labels">
+        <item>ACTIVE</item>
+        <item>EVAC REQUESTED</item>
+        <item>EVACUATED</item>
+        <item>RETURNED TO DUTY</item>
+        <item>DECEASED (civilian)</item>
+        <item>KIA (military)</item>
+    </string-array>
+    <string-array name="mechanism_labels">
+        <item>ARTILLERY</item>
+        <item>BLUNT</item>
+        <item>BURN</item>
+        <item>FALL</item>
+        <item>GRENADE</item>
+        <item>GSW</item>
+        <item>IED</item>
+        <item>LANDMINE</item>
+        <item>MVC</item>
+        <item>RPG</item>
+        <item>OTHER</item>
+    </string-array>
+    <string-array name="avpu_labels">
+        <item>ALERT</item>
+        <item>VERBAL</item>
+        <item>PAIN</item>
+        <item>UNRESPONSIVE</item>
+    </string-array>
+    <string-array name="march_labels">
+        <item>Massive haemorrhage</item>
+        <item>Airway</item>
+        <item>Respiration</item>
+        <item>Circulation</item>
+        <item>Hypothermia / head injury</item>
+        <item>Medication</item>
+        <item>Other</item>
+    </string-array>
+    <string-array name="security_labels">
+        <item>NO ENEMY</item>
+        <item>POSSIBLE ENEMY</item>
+        <item>ENEMY CAUTION</item>
+        <item>ENEMY ESCORT</item>
+    </string-array>
+    <string-array name="marking_labels">
+        <item>PANELS</item>
+        <item>PYRO</item>
+        <item>SMOKE</item>
+        <item>NONE</item>
+        <item>OTHER</item>
+    </string-array>
+    <!-- in Ui.INJURY_TYPES order; the English value is what the card stores -->
+    <string-array name="injury_type_labels">
+        <item>GSW</item>
+        <item>Blast / fragmentation</item>
+        <item>Penetrating</item>
+        <item>Burn</item>
+        <item>Amputation</item>
+        <item>Fracture</item>
+        <item>Laceration</item>
+        <item>Blunt trauma</item>
+    </string-array>
+    <!-- in Ui.TQ_SITES order -->
+    <string-array name="tq_site_labels">
+        <item>R arm</item>
+        <item>L arm</item>
+        <item>R leg</item>
+        <item>L leg</item>
+        <item>Junctional</item>
+        <item>Truncal</item>
+    </string-array>
+    <!-- in Ui.TX_CODES order; the code itself is what the card stores -->
+    <string-array name="tx_code_labels">
+        <item>TQ-EXTREMITY</item>
+        <item>TQ-JUNCTIONAL</item>
+        <item>TQ-TRUNCAL</item>
+        <item>DRESSING-HEMOSTATIC</item>
+        <item>DRESSING-PRESSURE</item>
+        <item>NPA</item>
+        <item>CRIC</item>
+        <item>ET-TUBE</item>
+        <item>SGA</item>
+        <item>O2</item>
+        <item>NEEDLE-D</item>
+        <item>CHEST-TUBE</item>
+        <item>CHEST-SEAL</item>
+        <item>FLUID</item>
+        <item>BLOOD-PRODUCT</item>
+        <item>TXA</item>
+        <item>HYPOTHERMIA-PREVENTION</item>
+        <item>EYE-SHIELD</item>
+        <item>SPLINT</item>
+        <item>ANALGESIC</item>
+        <item>ANTIBIOTIC</item>
+        <item>COMBAT-PILL-PACK</item>
+    </string-array>
 </resources>
