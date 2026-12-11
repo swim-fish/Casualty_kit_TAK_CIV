@@ -69,6 +69,11 @@
 ### Tools
 
 - `scripts/ui_screenshots.py` captures every screen in each language for manuals and reviews.
+- TAK Third Party Pipeline release scripts replace `package-submission.sh`:
+  `build-tpp-source-zip.py` checks the tree and builds the source zip (README from
+  `docs/TAKGOV_README.md`, `--atak-version` for the target ATAK, tests and docs images left out),
+  `check-tpp-exclusions.py` guards the exclusions, and `stage-tpp-release.py` stages the signed
+  APK, scan reports and provenance. Steps are in `docs/release/tpp-runbook.md`.
 
 ## 0.5 (unreleased)
 

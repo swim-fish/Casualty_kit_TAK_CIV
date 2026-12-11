@@ -72,7 +72,9 @@ These two pictures are design previews drawn from the plugin's geometry and colo
 | `docs/COT-SPEC.md` | The wire format shared by all platforms |
 | `docs/user_manual/` | User manual source (Typst), built by the TAK pipeline |
 | `docs/TAKGOV_README.md` | README in the layout the tak.gov pipeline expects |
-| `scripts/package-submission.sh` | Builds the source zip for tak.gov signing |
+| `scripts/build-tpp-source-zip.py` | Checks the tree and builds the source zip for the tak.gov pipeline |
+| `scripts/stage-tpp-release.py` | Stages the signed APK and scan reports the pipeline returns |
+| `docs/release/tpp-runbook.md` | Release steps through the tak.gov pipeline |
 
 ## Building
 
@@ -94,9 +96,10 @@ Core tests need no SDK:
 Release ATAK only loads plugins signed by the TAK Product Center. Build the submission zip and
 upload it at <https://tak.gov/user_builds>:
 
-    scripts/package-submission.sh 5.8.0
+    python scripts/build-tpp-source-zip.py --atak-version 5.8.0
 
-Raise `takStaticVersion` in `gradle.properties` for every submission.
+Raise `takStaticVersion` in `gradle.properties` for every submission. The full steps, from the
+zip to a published release, are in [docs/release/tpp-runbook.md](docs/release/tpp-runbook.md).
 
 ## Known limits
 

@@ -1,0 +1,107 @@
+# TAK Third Party Pipeline release runbook
+
+How to build a release of CasualtyKit through the TAK Third Party Pipeline
+(TPP). TPP builds the source archive with `assembleCivRelease`, scans it
+(Fortify, plus a CycloneDX SBOM), and signs the APK with the
+`TAK Product Center ATAK Untrusted Plugin Release` certificate.
+
+Uploading to TPP, pushing tags and publishing a release are outward actions:
+the maintainer does them, or gives explicit approval for each one.
+
+## 1. Freeze the candidate
+
+1. Set the version in `ext.PLUGIN_VERSION` (`app/build.gradle`), raise
+   `takStaticVersion` in `gradle.properties` (every upload needs a higher
+   value) and add the release to `CHANGELOG.md`.
+2. Commit. The source archive is `git archive HEAD`, so uncommitted edits do
+   not ship.
+3. Check and build:
+
+   ```powershell
+   python scripts/check-tpp-exclusions.py
+   ./gradlew -p core test
+   ./gradlew :app:clean :app:assembleCivRelease
+   python scripts/build-tpp-source-zip.py --atak-version 5.8.0
+   ```
+
+   `build-tpp-source-zip.py` must report `0 FAIL`. It writes
+   `build/casualtykit-source-tpp-v<VERSION>-atak<ATAK>.zip` with a single
+   root folder `casualtykit`. In the archive, `docs/TAKGOV_README.md` becomes
+   `README.md` and `--atak-version` is written into `ext.ATAK_VERSION`; the
+   repository keeps its own values. The
+   `gradle version vs TPP FAQ` warning is expected: TPP runs a newer Gradle than
+   its FAQ states.
+
+   With artifacts.tak.gov credentials in `local.properties` (`takrepo.url`,
+   `takrepo.user`, `takrepo.password`), add `--verify-build` to run the same
+   build TPP runs. Without them, the first real check against the ATAK
+   `ATAK_VERSION` SDK is the TPP build itself.
+
+The release build compiles against the ATAK SDK that `ATAK_VERSION` names, and
+the plugin loads in that ATAK release line: pass the version of ATAK the users
+run (the last submission used 5.8.0). Local builds use the 5.5.0 SDK, so an API
+change between 5.5 and the target shows up only in `--verify-build` or in TPP's
+`build.log`. Submit once per ATAK version to support.
+
+TPP sets `ATAK_CI=1`, which makes `gradle/typst.gradle` build the user manual
+into `app/src/main/assets/usermanual.pdf`. It compiles the first `*.typ` file
+in `docs/user_manual/` other than `formatting.typ`, so keep only
+`usermanual.typ` there.
+
+## 2. Submit to TPP
+
+Open https://tak.gov/user_builds and upload the zip from step 1. TPP emails
+when the result bundle is ready; download it into `build/`. The bundle name
+contains the account email: do not commit it or copy it into notes.
+
+If the build fails, read `build.log` in the bundle.
+
+## 3. Stage the returned artifacts
+
+```powershell
+python scripts/stage-tpp-release.py build/<TPP_BUNDLE>.zip `
+  --source-zip build/casualtykit-source-tpp-v<VERSION>-atak<ATAK>.zip
+```
+
+The script writes `dist/release-v<VERSION>/`:
+
+| TPP output | Staged as |
+| --- | --- |
+| `...-civ-release-unsigned.apk` (signed by TPP despite the name) | `ATAK-Plugin-CasualtyKit-v<VERSION>-ATAK-<X.Y>+.apk` |
+| `civRelease-app-mapping.txt` | `mapping-v<VERSION>.txt` |
+| `fortify_scan_results.pdf` | `security-scan-v<VERSION>.pdf` |
+| `bom.json` (CycloneDX SBOM) | `sbom-v<VERSION>.cdx.json` |
+| `dependency-check-report.html` (older bundles only) | `dependency-check-v<VERSION>.html` |
+| source zip from step 1 | `source-archive-v<VERSION>.zip` |
+
+It also writes `provenance-v<VERSION>.json` (source commit, archive and APK
+SHA-256, signer fingerprint). It refuses an unexpected signer: a new signer
+forces every user to uninstall before updating.
+
+## 4. Release gate
+
+Before publishing, install the staged APK on a device with the release ATAK
+it was built for and check:
+
+- The plugin loads and its toolbar icon opens the casualty list.
+- A new card saves, shows on the map, and reaches a second device.
+- A 9-line request built from cards opens in ATAK's own 9-line form.
+- The user manual opens from the plugin's entry in the ATAK plugin list.
+
+Record the device, ATAK version and result in the release notes. The plugin is
+unvalidated and not a medical device; the release notes say so.
+
+## 5. Tag and publish
+
+```powershell
+git tag -a v<VERSION> -m "Release v<VERSION>"
+git push origin main v<VERSION>
+gh release create v<VERSION> --verify-tag --notes-file <RELEASE_NOTES> <ASSETS>
+```
+
+The staging script prints the asset list. Put the APK SHA-256 in the release
+notes. A published tag is not moved; a correction gets a new version.
+
+## 6. Verify the publication
+
+Download the published APK and compare its SHA-256 with the staged value.
