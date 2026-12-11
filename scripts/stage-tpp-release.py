@@ -61,7 +61,7 @@ EXPECTED_SIGNER_SHA256 = "f24a38057275fcecf67be975ab803d12f75dc23581bef69cba9eb0
 ESSENTIAL = [
     # (label, match predicate, rename template)
     ("apk",
-     lambda b: b.endswith("-release-unsigned.apk"),
+     lambda b: b.endswith("-release-unsigned.apk") or b.endswith("-civ-release.apk"),
      "ATAK-Plugin-{name}-v{ver}-ATAK-{atak}.apk"),
     ("mapping",
      lambda b: b == "civRelease-app-mapping.txt",
@@ -131,7 +131,7 @@ def detect_from_apk_name(bundle_basenames: list[str]) -> tuple[Optional[str], Op
     Pull (version, atak_version) out of it so the caller needn't pass them."""
     for b in bundle_basenames:
         m = re.search(
-            r"^ATAK-Plugin-.+?-(\d+\.\d+(?:\.\d+)?)-[0-9a-f]*-(\d+\.\d+(?:\.\d+)?)-civ-release-unsigned\.apk$",
+            r"^ATAK-Plugin-.+?-(\d+\.\d+(?:\.\d+)?)-[0-9a-f]*-(\d+\.\d+(?:\.\d+)?)-civ-release(?:-unsigned)?\.apk$",
             b)
         if m:
             return m.group(1), m.group(2)
@@ -387,7 +387,7 @@ def main() -> int:
     print("    --repo <owner>/<repo> \\")
     print(f"    --title \"v{version} — <one-line summary>\" \\")
     print(f"    --notes-file RELEASE_NOTES_v{version}.md \\")
-    print("    --target master \\")
+    print("    --target main \\")
     for a in assets:
         print(f"    {a} \\")
     print(f"    # ^ put SHA-256 {apk_sha[:16]}… in the release-notes table")

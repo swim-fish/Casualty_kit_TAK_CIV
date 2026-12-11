@@ -63,6 +63,8 @@
 - Cards from other devices were never merged. ATAK imports card events as spot markers and then
   skips plugin CoT listeners, so received cards are now read from the marker instead.
 - A Line 3 changed in the stock 9-line form after sending is now read correctly.
+- The XML serialiser for outgoing CoT is locked down (secure processing, no external DTDs or
+  stylesheets), as flagged by the tak.gov Fortify scan.
 - Stopping the plugin closes its pane and drops pending screen refreshes; a stored list colour
   filter out of range falls back to all; Settings refreshes when cards arrive.
 

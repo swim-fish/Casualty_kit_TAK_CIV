@@ -7,6 +7,7 @@ import java.util.Date;
 import java.util.Locale;
 import java.util.TimeZone;
 
+import javax.xml.XMLConstants;
 import javax.xml.parsers.DocumentBuilder;
 import javax.xml.parsers.DocumentBuilderFactory;
 import javax.xml.transform.OutputKeys;
@@ -381,11 +382,26 @@ public final class CotCodec {
     private static void opt(Element e, String name, Integer v) { if (v != null) e.setAttribute(name, v.toString()); }
     private static void count(Element e, String name, int v) { if (v > 0) e.setAttribute(name, String.valueOf(v)); }
     private static String write(Document d) throws Exception {
-        Transformer t = TransformerFactory.newInstance().newTransformer();
+        Transformer t = transformerFactory().newTransformer();
         t.setOutputProperty(OutputKeys.OMIT_XML_DECLARATION, "yes");
         StringWriter w = new StringWriter();
         t.transform(new DOMSource(d), new StreamResult(w));
         return w.toString();
+    }
+    /**
+     * The transformer only serialises documents built here, but it is locked down anyway: no
+     * external DTDs or stylesheets, and secure processing on. Each setting is optional on
+     * Android, so one that the platform does not support is skipped.
+     */
+    // XMLConstants.ACCESS_EXTERNAL_DTD / _STYLESHEET (JAXP 1.5); android.jar does not declare them.
+    private static final String ACCESS_EXTERNAL_DTD = "http://javax.xml.XMLConstants/property/accessExternalDTD";
+    private static final String ACCESS_EXTERNAL_STYLESHEET = "http://javax.xml.XMLConstants/property/accessExternalStylesheet";
+    static TransformerFactory transformerFactory() {
+        TransformerFactory tf = TransformerFactory.newInstance();
+        try { tf.setFeature(XMLConstants.FEATURE_SECURE_PROCESSING, true); } catch (Exception ignored) { }
+        try { tf.setAttribute(ACCESS_EXTERNAL_DTD, ""); } catch (Exception ignored) { }
+        try { tf.setAttribute(ACCESS_EXTERNAL_STYLESHEET, ""); } catch (Exception ignored) { }
+        return tf;
     }
     private static Element parse(String xml) throws Exception {
         DocumentBuilderFactory f = DocumentBuilderFactory.newInstance();
