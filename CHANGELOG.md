@@ -11,6 +11,14 @@
 - Sending a 9-line marks the cards as they are at that moment, not as they were when the 9-line
   screen was opened, so vitals or treatments added meanwhile are kept.
 
+### Sync
+
+- New merge core in `core/.../crdt`, not yet used by the plugin: a casualty card as a state-based
+  CRDT. Records are only added and merged by id, fields keep values written concurrently until
+  someone settles them, and a version vector, not the device clock, decides what is newer. Unit
+  tests check the merge laws and convergence on random runs. The card screens and the CoT the
+  plugin sends are unchanged.
+
 ## 0.6.1 (2026-12-12)
 
 ### Casualty card

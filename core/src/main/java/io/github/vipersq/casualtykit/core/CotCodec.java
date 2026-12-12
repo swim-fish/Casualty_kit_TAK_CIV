@@ -414,6 +414,11 @@ public final class CotCodec {
         DocumentBuilder b = f.newDocumentBuilder();
         return b.parse(new InputSource(new StringReader(xml))).getDocumentElement();
     }
+    /** The hardened parser and writer above, for the other codecs of this library. */
+    public static Element parseXml(String xml) throws Exception { return parse(xml); }
+    public static Document newDocument() throws Exception { return newDoc(); }
+    public static String writeXml(Document d) throws Exception { return write(d); }
+
     private static Element first(Element parent, String name) {
         if (parent == null) return null;
         NodeList l = parent.getElementsByTagName(name);
