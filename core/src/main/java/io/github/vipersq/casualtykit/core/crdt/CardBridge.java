@@ -197,18 +197,21 @@ public final class CardBridge {
     public static boolean absorb(Card card, Casualty legacy) {
         String was = card.canonical();
         Casualty mine = project(card);
+        // Its copy supersedes ours, so what it changed is the latest word whatever its clock says:
+        // timed after everything the card knows, or a slow clock would hide its edit for good.
+        long at = Math.max(legacy.updated, card.latestTime() + 1);
         Map<String, Entry> have = keyed(recordsOf(mine));
         for (Map.Entry<String, Entry> x : keyed(recordsOf(legacy)).entrySet())
             if (!have.containsKey(x.getKey())) card.observe(x.getValue().kind, x.getValue().time, x.getValue().attrs);
         Map<String, String> fm = fieldsOf(mine);
         for (Map.Entry<String, String> f : fieldsOf(legacy).entrySet())
-            if (!f.getValue().equals(fm.get(f.getKey()))) card.observeField(f.getKey(), legacy.updated, f.getValue());
+            if (!f.getValue().equals(fm.get(f.getKey()))) card.observeField(f.getKey(), at, f.getValue());
         if (legacy.status != mine.status)
-            card.observe(Entry.ASSESS, legacy.updated, Card.attrs("what", Card.WHAT_STATUS, "v", legacy.status.name()));
+            card.observe(Entry.ASSESS, at, Card.attrs("what", Card.WHAT_STATUS, "v", legacy.status.name()));
         if (legacy.precedence != mine.precedence)
-            card.observe(Entry.ASSESS, legacy.updated, Card.attrs("what", Card.WHAT_PRECEDENCE, "v", legacy.precedence.name()));
+            card.observe(Entry.ASSESS, at, Card.attrs("what", Card.WHAT_PRECEDENCE, "v", legacy.precedence.name()));
         if (!tbsa(legacy).equals(tbsa(mine)))
-            card.observe(Entry.ASSESS, legacy.updated, Card.attrs("what", Card.WHAT_TBSA, "v", tbsa(legacy)));
+            card.observe(Entry.ASSESS, at, Card.attrs("what", Card.WHAT_TBSA, "v", tbsa(legacy)));
         card.raiseRevisionAbove(legacy.rev);
         return !was.equals(card.canonical());
     }

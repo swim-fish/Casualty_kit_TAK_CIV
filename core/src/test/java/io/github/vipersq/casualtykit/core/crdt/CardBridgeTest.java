@@ -195,4 +195,19 @@ class CardBridgeTest {
         assertEquals("LIN 2", CardBridge.project(card).name);
         assertTrue(card.conflictingFields().isEmpty(), String.valueOf(card.conflictingFields()));
     }
+
+    @Test void anOlderVersionsEditIsNotLostToItsSlowClock() {
+        Card card = new Card("CASKIT-X");
+        card.set("devA", 100_000, CardBridge.NAME, "LIN");
+        card.assess("devA", 100_000, Card.WHAT_STATUS, "EVACUATED");
+        Casualty old = CardBridge.project(card);
+        old.name = "LIN 2";
+        old.status = Tccc.Status.DECEASED;
+        old.touch(50_000, "OLD-1");   // its clock is behind
+        assertTrue(CardBridge.project(card).isSupersededBy(old));
+        CardBridge.absorb(card, old);
+        assertEquals("LIN 2", CardBridge.project(card).name);
+        assertEquals(Tccc.Status.DECEASED, CardBridge.project(card).status);
+        assertTrue(old.isSupersededBy(CardBridge.project(card)), "the older version accepts the card back");
+    }
 }
