@@ -63,6 +63,7 @@ public final class CotCodec {
             Element p = child(d, k, "patient");
             p.setAttribute("roster", c.rosterId); p.setAttribute("name", c.name); p.setAttribute("unit", c.unit);
             p.setAttribute("nationality", c.nationality.name());
+            if (!c.country.isEmpty()) p.setAttribute("country", c.country);
             p.setAttribute("allergies", c.allergies); p.setAttribute("blood", c.bloodType);
 
             Element inj = child(d, k, "injury");
@@ -123,6 +124,7 @@ public final class CotCodec {
             if (p != null) {
                 c.rosterId = p.getAttribute("roster"); c.name = p.getAttribute("name"); c.unit = p.getAttribute("unit");
                 c.nationality = en(Tccc.Nationality.class, p.getAttribute("nationality"), Tccc.Nationality.US_MILITARY);
+                c.country = Nationalities.country(c.nationality, p.getAttribute("country"));
                 c.allergies = p.getAttribute("allergies"); c.bloodType = p.getAttribute("blood");
             }
             Element inj = first(k, "injury");

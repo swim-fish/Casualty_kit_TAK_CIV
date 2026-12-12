@@ -27,6 +27,11 @@ public class Casualty {
     public String rosterId = "";
     public String name = "", unit = "", allergies = "", bloodType = "";
     public Tccc.Nationality nationality = Tccc.Nationality.US_MILITARY;
+    /**
+     * Country within a non-US nationality, as an ISO 3166 alpha-2 code such as "TW"; empty when not
+     * given. The 9-line still reports {@link #nationality}, so other tools see C or D as before.
+     */
+    public String country = "";
     public Tccc.Precedence precedence = Tccc.Precedence.ROUTINE;
     public Tccc.PatientType patientType = Tccc.PatientType.AMBULATORY;
     public Tccc.Status status = Tccc.Status.ACTIVE;
