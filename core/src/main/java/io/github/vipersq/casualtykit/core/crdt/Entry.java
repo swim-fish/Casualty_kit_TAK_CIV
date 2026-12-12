@@ -17,7 +17,9 @@ import java.util.TreeMap;
  */
 public final class Entry {
     public static final String VITALS = "vitals", TX = "tx", WOUND = "wound", BURN = "burn", NOTE = "note",
-            ASSESS = "assess", VOID = "void";
+            ASSESS = "assess", VOID = "void", HANDOVER = "handover";
+    /** A field value seen on a card from a version without dots. Attributes n (field) and v (value). */
+    public static final String FIELD_SEEN = "fobs";
     /** Attribute listing the dots, separated by spaces, of the records this one replaces. */
     public static final String OVER = "over";
 
@@ -49,8 +51,11 @@ public final class Entry {
 
     public String hash() { return sha256(canonical()); }
 
-    /** Identifier of an observation without a dot. */
-    public String contentId() { return "x" + hash().substring(0, 16); }
+    /** Identifier of this content whatever its dot: the same on every device for the same content. */
+    public String contentId() { return "x" + new Entry(null, kind, time, attrs).hash().substring(0, 16); }
+
+    /** The key of this record on its card: its dot, or its content id when it has none. */
+    public String id() { return dot == null ? contentId() : dot.toString(); }
 
     static String sha256(String s) {
         try {

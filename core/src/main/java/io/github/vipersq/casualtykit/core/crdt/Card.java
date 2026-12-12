@@ -1,7 +1,9 @@
 package io.github.vipersq.casualtykit.core.crdt;
 
 import java.util.ArrayList;
+import java.util.Collection;
 import java.util.Collections;
+import java.util.Comparator;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
@@ -19,15 +21,18 @@ import io.github.vipersq.casualtykit.core.Tccc;
  * and nothing either of them wrote is dropped.
  *
  * <ul>
- * <li>Records (vitals, treatments, wounds, notes, assessments, voids) are only added, keyed by dot.
+ * <li>Records (vitals, treatments, wounds, assessments, voids) are only added, keyed by id. A
+ *     record written here has a dot. A record taken over from a card without dots, or seen as a
+ *     change made on a device without the plugin, has none and is keyed by its content, so every
+ *     device that takes over the same thing gets the same record.
  * <li>Fields (name, blood type, position ...) keep every value written without sight of the other,
  *     and drop a value once a device that saw it writes the field again.
  * <li>The version vector says which dots of each device a card has seen. It decides what is newer;
  *     device clocks only order values that are truly concurrent, and only for display.
  * </ul>
  *
- * A local edit must be applied to the card as the store holds it at that moment, never to a copy
- * taken when a screen opened.
+ * An edit made on a screen replaces what that screen showed, not what arrived meanwhile: the edit
+ * methods take the ids the editor had seen.
  */
 public final class Card {
     /** Target of the void that withdraws the whole card. */
@@ -37,10 +42,12 @@ public final class Card {
 
     public final String uid;
     final TreeMap<String, Long> vv = new TreeMap<>();
-    final TreeMap<Dot, Entry> entries = new TreeMap<>();
+    /** Callsign last used by each device, for display only. */
+    final TreeMap<String, String> names = new TreeMap<>();
+    final TreeMap<String, Entry> entries = new TreeMap<>();
     final TreeMap<String, TreeMap<Dot, FieldValue>> fields = new TreeMap<>();
-    /** Observations of changes made on devices without the plugin, by content id. Not counted in {@link #vv}. */
-    final TreeMap<String, Entry> ext = new TreeMap<>();
+    /** Lower bound of the revision shown to versions that replace whole cards; see {@link #revision}. */
+    long revFloor;
 
     public Card(String uid) { this.uid = uid; }
 
@@ -51,16 +58,17 @@ public final class Card {
     public static Card merge(Card a, Card b) {
         if (!a.uid.equals(b.uid)) throw new IllegalArgumentException("different cards");
         Card out = new Card(a.uid);
+        out.revFloor = Math.max(a.revFloor, b.revFloor);
         out.vv.putAll(a.vv);
-        for (Map.Entry<String, Long> e : b.vv.entrySet()) out.vv.merge(e.getKey(), e.getValue(), Math::max);
+        for (Map.Entry<String, Long> e : b.vv.entrySet()) out.sawUpTo(e.getKey(), e.getValue());
+        out.names.putAll(a.names);
+        for (Map.Entry<String, String> e : b.names.entrySet()) out.name(e.getKey(), e.getValue());
         out.entries.putAll(a.entries);
-        for (Entry e : b.entries.values()) out.entries.merge(e.dot, e, Entry::pick);
-        out.ext.putAll(a.ext);
-        for (Map.Entry<String, Entry> e : b.ext.entrySet()) out.ext.merge(e.getKey(), e.getValue(), Entry::pick);
+        for (Entry e : b.entries.values()) out.put(e);
 
-        Set<String> names = new TreeSet<>(a.fields.keySet());
-        names.addAll(b.fields.keySet());
-        for (String name : names) {
+        Set<String> all = new TreeSet<>(a.fields.keySet());
+        all.addAll(b.fields.keySet());
+        for (String name : all) {
             TreeMap<Dot, FieldValue> av = a.values(name), bv = b.values(name), kept = new TreeMap<>();
             // A value survives when the other side holds it too, or has not seen it yet. A value the
             // other side has seen and no longer holds was replaced there.
@@ -76,6 +84,20 @@ public final class Card {
     }
 
     public boolean seen(Dot d) { Long n = vv.get(d.device); return n != null && n >= d.n; }
+
+    void sawUpTo(String device, long n) { Long old = vv.get(device); if (old == null || old < n) vv.put(device, n); }
+    /** Two names for one device: every card keeps the same one. */
+    void name(String device, String callsign) {
+        String old = names.get(device);
+        if (callsign != null && !callsign.isEmpty() && (old == null || old.compareTo(callsign) < 0)) names.put(device, callsign);
+    }
+    void put(Entry e) { Entry old = entries.get(e.id()); entries.put(e.id(), old == null ? e : Entry.pick(old, e)); }
+    void put(String field, FieldValue v) {
+        TreeMap<Dot, FieldValue> m = fields.get(field);
+        if (m == null) fields.put(field, m = new TreeMap<>());
+        FieldValue old = m.get(v.dot);
+        m.put(v.dot, old == null ? v : FieldValue.pick(old, v));
+    }
 
     private TreeMap<Dot, FieldValue> values(String name) {
         TreeMap<Dot, FieldValue> m = fields.get(name);
@@ -94,19 +116,41 @@ public final class Card {
         return new Dot(device, n);
     }
 
+    /** Remember the callsign a device edits under. */
+    public void callsign(String device, String callsign) { name(device, callsign); }
+
     public Entry add(String device, long time, String kind, Map<String, String> attrs) {
-        // The kind becomes an element name next to vv, f and ext; d and t carry the dot and the time.
-        if (!kind.matches("[a-z][a-z0-9_]*") || kind.equals("vv") || kind.equals("f") || kind.equals("ext")
-                || attrs.containsKey("d") || attrs.containsKey("t"))
-            throw new IllegalArgumentException("reserved name in " + kind + " " + attrs.keySet());
+        check(kind, attrs);
         Entry e = new Entry(next(device), kind, time, attrs);
-        entries.put(e.dot, e);
+        entries.put(e.id(), e);
         return e;
     }
 
+    /** The kind becomes an element name next to vv and f; d and t carry the dot and the time. */
+    private static void check(String kind, Map<String, String> attrs) {
+        if (!kind.matches("[a-z][a-z0-9_]*") || kind.equals("vv") || kind.equals("f")
+                || attrs.containsKey("d") || attrs.containsKey("t"))
+            throw new IllegalArgumentException("reserved name in " + kind + " " + attrs.keySet());
+    }
+
+    /**
+     * Take over a record that has no dot: from a card of a version without dots, or a change made
+     * on a device without the plugin. Not an edit by this device, so the version vector is untouched.
+     */
+    public Entry observe(String kind, long time, Map<String, String> attrs) {
+        check(kind, attrs);
+        Entry e = new Entry(null, kind, time, attrs);
+        put(e);
+        return e;
+    }
+
+    public Entry observeField(String field, long time, String value) {
+        return observe(Entry.FIELD_SEEN, time, attrs("n", field, "v", value));
+    }
+
     /** Withdraw one record. It stays on the card, and a voided record cannot be restored. */
-    public Entry voidEntry(String device, long time, Dot target, String reason) {
-        return add(device, time, Entry.VOID, attrs("target", target.toString(), "reason", reason));
+    public Entry voidEntry(String device, long time, String targetId, String reason) {
+        return add(device, time, Entry.VOID, attrs("target", targetId, "reason", reason));
     }
 
     /** Withdraw the whole card. Records added to it afterwards, or meanwhile elsewhere, are kept. */
@@ -114,30 +158,41 @@ public final class Card {
         return add(device, time, Entry.VOID, attrs("target", WHOLE_CARD, "reason", reason));
     }
 
-    /** Write a field. The new value replaces every value this card holds for it. */
-    public FieldValue set(String device, long time, String field, String value) { return set(device, time, field, value, ""); }
+    /** Write a field, replacing every value this card holds for it. */
+    public FieldValue set(String device, long time, String field, String value) { return set(device, time, field, value, this); }
 
-    private FieldValue set(String device, long time, String field, String value, String over) {
-        FieldValue v = new FieldValue(next(device), time, value, over);
-        TreeMap<Dot, FieldValue> m = new TreeMap<>();
-        m.put(v.dot, v);
-        fields.put(field, m);
+    /**
+     * Write a field from a screen that showed the card as {@code seen}. Only the values that screen
+     * showed are replaced; a value that arrived meanwhile stays next to the new one as a conflict.
+     */
+    public FieldValue set(String device, long time, String field, String value, Card seen) {
+        TreeMap<Dot, FieldValue> now = new TreeMap<>(values(field));
+        Set<String> over = new TreeSet<>();
+        for (FieldValue v : seen.values(field).values()) {
+            now.remove(v.dot);
+            for (String id : v.over.split(" ")) if (!id.isEmpty()) over.add(id);
+        }
+        for (Entry e : seen.entries.values()) if (e.kind.equals(Entry.FIELD_SEEN) && e.get("n").equals(field)) over.add(e.id());
+        FieldValue v = new FieldValue(next(device), time, value, join(over));
+        now.put(v.dot, v);
+        fields.put(field, now);
         return v;
     }
 
-    /** Move the casualty. Replaces the positions held, and the outside observations seen so far. */
     public FieldValue setPosition(String device, long time, double lat, double lon) {
-        StringBuilder over = new StringBuilder();
-        for (Map.Entry<String, Entry> e : ext.entrySet())
-            if (POS.equals(e.getValue().kind)) over.append(over.length() == 0 ? "" : " ").append(e.getKey());
-        return set(device, time, POS, coord(lat) + "," + coord(lon), over.toString());
+        return set(device, time, POS, coord(lat) + "," + coord(lon));
     }
 
-    /** A person's assessment of status, precedence or burned area. Replaces the assessments in force. */
-    public Entry assess(String device, long time, String what, String value) { return assess(device, time, what, value, false, heads(what)); }
+    /** A person's assessment of status, precedence or burned area, replacing the assessments in force. */
+    public Entry assess(String device, long time, String what, String value) { return assess(device, time, what, value, this); }
+
+    /** As {@link #assess}, from a screen that showed the card as {@code seen}. */
+    public Entry assess(String device, long time, String what, String value, Card seen) {
+        return assess(device, time, what, value, false, seen.heads(what));
+    }
 
     private Entry assess(String device, long time, String what, String value, boolean auto, List<Entry> over) {
-        return add(device, time, Entry.ASSESS, attrs("what", what, "v", value, "auto", auto ? "1" : null, Entry.OVER, dots(over)));
+        return add(device, time, Entry.ASSESS, attrs("what", what, "v", value, "auto", auto ? "1" : null, Entry.OVER, ids(over)));
     }
 
     /**
@@ -148,38 +203,50 @@ public final class Card {
      */
     public Entry assessAuto(String device, long time, Tccc.Status value) {
         if (rank(status()) >= rank(value)) return null;
-        List<Entry> over = heads(WHAT_STATUS);
-        if (conflict(WHAT_STATUS)) for (java.util.Iterator<Entry> i = over.iterator(); i.hasNext(); ) if (!isAuto(i.next())) i.remove();
+        List<Entry> over = new ArrayList<>();
+        boolean conflict = conflict(WHAT_STATUS);
+        for (Entry e : heads(WHAT_STATUS)) if (!conflict || isAuto(e)) over.add(e);
         return assess(device, time, WHAT_STATUS, value.name(), true, over);
     }
 
     /**
      * Undo an automatic status, as when a card is taken out of a request: back to ACTIVE, replacing
-     * only the automatic assessment {@code auto}. Null when that assessment is no longer in force.
+     * only the automatic assessment {@code autoId}. Null when that assessment is no longer in force.
      */
-    public Entry revertAuto(String device, long time, Dot auto) {
+    public Entry revertAuto(String device, long time, String autoId) {
         Entry target = null;
-        for (Entry e : heads(WHAT_STATUS)) if (e.dot.equals(auto) && isAuto(e)) target = e;
+        for (Entry e : heads(WHAT_STATUS)) if (e.id().equals(autoId) && isAuto(e)) target = e;
         if (target == null) return null;
         return assess(device, time, WHAT_STATUS, Tccc.Status.ACTIVE.name(), true, Collections.singletonList(target));
     }
 
-    /** Assess the burn of one body region. Replaces the assessments of that region in force. */
+    /** Undo every automatic EVAC_REQUESTED in force. True when the card had one. */
+    public boolean revertAutoRequested(String device, long time) {
+        boolean any = false;
+        for (Entry e : heads(WHAT_STATUS))
+            if (isAuto(e) && statusOf(e) == Tccc.Status.EVAC_REQUESTED) any |= revertAuto(device, time, e.id()) != null;
+        return any;
+    }
+
+    /** Assess the burn of one body region, replacing the assessments of that region {@code seen} showed. */
+    public Entry burn(String device, long time, Map<String, String> attrs, Card seen) {
+        Map<String, String> a = new LinkedHashMap<>(attrs);
+        String over = ids(seen.burnHeads(a.get("loc")));
+        if (over != null) a.put(Entry.OVER, over);
+        return add(device, time, Entry.BURN, a);
+    }
+
     public Entry burn(String device, long time, String loc, String pct, String depth) {
-        return add(device, time, Entry.BURN, attrs("loc", loc, "pct", pct, "depth", depth, Entry.OVER, dots(burnHeads(loc))));
+        return burn(device, time, attrs("loc", loc, "pct", pct, "depth", depth), this);
     }
 
-    /**
-     * Record a change made on a device without the plugin, seen as a difference between the event
-     * received and this card. Two devices that see the same change record the same observation.
-     */
-    public Entry observe(String kind, long time, Map<String, String> attrs) {
-        Entry e = new Entry(null, kind, time, attrs);
-        ext.put(e.contentId(), e);
-        return e;
+    /** Hand the casualty over to another team or place, replacing the handovers {@code seen} showed. */
+    public Entry handOver(String device, long time, String toTeam, String atPlace, Card seen) {
+        return add(device, time, Entry.HANDOVER, attrs("to", toTeam, "at", atPlace, Entry.OVER, ids(seen.handovers())));
     }
 
-    public Entry observePosition(long time, double lat, double lon) { return observe(POS, time, attrs("lat", coord(lat), "lon", coord(lon))); }
+    /** Take the revision of a whole-card version into account, so the next one sent is above it. */
+    public void raiseRevisionAbove(long rev) { revFloor = Math.max(revFloor, rev + 1); }
 
     // ------------------------------------------------------------- derived view
 
@@ -195,8 +262,8 @@ public final class Card {
     public List<Entry> live(String kind) {
         Set<String> voided = voided();
         List<Entry> out = new ArrayList<>();
-        for (Entry e : entries.values()) if (e.kind.equals(kind) && !voided.contains(e.dot.toString())) out.add(e);
-        Collections.sort(out, Card::byTime);
+        for (Entry e : entries.values()) if (e.kind.equals(kind) && !voided.contains(e.id())) out.add(e);
+        Collections.sort(out, BY_TIME);
         return out;
     }
 
@@ -204,16 +271,16 @@ public final class Card {
     public List<Entry> voidedEntries() {
         Set<String> voided = voided();
         List<Entry> out = new ArrayList<>();
-        for (Entry e : entries.values()) if (voided.contains(e.dot.toString())) out.add(e);
+        for (Entry e : entries.values()) if (voided.contains(e.id())) out.add(e);
         return out;
     }
 
     /** Of {@code group}, the records no other record of the group replaces. More than one means a conflict. */
     private static List<Entry> heads(List<Entry> group) {
         Set<String> replaced = new TreeSet<>();
-        for (Entry e : group) for (String d : e.get(Entry.OVER).split(" ")) replaced.add(d);
+        for (Entry e : group) Collections.addAll(replaced, e.get(Entry.OVER).split(" "));
         List<Entry> out = new ArrayList<>();
-        for (Entry e : group) if (!replaced.contains(e.dot.toString())) out.add(e);
+        for (Entry e : group) if (!replaced.contains(e.id())) out.add(e);
         return out;
     }
 
@@ -237,6 +304,16 @@ public final class Card {
         return out;
     }
 
+    /** The handovers in force; two means two teams took the casualty over at the same time. */
+    public List<Entry> handovers() { return heads(live(Entry.HANDOVER)); }
+
+    /** The latest of {@code es}, or null. Every device picks the same one. */
+    public static Entry latest(Collection<Entry> es) {
+        Entry best = null;
+        for (Entry e : es) if (best == null || BY_TIME.compare(e, best) > 0) best = e;
+        return best;
+    }
+
     /**
      * The status every device shows for this card. A person's assessment beats an automatic one
      * made without sight of it; among several the latest counts. With only automatic assessments
@@ -245,9 +322,9 @@ public final class Card {
     public Tccc.Status status() {
         List<Entry> heads = heads(WHAT_STATUS);
         Entry best = null;
-        for (Entry e : heads) if (!isAuto(e) && (best == null || byTime(e, best) > 0)) best = e;
+        for (Entry e : heads) if (!isAuto(e) && (best == null || BY_TIME.compare(e, best) > 0)) best = e;
         if (best == null) for (Entry e : heads) if (best == null || rank(statusOf(e)) > rank(statusOf(best))
-                || (rank(statusOf(e)) == rank(statusOf(best)) && byTime(e, best) > 0)) best = e;
+                || (rank(statusOf(e)) == rank(statusOf(best)) && BY_TIME.compare(e, best) > 0)) best = e;
         return best == null ? Tccc.Status.ACTIVE : statusOf(best);
     }
 
@@ -261,70 +338,118 @@ public final class Card {
         return best == null ? Tccc.Precedence.ROUTINE : best;
     }
 
-    /** True when people have to settle {@code what}: it has more than one assessment by a person in force. */
-    public boolean conflict(String what) {
-        int manual = 0;
-        for (Entry e : heads(what)) if (!isAuto(e)) manual++;
-        return manual > 1;
+    /** The values people gave for {@code what} that are in force; more than one is for them to settle. */
+    public List<String> conflicting(String what) {
+        Set<String> out = new TreeSet<>();
+        for (Entry e : heads(what)) if (!isAuto(e)) out.add(e.get("v"));
+        return out.size() > 1 ? new ArrayList<>(out) : new ArrayList<String>();
     }
 
-    /** Every value a field holds; more than one means it was written concurrently. Latest first. */
-    public List<FieldValue> fieldValues(String field) {
+    public boolean conflict(String what) { return !conflicting(what).isEmpty(); }
+
+    /**
+     * The candidates for a field, latest first: the values written here and the values taken over
+     * without a dot that no written value replaced.
+     */
+    private List<FieldValue> candidates(String field) {
         List<FieldValue> out = new ArrayList<>(values(field).values());
-        Collections.sort(out, (x, y) -> x.time != y.time ? Long.compare(y.time, x.time) : y.dot.compareTo(x.dot));
+        Set<String> replaced = new TreeSet<>();
+        for (FieldValue v : out) Collections.addAll(replaced, v.over.split(" "));
+        for (Entry e : live(Entry.FIELD_SEEN))
+            if (e.get("n").equals(field) && !replaced.contains(e.id())) out.add(new FieldValue(null, e.time, e.get("v"), e.id()));
+        Collections.sort(out, new Comparator<FieldValue>() {
+            @Override public int compare(FieldValue x, FieldValue y) {
+                return x.time != y.time ? (y.time < x.time ? -1 : 1) : key(y).compareTo(key(x));
+            }
+        });
+        return out;
+    }
+    private static String key(FieldValue v) { return v.dot == null ? v.over : v.dot.toString(); }
+
+    /** The different values a field holds, latest first; more than one means people have to settle it. */
+    public List<String> fieldValues(String field) {
+        List<String> out = new ArrayList<>();
+        for (FieldValue v : candidates(field)) if (!out.contains(v.value)) out.add(v.value);
         return out;
     }
 
-    /** The value every device shows for a field: the latest, then the greater dot. Empty when unset. */
+    /** The value every device shows for a field: the latest, then the greater id. Empty when unset. */
     public String field(String field) {
-        List<FieldValue> v = fieldValues(field);
+        List<FieldValue> v = candidates(field);
         return v.isEmpty() ? "" : v.get(0).value;
     }
 
-    /**
-     * The position every device shows, as {@code lat,lon}; empty when unset. An observation from a
-     * device without the plugin counts until a position written here replaces it.
-     */
-    public String position() {
-        Set<String> replaced = new TreeSet<>();
-        long bestTime = Long.MIN_VALUE; String bestKey = "", best = "";
-        for (FieldValue v : values(POS).values()) {
-            for (String id : v.over.split(" ")) replaced.add(id);
-            if (v.time > bestTime || (v.time == bestTime && v.dot.toString().compareTo(bestKey) > 0)) {
-                bestTime = v.time; bestKey = v.dot.toString(); best = v.value;
-            }
-        }
-        for (Map.Entry<String, Entry> e : ext.entrySet()) {
-            Entry o = e.getValue();
-            if (!POS.equals(o.kind) || replaced.contains(e.getKey())) continue;
-            if (o.time > bestTime || (o.time == bestTime && e.getKey().compareTo(bestKey) > 0)) {
-                bestTime = o.time; bestKey = e.getKey(); best = o.get("lat") + "," + o.get("lon");
-            }
-        }
-        return best;
+    public boolean has(String field) { return !candidates(field).isEmpty(); }
+
+    /** Fields that hold more than one value. */
+    public List<String> conflictingFields() {
+        Set<String> names = new TreeSet<>(fields.keySet());
+        for (Entry e : live(Entry.FIELD_SEEN)) names.add(e.get("n"));
+        List<String> out = new ArrayList<>();
+        for (String n : names) if (fieldValues(n).size() > 1) out.add(n);
+        return out;
     }
 
+    /** The position every device shows, as {@code lat,lon}; empty when unset. */
+    public String position() { return field(POS); }
+
+    /** The latest time on the card: a clock reading, good for display and for ordering takeovers only. */
+    public long latestTime() {
+        long t = 0;
+        for (Entry e : entries.values()) t = Math.max(t, e.time);
+        for (TreeMap<Dot, FieldValue> m : fields.values()) for (FieldValue v : m.values()) t = Math.max(t, v.time);
+        return t;
+    }
+
+    /**
+     * A revision for versions that replace whole cards by the higher revision: it grows with every
+     * edit and with every merge that brings one in, and is above any revision taken over.
+     */
+    public long revision() {
+        long n = revFloor;
+        for (long v : vv.values()) n += v;
+        return n;
+    }
+
+    /** Callsign of the device that wrote the latest thing on the card; empty when nothing has a dot. */
+    public String lastEditor() {
+        long t = Long.MIN_VALUE; Dot best = null;
+        for (Entry e : entries.values()) if (e.dot != null && (e.time > t || (e.time == t && e.dot.compareTo(best) > 0))) { t = e.time; best = e.dot; }
+        for (TreeMap<Dot, FieldValue> m : fields.values()) for (FieldValue v : m.values())
+            if (v.time > t || (v.time == t && (best == null || v.dot.compareTo(best) > 0))) { t = v.time; best = v.dot; }
+        return best == null ? "" : callsignOf(best.device);
+    }
+
+    /** Callsign of a device, or the device id when it gave none. */
+    public String callsignOf(String device) { String n = names.get(device); return n == null ? device : n; }
+
     public SortedMap<String, Long> versionVector() { return Collections.unmodifiableSortedMap(vv); }
-    public List<Entry> observations() { return new ArrayList<>(ext.values()); }
+    public Collection<Entry> entries() { return Collections.unmodifiableCollection(entries.values()); }
     public int size() { return entries.size(); }
 
     // ------------------------------------------------------------------ helpers
 
+    private static final Comparator<Entry> BY_TIME = new Comparator<Entry>() {
+        @Override public int compare(Entry a, Entry b) { return a.time != b.time ? (a.time < b.time ? -1 : 1) : a.id().compareTo(b.id()); }
+    };
     private static boolean isAuto(Entry e) { return "1".equals(e.get("auto")); }
     private static Tccc.Status statusOf(Entry e) { return en(Tccc.Status.class, e.get("v"), Tccc.Status.ACTIVE); }
     /** How far along a status is: on scene, evacuation requested, then every status that left the scene. */
     private static int rank(Tccc.Status s) { return s == Tccc.Status.ACTIVE ? 0 : s == Tccc.Status.EVAC_REQUESTED ? 1 : 2; }
-    private static int byTime(Entry a, Entry b) { return a.time != b.time ? Long.compare(a.time, b.time) : a.dot.compareTo(b.dot); }
-    private static <T extends Enum<T>> T en(Class<T> c, String s, T def) {
+    static <T extends Enum<T>> T en(Class<T> c, String s, T def) {
         try { return Enum.valueOf(c, s); } catch (IllegalArgumentException x) { return def; }
     }
-    private static String dots(List<Entry> es) {
-        if (es.isEmpty()) return null;
+    private static String ids(List<Entry> es) {
         Set<String> s = new TreeSet<>();
-        for (Entry e : es) s.add(e.dot.toString());
-        return String.join(" ", s);
+        for (Entry e : es) s.add(e.id());
+        return s.isEmpty() ? null : join(s);
     }
-    static String coord(double v) { return String.format(Locale.US, "%.7f", v); }
+    static String join(Collection<String> parts) {
+        StringBuilder sb = new StringBuilder();
+        for (String p : parts) sb.append(sb.length() == 0 ? "" : " ").append(p);
+        return sb.toString();
+    }
+    public static String coord(double v) { return String.format(Locale.US, "%.7f", v); }
 
     /** Builds an attribute map from name, value pairs; a null value leaves the attribute out. */
     public static Map<String, String> attrs(String... kv) {
@@ -335,12 +460,12 @@ public final class Card {
 
     /** The same text for the same card on every device. */
     public String canonical() {
-        StringBuilder sb = new StringBuilder(uid).append('\n');
+        StringBuilder sb = new StringBuilder(uid).append('\n').append("rev ").append(revFloor).append('\n');
         for (Map.Entry<String, Long> e : vv.entrySet()) sb.append("vv ").append(e.getKey()).append(' ').append(e.getValue()).append('\n');
+        for (Map.Entry<String, String> e : names.entrySet()) sb.append("cs ").append(e.getKey()).append(' ').append(e.getValue()).append('\n');
         for (Map.Entry<String, TreeMap<Dot, FieldValue>> f : fields.entrySet())
             for (FieldValue v : f.getValue().values()) sb.append("f ").append(f.getKey()).append(' ').append(v.canonical()).append('\n');
-        for (Entry e : entries.values()) sb.append("e ").append(e.canonical()).append('\n');
-        for (Map.Entry<String, Entry> e : ext.entrySet()) sb.append("x ").append(e.getKey()).append(' ').append(e.getValue().canonical()).append('\n');
+        for (Map.Entry<String, Entry> e : entries.entrySet()) sb.append("e ").append(e.getKey()).append(' ').append(e.getValue().canonical()).append('\n');
         return sb.toString();
     }
 

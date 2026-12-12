@@ -103,13 +103,13 @@ class CardTest {
         Entry requested = a.assessAuto(A, T + 10_000, Tccc.Status.EVAC_REQUESTED);
         Card b = a.copy();
         assertEquals(Tccc.Status.EVAC_REQUESTED, b.status());
-        assertNotNull(a.revertAuto(A, T + 60_000, requested.dot));
+        assertNotNull(a.revertAuto(A, T + 60_000, requested.id()));
         assertEquals(Tccc.Status.ACTIVE, a.status());
         b.assess(B, T + 50_000, Card.WHAT_STATUS, "EVACUATED");
         Card[] m = exchange(a, b);
         assertEquals(m[0], m[1]);
         assertEquals(Tccc.Status.EVACUATED, m[0].status());
-        assertNull(m[0].revertAuto(A, T + 70_000, requested.dot), "the automatic assessment is no longer in force");
+        assertNull(m[0].revertAuto(A, T + 70_000, requested.id()), "the automatic assessment is no longer in force");
     }
 
     @Test void aCardAnotherRequestStillListsStaysRequested() {
@@ -117,7 +117,7 @@ class CardTest {
         Entry first = a.assessAuto(A, T + 10_000, Tccc.Status.EVAC_REQUESTED);
         b.assessAuto(B, T + 20_000, Tccc.Status.EVAC_REQUESTED);
         Card m = Card.merge(a, b);
-        m.revertAuto(A, T + 30_000, first.dot);
+        m.revertAuto(A, T + 30_000, first.id());
         assertEquals(Tccc.Status.EVAC_REQUESTED, m.status());
     }
 
@@ -172,7 +172,7 @@ class CardTest {
         Card a = shared();
         Entry wrong = a.assess(A, T + 60_000, Card.WHAT_STATUS, "DECEASED");
         assertEquals(Tccc.Status.DECEASED, a.status());
-        a.voidEntry(B, T + 90_000, wrong.dot, "entry-error");
+        a.voidEntry(B, T + 90_000, wrong.id(), "entry-error");
         assertEquals(Tccc.Status.ACTIVE, a.status());
         assertEquals(1, a.voidedEntries().size());
     }
@@ -194,18 +194,17 @@ class CardTest {
 
     @Test void aMoveOnADeviceWithoutThePluginIsOneObservationEverywhere() {
         Card a = shared(), b = shared();
-        // Both receive the same event from the stock device and record what they see.
-        a.observePosition(T + 60_000, 25.03412, 121.56501);
-        b.observePosition(T + 60_000, 25.03412, 121.56501);
+        // Both receive the same event from the stock device: the card unchanged, the marker moved.
+        assertTrue(CardBridge.observeMove(a, 25.03412, 121.56501));
+        assertTrue(CardBridge.observeMove(b, 25.03412, 121.56501));
+        assertFalse(CardBridge.observeMove(a, 25.03412, 121.56501), "seen once, the move is the card's position");
         Card m = Card.merge(a, b);
-        assertEquals(1, m.observations().size());
+        assertEquals(shared().size() + 1, m.size());
         assertEquals("25.0341200,121.5650100", m.position());
-        assertEquals(a.versionVector(), m.versionVector(), "an observation is not an edit by either device");
-        // An old copy replayed by the stock device does not move the casualty back.
-        m.observePosition(T - 60_000, 25.0, 121.0);
-        assertEquals("25.0341200,121.5650100", m.position());
+        assertEquals(shared().versionVector(), m.versionVector(), "an observation is not an edit by either device");
         m.setPosition(B, T + 90_000, 25.04, 121.57);
         assertEquals("25.0400000,121.5700000", m.position());
+        assertEquals(1, m.fieldValues(Card.POS).size());
     }
 
     @Test void twoRecordsUnderOneDotGiveTheSameResultOnEveryDevice() {
@@ -221,9 +220,9 @@ class CardTest {
         Card a = shared();
         vitals(a, A, T + 60_000, "118");
         Entry v = vitals(a, B, T + 61_000, "119");
-        a.voidEntry(B, T + 62_000, v.dot, "entry-error");
+        a.voidEntry(B, T + 62_000, v.id(), "entry-error");
         a.set(B, T + 63_000, "notes", "a < b & \"c\" 傷患");
-        a.observePosition(T + 64_000, 25.1, 121.6);
+        a.observeField(Card.POS, T + 64_000, "25.1000000,121.6000000");
         Card b = a.copy();
         b.set(C, T + 65_000, "name", "LIN, M");
         a.set(A, T + 66_000, "name", "LIN M");
@@ -233,21 +232,21 @@ class CardTest {
         assertEquals(xml, CardCodec.encode(CardCodec.decode(xml)));
         assertEquals(a, CardCodec.decode("<event uid='TWEMS-1'><detail><remarks>x</remarks>" + xml + "</detail></event>"));
 
-        String shuffled = "<__tw_ems uid='TWEMS-9' v='2'>"
+        String shuffled = "<__casualtykit_crdt uid='TWEMS-9' v='2'>"
                 + "<vitals hr='90' t='5' d='devB:1'/><f v='O+' t='7' d='devA:2' n='blood'/>"
-                + "<vv><d n='1' id='devB'/><d n='2' id='devA'/></vv><tx code='TXA' d='devA:1' t='6'/></__tw_ems>";
-        String ordered = "<__tw_ems v='2' uid='TWEMS-9'><vv><d id='devA' n='2'/><d id='devB' n='1'/></vv>"
-                + "<f n='blood' d='devA:2' t='7' v='O+'/><tx d='devA:1' t='6' code='TXA'/><vitals d='devB:1' t='5' hr='90'/></__tw_ems>";
+                + "<vv><d n='1' id='devB'/><d n='2' id='devA'/></vv><tx code='TXA' d='devA:1' t='6'/></__casualtykit_crdt>";
+        String ordered = "<__casualtykit_crdt v='2' uid='TWEMS-9'><vv><d id='devA' n='2'/><d id='devB' n='1'/></vv>"
+                + "<f n='blood' d='devA:2' t='7' v='O+'/><tx d='devA:1' t='6' code='TXA'/><vitals d='devB:1' t='5' hr='90'/></__casualtykit_crdt>";
         assertEquals(CardCodec.decode(ordered), CardCodec.decode(shuffled));
     }
 
     @Test void codecRefusesNewerVersionsAndHostileInput() {
-        assertNull(CardCodec.decode("<__tw_ems v='3' uid='x'/>"), "a newer card is neither merged nor sent on");
-        assertNull(CardCodec.decode("<__tw_ems v='2'/>"));
+        assertNull(CardCodec.decode("<__casualtykit_crdt v='3' uid='x'/>"), "a newer card is neither merged nor sent on");
+        assertNull(CardCodec.decode("<__casualtykit_crdt v='2'/>"));
         assertNull(CardCodec.decode("not xml"));
         assertNull(CardCodec.decode("<event uid='x'><detail><__casualtykit v='1'/></detail></event>"));
-        assertNull(CardCodec.decode("<!DOCTYPE e [<!ENTITY x SYSTEM \"file:///etc/passwd\">]><__tw_ems v='2' uid='x'><f n='a' d='d:1' t='1' v='&x;'/></__tw_ems>"));
-        Card c = CardCodec.decode("<__tw_ems v='2' uid='x'><vitals d='nodot' hr='1'/><f n='a' d='bad' v='1'/><vitals d='devA:3' t='z' hr='2'/></__tw_ems>");
+        assertNull(CardCodec.decode("<!DOCTYPE e [<!ENTITY x SYSTEM \"file:///etc/passwd\">]><__casualtykit_crdt v='2' uid='x'><f n='a' d='d:1' t='1' v='&x;'/></__casualtykit_crdt>"));
+        Card c = CardCodec.decode("<__casualtykit_crdt v='2' uid='x'><vitals d='nodot' hr='1'/><f n='a' d='bad' v='1'/><vitals d='devA:3' t='z' hr='2'/></__casualtykit_crdt>");
         assertNotNull(c);
         assertEquals(1, c.size());
         assertTrue(c.seen(new Dot("devA", 3)), "a card has seen its own records even when its vector says less");

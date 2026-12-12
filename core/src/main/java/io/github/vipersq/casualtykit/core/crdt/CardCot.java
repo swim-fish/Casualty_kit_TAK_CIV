@@ -1,0 +1,56 @@
+package io.github.vipersq.casualtykit.core.crdt;
+
+import org.w3c.dom.Document;
+import org.w3c.dom.Element;
+import org.w3c.dom.Node;
+
+import io.github.vipersq.casualtykit.core.CotCodec;
+
+/**
+ * A card as a CoT event. The event is the one {@link CotCodec} writes for the casualty the card
+ * shows, so a device without the plugin sees the marker and an older plugin version reads the
+ * card, with the card itself added as a second detail element.
+ */
+public final class CardCot {
+    private CardCot() {}
+
+    public static String toCot(Card card, long now, long staleMs) {
+        try {
+            Element ev = CotCodec.parseXml(CotCodec.toCot(CardBridge.project(card), now, staleMs));
+            Document d = ev.getOwnerDocument();
+            Node detail = ev.getElementsByTagName("detail").item(0);
+            detail.appendChild(CardCodec.element(d, card));
+            return CotCodec.writeXml(d);
+        } catch (Exception e) {
+            throw new IllegalStateException("card encode failed", e);
+        }
+    }
+
+    /**
+     * The card an event carries, or null when it carries none this version can read. When the event
+     * places the marker elsewhere than the card says, a device without the plugin moved it, and the
+     * card returned records that.
+     */
+    public static Card fromCot(String xml) {
+        try {
+            Element ev = CotCodec.parseXml(xml);
+            Node n = ev.getElementsByTagName(CardCodec.DETAIL).item(0);
+            if (!(n instanceof Element)) return null;
+            Card card = CardCodec.decode((Element) n);
+            if (card == null || !card.uid.equals(ev.getAttribute("uid"))) return null;
+            Node p = ev.getElementsByTagName("point").item(0);
+            if (p instanceof Element) {
+                try {
+                    CardBridge.observeMove(card, Double.parseDouble(((Element) p).getAttribute("lat")),
+                            Double.parseDouble(((Element) p).getAttribute("lon")));
+                } catch (NumberFormatException ignored) { }
+            }
+            return card;
+        } catch (Exception e) {
+            return null;
+        }
+    }
+
+    /** True when the event carries a card, readable by this version or not. */
+    public static boolean hasCard(String xml) { return xml != null && xml.contains("<" + CardCodec.DETAIL); }
+}

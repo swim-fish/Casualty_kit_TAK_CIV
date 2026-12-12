@@ -1,0 +1,240 @@
+package io.github.vipersq.casualtykit.core.crdt;
+
+import java.util.ArrayList;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Locale;
+import java.util.Map;
+
+import io.github.vipersq.casualtykit.core.Burns;
+import io.github.vipersq.casualtykit.core.Casualty;
+import io.github.vipersq.casualtykit.core.Injury;
+import io.github.vipersq.casualtykit.core.Tccc;
+import io.github.vipersq.casualtykit.core.Treatment;
+import io.github.vipersq.casualtykit.core.Vitals;
+
+/**
+ * Between a {@link Card} and the {@link Casualty} the screens and the older CoT format use.
+ *
+ * <ul>
+ * <li>{@link #project} gives the one casualty every device shows for a card.
+ * <li>{@link #applyEdit} turns what a screen changed into edits on the card as it is now.
+ * <li>{@link #absorb} takes over a casualty from a version that replaces whole cards.
+ * </ul>
+ */
+public final class CardBridge {
+    private CardBridge() {}
+
+    public static final String ROSTER = "roster", NAME = "name", UNIT = "unit", ALLERGIES = "allergies", BLOOD = "blood",
+            NATIONALITY = "nat", PATIENT_TYPE = "ptype", TIME_OF_INJURY = "toi", MECHANISM = "moi", NOTES = "notes",
+            RESPONDER = "responder", INCIDENT = "incident";
+
+    // ------------------------------------------------------------ casualty to parts
+
+    /** The fields of a casualty as the card stores them. Values that belong together share a field. */
+    static Map<String, String> fieldsOf(Casualty c) {
+        Map<String, String> m = new LinkedHashMap<>();
+        m.put(Card.POS, Card.coord(c.lat) + "," + Card.coord(c.lon) + (Double.isNaN(c.hae) ? "" : "," + String.format(Locale.US, "%.1f", c.hae)));
+        m.put(ROSTER, c.rosterId); m.put(NAME, c.name); m.put(UNIT, c.unit); m.put(ALLERGIES, c.allergies); m.put(BLOOD, c.bloodType);
+        m.put(NATIONALITY, c.nationality.name() + "|" + c.country);
+        m.put(PATIENT_TYPE, c.patientType.name());
+        m.put(TIME_OF_INJURY, String.valueOf(c.timeOfInjury));
+        StringBuilder moi = new StringBuilder();
+        for (Tccc.Mechanism x : c.mechanisms) moi.append(moi.length() == 0 ? "" : ",").append(x.name());
+        m.put(MECHANISM, moi + "|" + c.mechanismOther);
+        m.put(NOTES, c.notes); m.put(RESPONDER, c.firstResponder); m.put(INCIDENT, c.incident);
+        return m;
+    }
+
+    /** The vitals, treatments, wounds and burns of a casualty as records without a dot. */
+    static List<Entry> recordsOf(Casualty c) {
+        List<Entry> out = new ArrayList<>();
+        for (Vitals v : c.vitals) out.add(new Entry(null, Entry.VITALS, v.time, Card.attrs(
+                "pulse", str(v.pulse), "sys", str(v.systolic), "dia", str(v.diastolic), "rr", str(v.respRate),
+                "spo2", str(v.spo2), "pain", str(v.pain), "avpu", v.avpu == null ? null : v.avpu.name(), "src", v.source)));
+        for (Treatment t : c.treatments) out.add(new Entry(null, Entry.TX, t.time, Card.attrs(
+                "group", t.group.name(), "code", t.code, "detail", t.detail)));
+        for (Injury i : c.injuries) {
+            boolean on = i.onDiagram();
+            String view = on ? i.view : null, x = on ? String.format(Locale.US, "%.3f", i.x) : null, y = on ? String.format(Locale.US, "%.3f", i.y) : null;
+            if (i.isBurn()) out.add(new Entry(null, Entry.BURN, 0, Card.attrs("loc", i.location,
+                    "pct", i.burnPct >= 0 ? Burns.fmt(i.burnPct) : null, "depth", i.burnDepth == null ? null : i.burnDepth.name(),
+                    "view", view, "x", x, "y", y)));
+            else out.add(new Entry(null, Entry.WOUND, 0, Card.attrs("loc", i.location, "kind", i.type, "view", view, "x", x, "y", y)));
+        }
+        return out;
+    }
+
+    /**
+     * What a record says, whatever its dot and whatever it replaced. Wounds and burns carry no time
+     * of their own on a casualty, so the time a record of them was written is left out.
+     */
+    static String key(Entry e) {
+        Map<String, String> a = new LinkedHashMap<>(e.attrs);
+        a.remove(Entry.OVER);
+        boolean timeless = e.kind.equals(Entry.WOUND) || e.kind.equals(Entry.BURN);
+        return new Entry(null, e.kind, timeless ? 0 : e.time, a).hash();
+    }
+
+    private static Map<String, Entry> keyed(List<Entry> es) {
+        Map<String, Entry> m = new LinkedHashMap<>();
+        for (Entry e : es) m.put(key(e), e);
+        return m;
+    }
+
+    // ------------------------------------------------------------------ project
+
+    /** The casualty every device shows for {@code card}. Conflicts show the value the card's rules pick. */
+    public static Casualty project(Card card) {
+        Casualty c = new Casualty();
+        c.uid = card.uid;
+        String[] pos = card.position().split(",");
+        if (pos.length >= 2) { c.lat = dbl(pos[0], 0); c.lon = dbl(pos[1], 0); c.hae = pos.length > 2 ? dbl(pos[2], Double.NaN) : Double.NaN; }
+        c.rosterId = card.field(ROSTER); c.name = card.field(NAME); c.unit = card.field(UNIT);
+        c.allergies = card.field(ALLERGIES); c.bloodType = card.field(BLOOD);
+        if (card.has(NATIONALITY)) {
+            String[] nat = card.field(NATIONALITY).split("\\|", 2);
+            c.nationality = Card.en(Tccc.Nationality.class, nat[0], c.nationality);
+            c.country = nat.length > 1 ? nat[1] : "";
+        }
+        if (card.has(PATIENT_TYPE)) c.patientType = Card.en(Tccc.PatientType.class, card.field(PATIENT_TYPE), c.patientType);
+        c.timeOfInjury = lng(card.field(TIME_OF_INJURY));
+        String[] moi = card.field(MECHANISM).split("\\|", 2);
+        for (String s : moi[0].split(",")) {
+            Tccc.Mechanism m = Card.en(Tccc.Mechanism.class, s, null);
+            if (m != null) c.mechanisms.add(m);
+        }
+        c.mechanismOther = moi.length > 1 ? moi[1] : "";
+        c.notes = card.field(NOTES); c.firstResponder = card.field(RESPONDER); c.incident = card.field(INCIDENT);
+        c.status = card.status();
+        c.precedence = card.precedence();
+        Entry tbsa = Card.latest(card.heads(Card.WHAT_TBSA));
+        c.tbsaEstimate = tbsa == null ? -1 : dbl(tbsa.get("v"), -1);
+
+        for (Entry e : card.live(Entry.VITALS)) {
+            Vitals v = new Vitals(e.time);
+            v.pulse = integer(e, "pulse"); v.systolic = integer(e, "sys"); v.diastolic = integer(e, "dia");
+            v.respRate = integer(e, "rr"); v.spo2 = integer(e, "spo2"); v.pain = integer(e, "pain");
+            v.avpu = Card.en(Tccc.Avpu.class, e.get("avpu"), null);
+            v.source = e.attrs.get("src");
+            c.vitals.add(v);
+        }
+        for (Entry e : card.live(Entry.TX))
+            c.treatments.add(new Treatment(e.time, Card.en(Tccc.March.class, e.get("group"), Tccc.March.OTHER), e.get("code"), e.get("detail")));
+        for (Entry e : card.live(Entry.WOUND)) c.injuries.add(place(new Injury(e.get("loc"), e.get("kind")), e));
+        for (List<Entry> region : card.burns().values()) {
+            Entry e = Card.latest(region);
+            Injury i = place(new Injury(e.get("loc"), Burns.TYPE), e);
+            i.burnPct = dbl(e.get("pct"), -1);
+            i.burnDepth = Card.en(Tccc.BurnDepth.class, e.get("depth"), null);
+            c.injuries.add(i);
+        }
+        c.rev = (int) Math.min(Integer.MAX_VALUE, card.revision());
+        c.updated = card.latestTime();
+        c.editor = card.lastEditor();
+        return c;
+    }
+
+    private static Injury place(Injury i, Entry e) {
+        if (!e.get("view").isEmpty()) i.at(e.get("view"), (float) dbl(e.get("x"), -1), (float) dbl(e.get("y"), -1));
+        return i;
+    }
+
+    // --------------------------------------------------------------------- edit
+
+    /**
+     * Apply to {@code card}, as it is stored now, what a screen changed. {@code seen} is the card the
+     * screen opened on (an empty card for a new casualty) and {@code after} what it held when saved.
+     * What arrived in between is kept: a field or assessment that was written on both sides becomes
+     * a conflict, and saving a card settles the conflicts its screen showed.
+     */
+    public static void applyEdit(Card card, Card seen, Casualty after, String device, String callsign, long now) {
+        Casualty before = project(seen);
+        Map<String, Entry> was = keyed(recordsOf(before)), is = keyed(recordsOf(after));
+        for (Map.Entry<String, Entry> x : is.entrySet()) {
+            if (was.containsKey(x.getKey())) continue;
+            Entry e = x.getValue();
+            if (e.kind.equals(Entry.BURN)) card.burn(device, now, e.attrs, seen);
+            else card.add(device, e.kind.equals(Entry.WOUND) ? now : e.time, e.kind, e.attrs);
+        }
+        for (Map.Entry<String, Entry> x : was.entrySet()) {
+            if (is.containsKey(x.getKey())) continue;
+            Entry e = x.getValue();
+            if (e.kind.equals(Entry.BURN)) {
+                boolean reassessed = false;
+                for (Entry a : is.values()) if (a.kind.equals(Entry.BURN) && a.get("loc").equals(e.get("loc"))) reassessed = true;
+                if (reassessed) continue;
+                // The region is no longer burned: withdraw every assessment of it the screen knew,
+                // or voiding the one in force would bring back the one it replaced.
+                for (Entry h : seen.live(Entry.BURN)) if (h.get("loc").equals(e.get("loc"))) card.voidEntry(device, now, h.id(), "removed");
+            } else {
+                for (Entry live : card.live(e.kind)) if (key(live).equals(x.getKey())) card.voidEntry(device, now, live.id(), "removed");
+            }
+        }
+        Map<String, String> fb = fieldsOf(before), fa = fieldsOf(after);
+        List<String> unsettled = seen.conflictingFields();
+        for (Map.Entry<String, String> f : fa.entrySet())
+            if (!f.getValue().equals(fb.get(f.getKey())) || unsettled.contains(f.getKey()))
+                card.set(device, now, f.getKey(), f.getValue(), seen);
+        if (after.status != before.status || seen.conflict(Card.WHAT_STATUS))
+            card.assess(device, now, Card.WHAT_STATUS, after.status.name(), seen);
+        if (after.precedence != before.precedence || seen.conflict(Card.WHAT_PRECEDENCE))
+            card.assess(device, now, Card.WHAT_PRECEDENCE, after.precedence.name(), seen);
+        if (!tbsa(after).equals(tbsa(before))) card.assess(device, now, Card.WHAT_TBSA, tbsa(after), seen);
+        card.callsign(device, callsign);
+    }
+
+    private static String tbsa(Casualty c) { return c.tbsaEstimate < 0 ? "" : Burns.fmt(Math.min(100, c.tbsaEstimate)); }
+
+    // ------------------------------------------------------------------- absorb
+
+    /**
+     * Take over a casualty from a version that replaces whole cards. What it holds that the card
+     * does not becomes records without a dot, so every device that takes over the same casualty
+     * adds the same records. Nothing is removed: such a version cannot say what it deleted.
+     * Returns true when the card changed.
+     */
+    public static boolean absorb(Card card, Casualty legacy) {
+        String was = card.canonical();
+        Casualty mine = project(card);
+        Map<String, Entry> have = keyed(recordsOf(mine));
+        for (Map.Entry<String, Entry> x : keyed(recordsOf(legacy)).entrySet())
+            if (!have.containsKey(x.getKey())) card.observe(x.getValue().kind, x.getValue().time, x.getValue().attrs);
+        Map<String, String> fm = fieldsOf(mine);
+        for (Map.Entry<String, String> f : fieldsOf(legacy).entrySet())
+            if (!f.getValue().equals(fm.get(f.getKey()))) card.observeField(f.getKey(), legacy.updated, f.getValue());
+        if (legacy.status != mine.status)
+            card.observe(Entry.ASSESS, legacy.updated, Card.attrs("what", Card.WHAT_STATUS, "v", legacy.status.name()));
+        if (legacy.precedence != mine.precedence)
+            card.observe(Entry.ASSESS, legacy.updated, Card.attrs("what", Card.WHAT_PRECEDENCE, "v", legacy.precedence.name()));
+        if (!tbsa(legacy).equals(tbsa(mine)))
+            card.observe(Entry.ASSESS, legacy.updated, Card.attrs("what", Card.WHAT_TBSA, "v", tbsa(legacy)));
+        card.raiseRevisionAbove(legacy.rev);
+        return !was.equals(card.canonical());
+    }
+
+    public static Card fromLegacy(Casualty legacy) {
+        Card c = new Card(legacy.uid);
+        absorb(c, legacy);
+        return c;
+    }
+
+    /**
+     * Record that the marker of {@code card} was found at another place than the card says: a move
+     * made on a device without the plugin. Timed just after everything the card knows, so every
+     * device that sees the same event records the same thing. Returns true when recorded.
+     */
+    public static boolean observeMove(Card card, double lat, double lon) {
+        String[] pos = card.position().split(",");
+        if (pos.length < 2 || (Math.abs(dbl(pos[0], 0) - lat) < 1e-6 && Math.abs(dbl(pos[1], 0) - lon) < 1e-6)) return false;
+        card.observeField(Card.POS, card.latestTime() + 1, Card.coord(lat) + "," + Card.coord(lon) + (pos.length > 2 ? "," + pos[2] : ""));
+        return true;
+    }
+
+    private static String str(Integer v) { return v == null ? null : v.toString(); }
+    private static Integer integer(Entry e, String a) {
+        try { return e.attrs.containsKey(a) ? Integer.valueOf(e.get(a).trim()) : null; } catch (NumberFormatException x) { return null; }
+    }
+    private static long lng(String s) { try { return Long.parseLong(s.trim()); } catch (NumberFormatException x) { return 0; } }
+    private static double dbl(String s, double def) { try { return Double.parseDouble(s.trim()); } catch (NumberFormatException x) { return def; } }
+}

@@ -28,25 +28,28 @@ class CardPropertyTest {
         switch (r.nextInt(12)) {
             case 0: case 1: c.add(dev, t, Entry.VITALS, attrs("hr", String.valueOf(60 + r.nextInt(90)))); break;
             case 2: c.add(dev, t, Entry.TX, attrs("group", "M", "code", "TQ-EXTREMITY", "detail", LOCS[r.nextInt(3)])); break;
-            case 3: c.add(dev, t, Entry.NOTE, attrs("v", "note " + r.nextInt(1000))); break;
+            case 3:
+                if (r.nextBoolean()) c.add(dev, t, Entry.NOTE, attrs("v", "note " + r.nextInt(1000)));
+                else c.observeField(FIELDS[r.nextInt(FIELDS.length)], T + r.nextInt(600) * 1000L, "seen" + r.nextInt(3));
+                break;
             case 4: case 5: c.set(dev, t, FIELDS[r.nextInt(FIELDS.length)], "v" + r.nextInt(5)); break;
             case 6: c.assess(dev, t, Card.WHAT_STATUS, Tccc.Status.values()[r.nextInt(Tccc.Status.values().length)].name()); break;
             case 7: c.assess(dev, t, Card.WHAT_PRECEDENCE, Tccc.Precedence.values()[r.nextInt(5)].name()); break;
             case 8: c.burn(dev, t, LOCS[r.nextInt(3)], String.valueOf(r.nextInt(9)), r.nextBoolean() ? "PARTIAL" : null); break;
             case 9: {
                 List<Entry> all = new ArrayList<>(c.entries.values());
-                if (!all.isEmpty()) c.voidEntry(dev, t, all.get(r.nextInt(all.size())).dot, "entry-error");
+                if (!all.isEmpty()) c.voidEntry(dev, t, all.get(r.nextInt(all.size())).id(), "entry-error");
                 else c.voidCard(dev, t, "duplicate");
                 break;
             }
             case 10:
                 if (r.nextBoolean()) c.setPosition(dev, t, 25 + r.nextInt(100) / 1000.0, 121 + r.nextInt(100) / 1000.0);
-                else c.observePosition(t, 25 + r.nextInt(3) / 1000.0, 121.5);
+                else CardBridge.observeMove(c, 25 + r.nextInt(3) / 1000.0, 121.5);
                 break;
             default: {
                 if (c.assessAuto(dev, t, Tccc.Status.EVAC_REQUESTED) == null) {
                     List<Entry> heads = c.heads(Card.WHAT_STATUS);
-                    if (!heads.isEmpty()) c.revertAuto(dev, t, heads.get(r.nextInt(heads.size())).dot);
+                    if (!heads.isEmpty()) c.revertAuto(dev, t, heads.get(r.nextInt(heads.size())).id());
                 }
             }
         }
@@ -66,7 +69,7 @@ class CardPropertyTest {
 
     static boolean covers(Card whole, Card part) {
         for (String d : part.vv.keySet()) if (whole.vv.get(d) == null || whole.vv.get(d) < part.vv.get(d)) return false;
-        return whole.entries.keySet().containsAll(part.entries.keySet()) && whole.ext.keySet().containsAll(part.ext.keySet());
+        return whole.entries.keySet().containsAll(part.entries.keySet());
     }
 
     @Test void mergeLaws() {

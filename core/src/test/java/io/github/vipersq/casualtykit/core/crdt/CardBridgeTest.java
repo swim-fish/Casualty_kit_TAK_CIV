@@ -1,0 +1,182 @@
+package io.github.vipersq.casualtykit.core.crdt;
+
+import static org.junit.jupiter.api.Assertions.*;
+
+import org.junit.jupiter.api.Test;
+
+import io.github.vipersq.casualtykit.core.Burns;
+import io.github.vipersq.casualtykit.core.Casualty;
+import io.github.vipersq.casualtykit.core.CotCodec;
+import io.github.vipersq.casualtykit.core.Injury;
+import io.github.vipersq.casualtykit.core.Tccc;
+import io.github.vipersq.casualtykit.core.Treatment;
+import io.github.vipersq.casualtykit.core.Vitals;
+
+/** Screens edit a casualty; the card underneath has to keep what both sides did. */
+class CardBridgeTest {
+    static final String A = "devA", B = "devB";
+    static final long T = 1765332900000L;
+    static final long STALE = 86_400_000L;
+
+    /** A casualty as an older version of the plugin would hold and send it. */
+    static Casualty legacy() {
+        Casualty c = new Casualty();
+        c.uid = "CASKIT-11111111-2222-3333-4444-555555555555";
+        c.rev = 4; c.updated = T; c.editor = "OLD-1";
+        c.lat = 25.033964; c.lon = 121.564468; c.hae = 62.4;
+        c.rosterId = "LM1234"; c.name = "LIN"; c.unit = "2-BN"; c.allergies = "penicillin"; c.bloodType = "O+";
+        c.nationality = Tccc.Nationality.NONUS_MILITARY; c.country = "TW";
+        c.precedence = Tccc.Precedence.PRIORITY; c.patientType = Tccc.PatientType.LITTER;
+        c.timeOfInjury = T - 600_000; c.mechanisms.add(Tccc.Mechanism.GSW); c.mechanisms.add(Tccc.Mechanism.FALL); c.mechanismOther = "frag";
+        c.injuries.add(new Injury("L thigh", "GSW").at("FRONT", 0.412f, 0.633f));
+        Injury burn = new Injury("R forearm", Burns.TYPE); burn.burnPct = 1.5; burn.burnDepth = Tccc.BurnDepth.PARTIAL;
+        c.injuries.add(burn);
+        c.vitals.add(new Vitals(T - 300_000).pulse(118).bp(92, 60).rr(24).spo2(93).avpu(Tccc.Avpu.VERBAL));
+        c.treatments.add(new Treatment(T - 240_000, Tccc.March.M, Treatment.TQ_EXTREMITY, "L leg"));
+        c.notes = "found prone"; c.firstResponder = "MEDIC-1"; c.incident = "EX-2026";
+        return c;
+    }
+
+    static Casualty copy(Casualty c) { return CotCodec.casualtyFromCot(CotCodec.toCot(c, T, STALE)); }
+    /** What the screens compare: the old-format event without its revision bookkeeping. */
+    static String content(Casualty c) {
+        Casualty x = copy(c);
+        x.rev = 0; x.updated = 0; x.editor = "";
+        return CotCodec.toCot(x, T, STALE);
+    }
+    /** Open the card on a screen, change it, save: as the plugin does. */
+    interface Change { void to(Casualty c); }
+    static Card edit(Card stored, Card seen, String dev, long now, Change change) {
+        Casualty c = copy(CardBridge.project(seen));
+        change.to(c);
+        Card out = stored.copy();
+        CardBridge.applyEdit(out, seen, c, dev, dev + "-CS", now);
+        return out;
+    }
+
+    @Test void aCasualtyFromAnOlderVersionIsTakenOverWhole() {
+        Casualty old = legacy();
+        Card card = CardBridge.fromLegacy(old);
+        assertEquals(content(old), content(CardBridge.project(card)));
+        assertTrue(card.versionVector().isEmpty(), "taking over is not an edit");
+        assertTrue(CardBridge.project(card).rev > old.rev, "older versions accept what is sent back");
+        assertTrue(card.conflictingFields().isEmpty());
+    }
+
+    @Test void twoDevicesTakingOverTheSameCasualtyGetTheSameCard() {
+        assertEquals(CardBridge.fromLegacy(legacy()), CardBridge.fromLegacy(copy(legacy())));
+        Card card = CardBridge.fromLegacy(legacy());
+        assertFalse(CardBridge.absorb(card, copy(legacy())), "taking over the same casualty again changes nothing");
+    }
+
+    @Test void theEventCarriesTheCardAndStillReadsAsACasualty() {
+        Card card = edit(CardBridge.fromLegacy(legacy()), CardBridge.fromLegacy(legacy()), A, T + 60_000, c -> c.vitals.add(new Vitals(T + 60_000).pulse(110)));
+        String xml = CardCot.toCot(card, T + 61_000, STALE);
+        assertTrue(CardCot.hasCard(xml));
+        assertEquals(card, CardCot.fromCot(xml));
+        Casualty asOld = CotCodec.casualtyFromCot(xml);
+        assertEquals(2, asOld.vitals.size(), "an older version reads the card's records, not the card's own elements too");
+        assertEquals(content(CardBridge.project(card)), content(asOld));
+        assertEquals("devA-CS", asOld.editor);
+        assertNull(CardCot.fromCot(xml.replaceFirst(java.util.regex.Pattern.quote(card.uid), "CASKIT-OTHER")), "a card under another event's uid is refused");
+    }
+
+    @Test void aSaveKeepsWhatArrivedWhileTheScreenWasOpen() {
+        Card opened = CardBridge.fromLegacy(legacy());
+        // B adds vitals and a treatment and sends; A's screen is still open on the old card.
+        Card stored = edit(opened, opened, B, T + 60_000, c -> {
+            c.vitals.add(new Vitals(T + 60_000).pulse(130));
+            c.treatments.add(new Treatment(T + 61_000, Tccc.March.C, Treatment.TXA, "1 g IV"));
+        });
+        Card saved = edit(stored, opened, A, T + 90_000, c -> { c.allergies = "penicillin, latex"; c.vitals.add(new Vitals(T + 85_000).pulse(125)); });
+        Casualty out = CardBridge.project(saved);
+        assertEquals(3, out.vitals.size());
+        assertEquals(2, out.treatments.size());
+        assertEquals("penicillin, latex", out.allergies);
+        assertTrue(saved.conflictingFields().isEmpty());
+    }
+
+    @Test void theSameFieldChangedOnBothSidesIsAConflictUntilSomeoneSaves() {
+        Card opened = CardBridge.fromLegacy(legacy());
+        Card stored = edit(opened, opened, B, T + 60_000, c -> c.bloodType = "A+");
+        Card saved = edit(stored, opened, A, T + 90_000, c -> c.bloodType = "B+");
+        assertEquals(java.util.Arrays.asList("B+", "A+"), saved.fieldValues(CardBridge.BLOOD));
+        assertEquals(java.util.Collections.singletonList(CardBridge.BLOOD), saved.conflictingFields());
+        // A opens the card again, sees both, and saves: the value on the screen settles it.
+        Card settled = edit(saved, saved, A, T + 120_000, c -> { });
+        assertTrue(settled.conflictingFields().isEmpty());
+        assertEquals("B+", CardBridge.project(settled).bloodType);
+        assertEquals(settled, Card.merge(settled, stored), "the older state does not bring the other value back");
+    }
+
+    @Test void statusChangedOnBothSidesIsAConflict() {
+        Card opened = CardBridge.fromLegacy(legacy());
+        Card stored = edit(opened, opened, B, T + 60_000, c -> c.status = Tccc.Status.EVACUATED);
+        Card saved = edit(stored, opened, A, T + 50_000, c -> c.status = Tccc.Status.RETURNED_TO_DUTY);
+        assertTrue(saved.conflict(Card.WHAT_STATUS));
+        assertEquals(Tccc.Status.EVACUATED, saved.status(), "the later assessment is shown meanwhile");
+    }
+
+    @Test void removingARecordVoidsItAndItDoesNotComeBack() {
+        Card opened = CardBridge.fromLegacy(legacy());
+        Card saved = edit(opened, opened, A, T + 60_000, c -> { c.vitals.clear(); c.injuries.remove(0); });
+        Casualty out = CardBridge.project(saved);
+        assertEquals(0, out.vitals.size());
+        assertEquals(1, out.injuries.size());
+        assertEquals(2, saved.voidedEntries().size());
+        Card merged = Card.merge(saved, CardBridge.fromLegacy(legacy()));
+        assertEquals(0, CardBridge.project(merged).vitals.size(), "another device's older copy does not restore it");
+    }
+
+    @Test void burnsAreReassessedPerRegionAndRemovedWithTheRegion() {
+        Card opened = CardBridge.fromLegacy(legacy());
+        Card saved = edit(opened, opened, A, T + 60_000, c -> { c.injuries.get(1).burnPct = 0.75; c.injuries.get(1).burnDepth = Tccc.BurnDepth.FULL; c.tbsaEstimate = 12; });
+        assertEquals(1, saved.burns().get("R forearm").size(), saved.toString());
+        assertEquals(0.75, CardBridge.project(saved).injuries.get(1).burnPct, 1e-9);
+        assertEquals(12, CardBridge.project(saved).tbsaEstimate, 1e-9);
+        Card other = edit(opened, opened, B, T + 70_000, c -> c.injuries.get(1).burnPct = 3);
+        assertEquals(2, Card.merge(saved, other).burns().get("R forearm").size(), "two people assessed the same region");
+        Card gone = edit(saved, saved, A, T + 90_000, c -> c.injuries.remove(1));
+        assertTrue(gone.burns().isEmpty());
+    }
+
+    @Test void aNewCasualtyBecomesACard() {
+        Casualty c = legacy();
+        c.rev = 0; c.updated = 0; c.editor = "";
+        Card card = new Card(c.uid);
+        CardBridge.applyEdit(card, new Card(c.uid), c, A, "MEDIC-1", T);
+        assertEquals(content(c), content(CardBridge.project(card)));
+        assertEquals("MEDIC-1", CardBridge.project(card).editor);
+        assertFalse(card.versionVector().isEmpty());
+    }
+
+    @Test void anEditOnAnOlderVersionIsTakenOverWithoutLosingOurs() {
+        Card card = edit(CardBridge.fromLegacy(legacy()), CardBridge.fromLegacy(legacy()), A, T + 60_000, c -> c.vitals.add(new Vitals(T + 60_000).pulse(110)));
+        // An older version received our event, edited its whole-card copy and sent it back.
+        Casualty old = CotCodec.casualtyFromCot(CardCot.toCot(card, T + 61_000, STALE));
+        old.vitals.add(new Vitals(T + 120_000).pulse(99)); old.name = "LIN M";
+        old.touch(T + 121_000, "OLD-1");
+        assertTrue(CardBridge.project(card).isSupersededBy(old));
+        assertTrue(CardBridge.absorb(card, old));
+        Casualty out = CardBridge.project(card);
+        assertEquals(3, out.vitals.size());
+        assertEquals("LIN M", out.name);
+        assertTrue(out.rev > old.rev);
+        // The older version dropped a record before sending; nothing is removed here for that.
+        old.treatments.clear(); old.touch(T + 130_000, "OLD-1");
+        CardBridge.absorb(card, old);
+        assertEquals(1, CardBridge.project(card).treatments.size());
+    }
+
+    @Test void handoversFollowOneAnotherAndConcurrentOnesAreBothShown() {
+        Card a = CardBridge.fromLegacy(legacy());
+        a.handOver(A, T + 10_000, "TRIAGE", "CCP", a);
+        Card b = a.copy();
+        a.handOver(A, T + 60_000, "EVAC-1", "LZ", a);
+        assertEquals(1, a.handovers().size());
+        b.handOver(B, T + 70_000, "AID-STN", "ROLE1", b);
+        Card m = Card.merge(a, b);
+        assertEquals(2, m.handovers().size(), "two teams took the casualty over at the same time");
+        assertEquals("AID-STN", Card.latest(m.handovers()).get("to"));
+    }
+}

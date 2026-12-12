@@ -28,6 +28,6 @@ public final class Dot implements Comparable<Dot> {
         return c != 0 ? c : Long.compare(n, o.n);
     }
     @Override public boolean equals(Object o) { return o instanceof Dot && compareTo((Dot) o) == 0; }
-    @Override public int hashCode() { return device.hashCode() * 31 + Long.hashCode(n); }
+    @Override public int hashCode() { return device.hashCode() * 31 + (int) (n ^ (n >>> 32)); }
     @Override public String toString() { return device + ":" + n; }
 }
