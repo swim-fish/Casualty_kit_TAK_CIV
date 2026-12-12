@@ -82,13 +82,16 @@ forces every user to uninstall before updating.
 
 ## 4. Release gate
 
-Before publishing, install the staged APK on a device with the release ATAK
-it was built for and check:
+Before publishing, install the staged APK on a device running a release build
+of ATAK and check. A TPP APK does not load in a developer ATAK build, such as
+the emulator image: it refers to ATAK's obfuscated release class names, and
+ATAK reports `ClassNotFoundException: gov.tak.api.plugin.a`.
 
 - The plugin loads and its toolbar icon opens the casualty list.
 - A new card saves, shows on the map, and reaches a second device.
 - A 9-line request built from cards opens in ATAK's own 9-line form.
-- The user manual opens from the plugin's entry in the ATAK plugin list.
+- `assets/usermanual.pdf` is in the APK. ATAK does not open plugin manuals
+  itself, and CasualtyKit has no link to it yet.
 
 Record the device, ATAK version and result in the release notes. The plugin is
 unvalidated and not a medical device; the release notes say so.
