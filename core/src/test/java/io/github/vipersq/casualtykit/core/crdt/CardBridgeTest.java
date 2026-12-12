@@ -179,4 +179,20 @@ class CardBridgeTest {
         assertEquals(2, m.handovers().size(), "two teams took the casualty over at the same time");
         assertEquals("AID-STN", Card.latest(m.handovers()).get("to"));
     }
+
+    @Test void aMovedMarkerAndAnOlderVersionsEditAskNobodyToConfirm() {
+        Card card = new Card("CASKIT-X");
+        card.set("devA", 1000, CardBridge.NAME, "LIN");
+        card.setPosition("devA", 1000, 25.0, 121.5);
+        CardBridge.observeMove(card, 25.05, 121.6);
+        assertTrue(card.conflictingFields().isEmpty(), String.valueOf(card.conflictingFields()));
+        assertTrue(card.position().startsWith("25.0500000,121.6000000"));
+
+        Casualty old = CardBridge.project(card);
+        old.name = "LIN 2";
+        old.touch(card.latestTime() + 1000, "OLD-1");
+        CardBridge.absorb(card, old);
+        assertEquals("LIN 2", CardBridge.project(card).name);
+        assertTrue(card.conflictingFields().isEmpty(), String.valueOf(card.conflictingFields()));
+    }
 }

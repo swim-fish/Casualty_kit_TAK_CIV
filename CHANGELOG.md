@@ -23,7 +23,8 @@
   and an old copy sent later does not bring it back. Remove data in the settings still removes
   cards from this device only.
 - A marker moved without its card changing, by dragging it here or on a device without the plugin,
-  is taken as the casualty's new position and sent on.
+  is taken as the casualty's new position and sent on. Neither this nor an edit from an earlier
+  version marks the card TO CONFIRM.
 - CoT: the event keeps `__casualtykit` as before and adds the card as `__casualtykit_crdt` (see
   `docs/COT-SPEC.md`). Devices without the plugin and earlier versions read the event as before.
   A card from an earlier version stays as it is until it is edited here; an edit an earlier

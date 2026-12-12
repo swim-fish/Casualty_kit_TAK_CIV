@@ -125,6 +125,8 @@ What every device shows:
 
 - A field: the value with the latest `t` among its `f` values and the `fobs` not named in an `over`;
   on a tie the greater id.
+  The field is in conflict, and shown as to confirm, when its `f` values differ. An `fobs` never
+  makes a conflict: it is another side's whole-card copy, and the latest by time is shown.
 - Status: among the assessments in force (not voided, not named in the `over` of one that is not
   voided), the latest one made by a person. With only automatic ones, the one furthest along
   (ACTIVE, then EVAC_REQUESTED, then the rest).

@@ -369,10 +369,22 @@ public final class Card {
     }
     private static String key(FieldValue v) { return v.dot == null ? v.over : v.dot.toString(); }
 
-    /** The different values a field holds, latest first; more than one means people have to settle it. */
+    /**
+     * The different values a field holds for people to settle, latest first; more than one is a
+     * conflict. Only values written with sight of the card count. A value taken over without a
+     * dot, from an older version or a marker found elsewhere, is that side's whole-card copy: the
+     * latest by time is shown, as that version would, and it does not ask anyone to confirm.
+     */
     public List<String> fieldValues(String field) {
+        List<FieldValue> all = candidates(field);
         List<String> out = new ArrayList<>();
-        for (FieldValue v : candidates(field)) if (!out.contains(v.value)) out.add(v.value);
+        for (FieldValue v : all) if (v.dot != null && !out.contains(v.value)) out.add(v.value);
+        if (out.size() > 1) {
+            if (all.get(0).dot == null && !out.contains(all.get(0).value)) out.add(0, all.get(0).value);
+            return out;
+        }
+        out.clear();
+        if (!all.isEmpty()) out.add(all.get(0).value);
         return out;
     }
 
