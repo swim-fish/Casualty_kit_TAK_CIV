@@ -62,6 +62,19 @@ class CoreTest {
         assertEquals("EX-2026 Hualien", b.incident);
     }
 
+    @Test void changedSinceComparesTheStoredVersionWithTheOneOpened() {
+        Casualty opened = sample();
+        assertFalse(Casualty.changedSince(opened, null), "a new card has no stored version");
+        Casualty same = CotCodec.casualtyFromCot(CotCodec.toCot(opened, T0, 3_600_000));
+        assertFalse(Casualty.changedSince(opened, same));
+        Casualty newer = CotCodec.casualtyFromCot(CotCodec.toCot(opened, T0, 3_600_000));
+        newer.touch(T0 + 1, "OTHER");
+        assertTrue(Casualty.changedSince(opened, newer));
+        Casualty sameRev = CotCodec.casualtyFromCot(CotCodec.toCot(opened, T0, 3_600_000));
+        sameRev.editor = "OTHER";
+        assertTrue(Casualty.changedSince(opened, sameRev), "same revision from another editor is a different version");
+    }
+
     @Test void foreignAndHostileInput() {
         assertNull(CotCodec.casualtyFromCot("<event uid='x' type='a-f-G'><point lat='1' lon='2'/><detail/></event>"));
         assertNull(CotCodec.casualtyFromCot("not xml"));

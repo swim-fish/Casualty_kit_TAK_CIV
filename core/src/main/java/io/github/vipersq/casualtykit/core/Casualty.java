@@ -65,6 +65,14 @@ public class Casualty {
     /** Call after any local edit so other devices accept the change. */
     public void touch(long now, String editorCallsign) { rev++; updated = now; editor = editorCallsign == null ? "" : editorCallsign; }
 
+    /**
+     * True when {@code now}, the stored record, is no longer the version {@code base} that an edit
+     * started from. False when there is no stored record, as for a new card.
+     */
+    public static boolean changedSince(Casualty base, Casualty now) {
+        return now != null && (now.rev != base.rev || now.updated != base.updated || !now.editor.equals(base.editor));
+    }
+
     /** True when {@code other} should replace this record: higher revision wins, then the later edit, then editor name. */
     public boolean isSupersededBy(Casualty other) {
         if (other.rev != rev) return other.rev > rev;

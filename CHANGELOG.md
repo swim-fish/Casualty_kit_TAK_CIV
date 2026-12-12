@@ -1,5 +1,16 @@
 # Changelog
 
+## Unreleased
+
+### Casualty card
+
+- Saving a card that changed while it was open, here or on another device, now asks first: RELOAD
+  shows the newer card and drops what was typed, SAVE ANYWAY replaces the newer card. Before, the
+  save replaced it without a word. Nothing is merged; edits made on two devices at the same time
+  still lose one side.
+- Sending a 9-line marks the cards as they are at that moment, not as they were when the 9-line
+  screen was opened, so vitals or treatments added meanwhile are kept.
+
 ## 0.6.1 (2026-12-12)
 
 ### Casualty card

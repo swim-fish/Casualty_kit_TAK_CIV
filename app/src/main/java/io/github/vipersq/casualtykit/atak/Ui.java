@@ -630,6 +630,25 @@ class Ui {
         showCard(c, true);
     }
 
+    /**
+     * Run {@code save} unless the stored card changed, here or on another device, since the screen
+     * was opened on {@code opened}; then ask first, because saving replaces that change whole.
+     */
+    private void unlessStale(final Casualty c, Casualty opened, final Runnable save) {
+        final Casualty latest = repo.store.get(c.uid);
+        if (!Casualty.changedSince(opened, latest)) { save.run(); return; }
+        new AlertDialog.Builder(dialogContext())
+                .setTitle(s(R.string.card_conflict_title))
+                .setMessage(s(R.string.card_conflict_message, latest.label()))
+                .setNegativeButton(s(R.string.reload), (d, w) -> showCard(copy(latest), false))
+                .setPositiveButton(s(R.string.save_anyway), (d, w) -> {
+                    // Other devices take the save only if its revision is above the one it replaces.
+                    c.rev = Math.max(c.rev, latest.rev);
+                    save.run();
+                })
+                .show();
+    }
+
     private static Casualty copy(Casualty c) {
         return CotCodec.casualtyFromCot(CotCodec.toCot(c, System.currentTimeMillis(), Repo.STALE_MS));
     }
@@ -637,6 +656,9 @@ class Ui {
     // ------------------------------------------------------------------ card
 
     void showCard(final Casualty c, final boolean isNew) {
+        // The version this screen was opened on; a save checks that the store still holds it.
+        final Casualty opened = new Casualty();
+        opened.rev = c.rev; opened.updated = c.updated; opened.editor = c.editor;
         final LinearLayout col = screen();
         col.addView(secondary(s(R.string.back_discard), this::showList), margins(0, 0, 0, 8));
         col.addView(header(isNew ? s(R.string.new_casualty) : s(R.string.tccc_card, c.label()), repo.mgrs(c.lat, c.lon)));
@@ -870,14 +892,19 @@ class Ui {
         col.addView(row(
                 primary(s(R.string.save_send), () -> {
                     apply.run();
-                    toast(repo.save(c, true) ? s(R.string.saved_sent, c.label()) : s(R.string.saved_rejected));
-                    remindStillListed(c, inRequests);
-                    showList();
+                    unlessStale(c, opened, () -> {
+                        toast(repo.save(c, true) ? s(R.string.saved_sent, c.label()) : s(R.string.saved_rejected));
+                        remindStillListed(c, inRequests);
+                        showList();
+                    });
                 }),
                 secondary(s(R.string.save_only), () -> {
-                    apply.run(); repo.save(c, false); toast(s(R.string.saved_local, c.label()));
-                    remindStillListed(c, inRequests);
-                    showList();
+                    apply.run();
+                    unlessStale(c, opened, () -> {
+                        repo.save(c, false); toast(s(R.string.saved_local, c.label()));
+                        remindStillListed(c, inRequests);
+                        showList();
+                    });
                 })));
         col.addView(row(
                 secondary(s(R.string.mist_report), () -> { apply.run(); report("MIST", Readout.mist(c)); }),
@@ -1181,8 +1208,11 @@ class Ui {
     /** Send a new or edited request and update the status of the cards it adds or drops. */
     private void sendRequest(NineLine n, List<Casualty> chosen, NineLine base) {
         if (!repo.send(n)) { toast(s(R.string.nine_line_rejected)); return; }
-        for (Casualty c : chosen) {
-            if (c.status != Tccc.Status.ACTIVE) continue;
+        for (Casualty picked : chosen) {
+            // The card as it is now, not as it was when the 9-line screen opened: it may have been
+            // updated meanwhile, and saving the older copy would undo that.
+            Casualty c = repo.store.get(picked.uid);
+            if (c == null || c.status != Tccc.Status.ACTIVE) continue;
             Casualty e = copy(c);
             e.status = Tccc.Status.EVAC_REQUESTED;
             repo.save(e, true);

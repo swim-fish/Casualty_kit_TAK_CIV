@@ -181,6 +181,9 @@
     <string name="conflict_message">你編輯期間，地圖上的 %1$s 已被更新。現在送出會覆蓋那次更新。</string>
     <string name="send_anyway">仍要送出</string>
     <string name="reload">重新載入</string>
+    <string name="card_conflict_title">傷患卡已被更新</string>
+    <string name="card_conflict_message">你編輯期間，%1$s 已被更新。現在儲存會覆蓋那次更新。</string>
+    <string name="save_anyway">仍要儲存</string>
     <string name="in_request">已列入後送請求 %1$s</string>
     <string name="still_listed">%2$s 仍列有 %1$s，請到「後送請求」更新。</string>
 
