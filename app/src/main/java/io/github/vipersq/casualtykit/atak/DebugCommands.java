@@ -28,6 +28,7 @@ import io.github.vipersq.casualtykit.core.crdt.Card;
  * adb shell am broadcast -a io.github.vipersq.casualtykit.DEBUG --es op withdraw --es uid CASKIT-T1
  * </pre>
  *
+ * {@code forget} removes a card from this device only, as Remove data does, to clean up after a test.
  * {@code open} holds the card as a screen would; a later {@code save} for the same uid then saves
  * from that held copy, as a screen that stayed open while updates arrived. Without a held copy
  * {@code save} opens and saves at once. Fields: name, blood, allergies, unit, notes, status,
@@ -60,6 +61,7 @@ final class DebugCommands extends BroadcastReceiver {
             String op = i.getStringExtra("op"), uid = i.getStringExtra("uid");
             if (op == null || uid == null) { Log.w(TAG, "need op and uid"); return; }
             if (op.equals("withdraw")) { repo.withdraw(uid); Log.i(TAG, "withdrew " + uid); return; }
+            if (op.equals("forget")) { repo.delete(uid); Log.i(TAG, "removed from this device " + uid); return; }
             if (op.equals("requested")) { repo.markRequested(uid); Log.i(TAG, "marked requested " + uid); return; }
             if (op.equals("released")) { repo.markReleased(uid); Log.i(TAG, "marked released " + uid); return; }
             if (op.equals("open")) {
