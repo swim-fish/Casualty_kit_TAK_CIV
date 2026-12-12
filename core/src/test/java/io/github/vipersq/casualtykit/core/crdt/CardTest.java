@@ -145,6 +145,14 @@ class CardTest {
         assertEquals(note.hash(), b.live(Entry.NOTE).get(0).hash());
     }
 
+    @Test void aCallsignTravelsOnlyWithADeviceThatEdited() {
+        Card a = shared();
+        a.callsign(C, "NEVER-EDITED");
+        a.callsign(A, "MEDIC-1");
+        assertEquals(a, CardCodec.decode(CardCodec.encode(a)));
+        assertEquals("MEDIC-1", a.callsignOf(A));
+    }
+
     @Test void aWrongClockDoesNotDecideWhoIsNewer() {
         Card a = shared(), b = shared();
         b.set(B, T + 6 * 3_600_000L, "blood", "A+");     // B's clock runs six hours fast

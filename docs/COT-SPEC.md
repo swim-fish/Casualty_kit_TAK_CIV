@@ -22,8 +22,9 @@ This is the contract shared by the ATAK and WinTAK plugins. Both must read and w
 | `tx` (repeated) | `time`, `group` (M A R C H MEDS OTHER), `code`, `detail` |
 | `notes` | text |
 
-Conflict rule: the record with the higher `rev` wins; on a tie the later `updated`; on a further tie the
-greater `editor` string. Every device applies the same rule, so all devices converge.
+Conflict rule for this element on its own, as versions up to 0.6.1 apply it: the record with the higher
+`rev` wins; on a tie the later `updated`; on a further tie the greater `editor` string. Later versions
+merge cards instead; see "Merged card" below.
 
 ### Injury position on the body diagram
 
@@ -64,6 +65,81 @@ and 6 of 13 by this plugin's choice. Children's proportions differ and are not m
 
 Plugin versions before 0.6 read a burn as a plain wound and drop `pct`, `depth` and `tbsa` when
 they save the card again.
+
+### Merged card (`__casualtykit_crdt`, schema v2)
+
+From the version after 0.6.1 the event carries the card a second time, as a state-based CRDT, in a
+second detail element next to `__casualtykit`. A plugin that knows it merges it with its own card and
+ignores `__casualtykit`, which is then only what the merged card shows, written for devices and
+versions that do not know the new element. Decoding must not depend on the order of elements or
+attributes: stock ATAK reorders attributes when it sends an event on.
+
+```xml
+<__casualtykit_crdt v="2" uid="CASKIT-..." rev0="5">
+  <vv><d id="a1b2c3d4e5" n="14" cs="MEDIC-1"/><d id="0f9e8d7c6b" n="6"/></vv>
+  <f n="blood" d="a1b2c3d4e5:4" t="1765332960000" v="O+"/>
+  <f n="blood" d="0f9e8d7c6b:2" t="1765332990000" v="A+"/>
+  <vitals d="a1b2c3d4e5:5" t="1765333020000" pulse="118" sys="92" dia="60"/>
+  <assess d="0f9e8d7c6b:3" t="1765333200000" what="precedence" v="URGENT" over="a1b2c3d4e5:2"/>
+  <void d="0f9e8d7c6b:5" t="1765333300000" target="a1b2c3d4e5:5" reason="removed"/>
+  <tx t="1765333080000" group="M" code="TQ-EXTREMITY" detail="L leg"/>
+  <fobs t="1765333400000" n="pos" v="25.0341200,121.5650100"/>
+</__casualtykit_crdt>
+```
+
+| Element | Meaning |
+|---|---|
+| root | `v` schema, `uid` must equal the event uid, `rev0` see Revision below. A reader that finds a higher `v` must neither merge the card nor send it on |
+| `vv` / `d` | Version vector: device `id` has made `n` edits on this card, all of which this card has seen. `cs` is the callsign the device edits under, for display |
+| `f` | One value of field `n`, written as edit `d` (`device:counter`) at clock time `t`. Two `f` with the same `n` are values written without sight of each other. `over` lists `fobs` ids this value replaces |
+| any other element | A record. The element name is its kind: `vitals`, `tx`, `wound`, `burn`, `assess`, `void`, `handover`, `fobs`. `d` is its dot, `t` its time; a record without `d` is identified by a hash of its content |
+
+Fields: `pos` (`lat,lon[,hae]`), `roster`, `name`, `unit`, `allergies`, `blood`, `nat`
+(`NATIONALITY|country`), `ptype`, `toi`, `moi` (`A,B|other`), `notes`, `responder`, `incident`.
+
+Records:
+
+- `vitals`, `tx`, `wound`: attributes as in `__casualtykit`. Never changed once written.
+- `burn`: `loc`, `pct`, `depth`, optional `view x y`, and `over`, the ids of the assessments of that
+  region it replaces. A region with two assessments not replaced by another has a conflict.
+- `assess`: `what` is `status`, `precedence` or `tbsa`, `v` the value, `over` the assessments it
+  replaces, `auto="1"` when the plugin made it by itself (EVAC_REQUESTED on sending a 9-line, ACTIVE
+  when a card is taken out of its last request).
+- `void`: `target` is the id of the record withdrawn, or `card` for the whole card. A voided record
+  stays in the card and cannot be restored. A voided assessment gives way to the one it replaced.
+- `handover`: `to` team, `at` place, `over`. Modelled, not yet written by any screen.
+- `fobs`: a field value taken over without a dot: `n` field, `v` value. Written when a card is taken
+  over from a version without `__casualtykit_crdt`, and for a marker found away from the card's
+  position.
+
+Merge of two cards with the same uid:
+
+1. `vv`: per device the greater `n`. `rev0`: the greater. `cs`: the greater string.
+2. Records: the union by id. Two different records under one id: keep the one whose content hash
+   (SHA-256 of the canonical text) is smaller.
+3. Each field: a value is kept if both cards hold it, or if the card that does not hold it has not
+   seen its dot (`vv` of that card is below the dot's counter). A value one card has seen and no
+   longer holds was replaced there.
+
+What every device shows:
+
+- A field: the value with the latest `t` among its `f` values and the `fobs` not named in an `over`;
+  on a tie the greater id.
+- Status: among the assessments in force (not voided, not named in the `over` of one that is not
+  voided), the latest one made by a person. With only automatic ones, the one furthest along
+  (ACTIVE, then EVAC_REQUESTED, then the rest).
+- Precedence: the most urgent of the assessments in force.
+- Burn of a region: the latest assessment in force. `tbsa`: the latest in force; empty means none.
+
+Editing: an edit made from a screen replaces what that screen showed. A field write removes only the
+values the screen had; an assessment names in `over` only the assessments the screen had in force.
+The next dot of a device on a card is its `n` in that card's `vv` plus one.
+
+Revision: `__casualtykit` `rev` is `rev0` plus the sum of `n` over `vv`, so it grows with every edit
+and every merge that brings one in. When a `__casualtykit`-only event from an earlier version
+supersedes the card by the rule above, what it holds that the card does not is added as records
+without a dot, and `rev0` is raised to its `rev` plus one, so that version accepts the card back.
+Nothing is removed for such an event: it cannot say what it deleted.
 
 ## 9-line request
 

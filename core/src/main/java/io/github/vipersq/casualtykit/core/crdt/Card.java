@@ -86,10 +86,13 @@ public final class Card {
     public boolean seen(Dot d) { Long n = vv.get(d.device); return n != null && n >= d.n; }
 
     void sawUpTo(String device, long n) { Long old = vv.get(device); if (old == null || old < n) vv.put(device, n); }
-    /** Two names for one device: every card keeps the same one. */
+    /**
+     * Two names for one device: every card keeps the same one. A device that has not edited the
+     * card has no name on it: the name travels with the device's entry in the version vector.
+     */
     void name(String device, String callsign) {
         String old = names.get(device);
-        if (callsign != null && !callsign.isEmpty() && (old == null || old.compareTo(callsign) < 0)) names.put(device, callsign);
+        if (vv.containsKey(device) && callsign != null && !callsign.isEmpty() && (old == null || old.compareTo(callsign) < 0)) names.put(device, callsign);
     }
     void put(Entry e) { Entry old = entries.get(e.id()); entries.put(e.id(), old == null ? e : Entry.pick(old, e)); }
     void put(String field, FieldValue v) {

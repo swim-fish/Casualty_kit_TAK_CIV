@@ -2,22 +2,40 @@
 
 ## Unreleased
 
-### Casualty card
-
-- Saving a card that changed while it was open, here or on another device, now asks first: RELOAD
-  shows the newer card and drops what was typed, SAVE ANYWAY replaces the newer card. Before, the
-  save replaced it without a word. Nothing is merged; edits made on two devices at the same time
-  still lose one side.
-- Sending a 9-line marks the cards as they are at that moment, not as they were when the 9-line
-  screen was opened, so vitals or treatments added meanwhile are kept.
-
 ### Sync
 
-- New merge core in `core/.../crdt`, not yet used by the plugin: a casualty card as a state-based
-  CRDT. Records are only added and merged by id, fields keep values written concurrently until
-  someone settles them, and a version vector, not the device clock, decides what is newer. Unit
-  tests check the merge laws and convergence on random runs. The card screens and the CoT the
-  plugin sends are unchanged.
+- Cards are merged instead of replaced. Until now the card with the higher revision replaced the
+  other whole, so of two edits made at the same time one was lost, and a save from a screen that
+  had been open for a while wiped out what had arrived meanwhile. Now:
+  - Vitals, treatments and injuries added on different devices are all kept.
+  - A save changes only what the screen changed. An update that arrived while the card was open
+    stays.
+  - A field, the status or the precedence changed on two devices at once keeps both values. The
+    list marks the card TO CONFIRM, the card lists the values, and saving the card makes what it
+    shows the only value. Meanwhile every device shows the same one: the later value, and for
+    precedence the more urgent.
+  - What is newer is decided by which device had seen what, not by the device clocks.
+  - Sending a 9-line marks its cards EVAC_REQUESTED only if they are not further along, and never
+    over a status a person set at the same time. Vitals or treatments added while the 9-line
+    screen was open are kept.
+  - A device that sends an old copy of a card gets the current card back, once.
+- Delete on a card now withdraws it for everyone with this version: it leaves the list and the map
+  and an old copy sent later does not bring it back. Remove data in the settings still removes
+  cards from this device only.
+- A marker moved without its card changing, by dragging it here or on a device without the plugin,
+  is taken as the casualty's new position and sent on.
+- CoT: the event keeps `__casualtykit` as before and adds the card as `__casualtykit_crdt` (see
+  `docs/COT-SPEC.md`). Devices without the plugin and earlier versions read the event as before.
+  A card from an earlier version stays as it is until it is edited here; an edit an earlier
+  version makes afterwards is taken over, except that it cannot remove records.
+- Not done: handover between teams is modelled in the core but has no screen; a voided record is
+  hidden, not shown struck through; an edit made to the remarks on a device without the plugin is
+  not kept.
+
+### Testing
+
+- Debug builds take edit commands from adb (`DebugCommands`), and `tools/sync-e2e` runs sync
+  scenarios between an emulator and a second sender through a TAK Server.
 
 ## 0.6.1 (2026-12-12)
 

@@ -62,6 +62,7 @@ public class SyncE2E {
         results = new PrintWriter(new File(dir, "results.txt"), "UTF-8");
         events = new PrintWriter(new File(dir, "events.log"), "UTF-8");
         connect(a[0], a[1], Integer.parseInt(a[2]));
+        Thread.sleep(5000);   // let the server finish subscribing this connection before the first card
         say("run " + run + " connected to " + a[1] + ":" + a[2] + " as second sender (TLS client, data package certificate)");
         String[] names = { "create", "concurrentRecords", "concurrentField", "editWhileOpen", "offlineThenReconnect",
                 "nineLineAgainstPerson", "withdraw", "olderVersion", "staleCopyReplayed", "wrongClock", "markerMoved", "quietAfterConvergence" };
@@ -103,7 +104,7 @@ public class SyncE2E {
         emu("save", uid, "--ei", "pulse", "131");
         emu("save", uid, "--ei", "pulse", "132");
         send(mine);
-        check("S02 both devices hold all four vitals", waitFor(20, () -> vitals(emuCard(uid)) == 4 && vitals(replica.get(uid)) == 4),
+        check("S02 both devices hold all five vitals (one from the start, two added on each side)", waitFor(20, () -> vitals(emuCard(uid)) == 5 && vitals(replica.get(uid)) == 5),
                 "emulator=" + vitals(emuCard(uid)) + " second=" + vitals(replica.get(uid)));
         converged("S02", uid);
     }
@@ -145,24 +146,20 @@ public class SyncE2E {
 
     static void offlineThenReconnect() throws Exception {
         String uid = uid("S05");
-        seed(uid);
-        // Cut the emulator off from the server; it edits offline while this side edits three times.
-        sh(adb(), "reverse", "--remove", "tcp:8089");
-        Thread.sleep(3000);
-        emu("save", uid, "--es", "notes", "offline-note", "--ei", "pulse", "150");
-        Card mine = replica.get(uid).copy();
-        for (int i = 0; i < 3; i++) { mine.add(ME, now() + i, Entry.VITALS, Card.attrs("pulse", String.valueOf(160 + i))); send(mine); Thread.sleep(500); }
-        check("S05 the emulator is cut off (holds none of the three)", vitals(emuCard(uid)) == 2, "emulator vitals=" + vitals(emuCard(uid)));
-        sh(adb(), "reverse", "tcp:8089", "tcp:8089");
-        // After it reconnects it has missed all three. This side sends its card again, as a device
-        // would on its next edit; the emulator merges and sends back what it did offline.
-        boolean ok = false;
-        for (int i = 0; i < 30 && !ok; i++) {
-            send(replica.get(uid));
-            ok = waitFor(6, () -> vitals(emuCard(uid)) == 5 && vitals(replica.get(uid)) == 5);
-        }
-        check("S05 after reconnecting both hold all five vitals", ok, "emulator=" + vitals(emuCard(uid)) + " second=" + vitals(replica.get(uid)));
-        check("S05 the offline note reached the second sender", CardBridge.project(replica.get(uid)).notes.equals("offline-note"), CardBridge.project(replica.get(uid)).notes);
+        Card away = seed(uid);
+        // The second sender goes out of contact: it edits three times and sends nothing, and takes
+        // in nothing of what the emulator does meanwhile. (Cutting the emulator off instead does
+        // not work here: removing the adb reverse leaves its open connection up.)
+        for (int i = 0; i < 3; i++) away.add(ME, now() + i, Entry.VITALS, Card.attrs("pulse", String.valueOf(160 + i)));
+        emu("save", uid, "--es", "notes", "note-while-away", "--ei", "pulse", "150");
+        emu("save", uid, "--es", "unit", "3-BN");
+        check("S05 the emulator went on editing alone", waitFor(10, () -> vitals(emuCard(uid)) == 2 && CardBridge.project(emuCard(uid)).unit.equals("3-BN")), describe(emuCard(uid)));
+        // Back in contact, it sends the card as it has it, missing both of the emulator's edits.
+        send(away);
+        check("S05 after it is back both hold all five vitals", waitFor(20, () -> vitals(emuCard(uid)) == 5 && vitals(replica.get(uid)) == 5),
+                "emulator=" + vitals(emuCard(uid)) + " second=" + vitals(replica.get(uid)));
+        Casualty c = CardBridge.project(emuCard(uid));
+        check("S05 the emulator's edits survive the older card", c.notes.equals("note-while-away") && c.unit.equals("3-BN"), c.notes + " " + c.unit);
         converged("S05", uid);
     }
 

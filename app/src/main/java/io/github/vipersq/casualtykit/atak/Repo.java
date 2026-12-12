@@ -543,6 +543,13 @@ class Repo implements CotServiceRemote.CotEventListener {
             // with another card is still being applied to the marker and its place means nothing.
             double[] at = mine != null && in.equals(mine) ? CardCot.point(xml) : null;
             if (at != null) CardBridge.observeMove(merged, at[0], at[1]);
+            // An earlier version that edits a card sends only its own element, and ATAK may keep
+            // the card element the marker had. The old element then says more than the card.
+            Casualty beside = CotCodec.casualtyFromCot(xml);
+            if (beside != null && CardBridge.project(merged).isSupersededBy(beside)) {
+                CardBridge.absorb(merged, beside);
+                Log.i(TAG, "took over an older version's edit beside the card of " + in.uid);
+            }
             news = mine == null || !merged.equals(mine);
             behind = !merged.equals(in);
             cards.put(in.uid, merged);
