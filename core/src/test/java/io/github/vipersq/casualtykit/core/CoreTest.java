@@ -301,6 +301,33 @@ class CoreTest {
         assertTrue(s.remove(c.uid)); assertFalse(s.remove(c.uid)); assertEquals(0, s.size());
     }
 
+    @Test void tourniquetBandSitsAcrossTheRightLimb() {
+        String[][] cases = { { "R arm", "R upper arm" }, { "L arm", "L upper arm" }, { "R leg", "R thigh" }, { "L leg", "L thigh" } };
+        for (String[] k : cases) {
+            for (String view : new String[] { BodyMap.FRONT, BodyMap.BACK }) {
+                float[] b = BodyMap.tourniquetBand(view, k[0], 0);
+                assertNotNull(b, k[0] + " " + view);
+                assertTrue(b[0] < b[2], k[0]);
+                String want = k[1] + (BodyMap.BACK.equals(view) ? " (back)" : "");
+                assertEquals(want, BodyMap.regionAt(view, (b[0] + b[2]) / 2f, b[1]).name);
+                // The casualty's right is on the viewer's left from the front and on the right from the back.
+                boolean viewerLeft = (b[0] + b[2]) / 2f < BodyMap.WIDTH / 2f;
+                assertEquals(k[0].startsWith("R") == BodyMap.FRONT.equals(view), viewerLeft, k[0] + " " + view);
+            }
+        }
+        // Free text from the other-treatment form or another device is read when it names a side and limb.
+        assertNotNull(BodyMap.tourniquetBand(BodyMap.FRONT, "r leg, high and tight", 0));
+        assertNotNull(BodyMap.tourniquetBand(BodyMap.FRONT, "Left arm", 0));
+        assertEquals("Abdomen", BodyMap.regionAt(BodyMap.FRONT, 50, BodyMap.tourniquetBand(BodyMap.FRONT, "Truncal", 0)[1]).name);
+        // A second tourniquet on the same limb goes further down, still on the limb.
+        float[] first = BodyMap.tourniquetBand(BodyMap.FRONT, "R leg", 0), second = BodyMap.tourniquetBand(BodyMap.FRONT, "R leg", 1);
+        assertTrue(second[1] > first[1]);
+        assertEquals("R thigh", BodyMap.regionAt(BodyMap.FRONT, (second[0] + second[2]) / 2f, second[1]).name);
+        // Nothing is guessed: no side, junctional, empty or unknown text is not drawn.
+        for (String site : new String[] { "Junctional", "", "arm", "Rleg", "groin", null })
+            assertNull(BodyMap.tourniquetBand(BodyMap.FRONT, site, 0), String.valueOf(site));
+    }
+
     @Test void kiaAndDeceased() {
         Casualty mil = sample(); mil.status = Tccc.Status.KIA;
         Casualty civ = new Casualty(); civ.status = Tccc.Status.DECEASED; civ.nationality = Tccc.Nationality.NONUS_CIVILIAN;

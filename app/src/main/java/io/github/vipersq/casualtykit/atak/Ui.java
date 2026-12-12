@@ -696,6 +696,7 @@ class Ui {
         inj.addView(tapHint);
         final BodyMapView body = new BodyMapView(ctx);
         body.setInjuries(c.injuries);
+        body.setTreatments(c.treatments);
         body.setLabels(s(R.string.diagram_front), s(R.string.diagram_back), s(R.string.diagram_right), s(R.string.diagram_left));
         inj.addView(body, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
         final LinearLayout injBox = column();
@@ -799,6 +800,8 @@ class Ui {
                 txBox.addView(removable(line, () -> { c.treatments.remove(t); drawTx[0].run(); }));
                 if (t.isTourniquet()) txBox.addView(text(s(R.string.tq_on_for, elapsed(t.time, now)), 12, true, Style.AMBER));
             }
+            // Tourniquets are also drawn on the body diagram.
+            body.invalidate();
         };
         clocks.add(drawTx[0]);
         tx.addView(text(s(R.string.quick_add), 12, false, Style.MUTED));

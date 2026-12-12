@@ -65,6 +65,19 @@ public final class BodyMap {
             return (float) Math.sqrt(best);
         }
 
+        /** Leftmost and rightmost points where a horizontal line at y crosses the outline, or null. */
+        public float[] span(float y) {
+            float lo = Float.MAX_VALUE, hi = -Float.MAX_VALUE;
+            int n = outline.length / 2;
+            for (int i = 0, j = n - 1; i < n; j = i++) {
+                float xi = outline[2 * i], yi = outline[2 * i + 1], xj = outline[2 * j], yj = outline[2 * j + 1];
+                if ((yi > y) == (yj > y)) continue;
+                float x = (xj - xi) * (y - yi) / (yj - yi) + xi;
+                lo = Math.min(lo, x); hi = Math.max(hi, x);
+            }
+            return lo <= hi ? new float[] { lo, hi } : null;
+        }
+
         /** A point guaranteed to be inside the region, for tests and labels. */
         public float[] centre() {
             float cx = 0, cy = 0;
@@ -91,6 +104,46 @@ public final class BodyMap {
             if (d <= best) { best = d; near = r; }
         }
         return near;
+    }
+
+    private static final java.util.regex.Pattern LIMB_SITE =
+            java.util.regex.Pattern.compile("^\\s*(right|left|r|l)\\b\\.?\\s*(arm|leg)\\b.*", java.util.regex.Pattern.CASE_INSENSITIVE);
+    private static final java.util.regex.Pattern TRUNCAL_SITE =
+            java.util.regex.Pattern.compile("^\\s*truncal\\b.*", java.util.regex.Pattern.CASE_INSENSITIVE);
+
+    /**
+     * Where to draw a tourniquet in a view, from the site text stored on the treatment.
+     *
+     * A limb site ("R arm", "L leg, high and tight") gives a band across the top of the upper arm or
+     * thigh, the high-and-tight position, since the site records only the limb. "Truncal" gives a band
+     * across the lower abdomen (lower back in the back view). Junctional sites have no side and no
+     * single spot, and anything else is not understood; both return null so nothing is guessed.
+     *
+     * @param nth how many earlier tourniquets share this site; each one is drawn a little further down
+     * @return {x0, y, x1} in view units, or null when the site cannot be placed
+     */
+    public static float[] tourniquetBand(String view, String site, int nth) {
+        if (site == null) return null;
+        String name;
+        float at;
+        java.util.regex.Matcher m = LIMB_SITE.matcher(site);
+        if (m.matches()) {
+            name = m.group(1).substring(0, 1).toUpperCase(java.util.Locale.ROOT)
+                    + ("arm".equalsIgnoreCase(m.group(2)) ? " upper arm" : " thigh") + (BACK.equals(view) ? " (back)" : "");
+            at = 0.2f;
+        } else if (TRUNCAL_SITE.matcher(site).matches()) {
+            name = BACK.equals(view) ? "Lower back" : "Abdomen";
+            at = 0.75f;
+        } else {
+            return null;
+        }
+        for (Region r : regions(view)) {
+            if (!r.name.equals(name)) continue;
+            float y = Math.min(r.y0 + (at + 0.15f * Math.max(0, nth)) * (r.y1 - r.y0), r.y1 - 1f);
+            float[] span = r.span(y);
+            return span == null ? null : new float[] { span[0], y, span[1] };
+        }
+        return null;
     }
 
     // Outlines for the centre line and for the side of the body on the viewer's right (x > 50).

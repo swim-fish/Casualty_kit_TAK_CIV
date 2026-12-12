@@ -1,5 +1,17 @@
 # Changelog
 
+## Unreleased
+
+### Casualty card
+
+- Tourniquets are drawn on the body diagram: an amber band labelled TQ across the top of the upper
+  arm or thigh for R/L arm and R/L leg, and across the lower abdomen (lower back) for truncal, on
+  both the front and back views. The position comes from the site already stored on the treatment,
+  so cards from earlier versions show their tourniquets too and CoT is unchanged. Free-text sites
+  such as "R leg, high and tight" are read; junctional and unrecognised sites stay in the
+  treatment list only. A second tourniquet on the same limb is drawn below the first. Bands are
+  hidden in the Burns view.
+
 ## 0.6 (2026-12-12)
 
 ### Casualty card

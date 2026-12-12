@@ -16,10 +16,12 @@ import java.util.List;
 import io.github.vipersq.casualtykit.core.BodyMap;
 import io.github.vipersq.casualtykit.core.Burns;
 import io.github.vipersq.casualtykit.core.Injury;
+import io.github.vipersq.casualtykit.core.Treatment;
 
 /**
  * Front and back body diagrams side by side. Tapping a body region reports the region and the exact
  * spot; injuries already placed are drawn as numbered markers matching the list under the diagram.
+ * Tourniquets are drawn as amber bands across the limb, on both views, from the site on the treatment.
  */
 class BodyMapView extends View {
     interface Listener { void onTap(String view, BodyMap.Region region, float nx, float ny); }
@@ -33,11 +35,14 @@ class BodyMapView extends View {
             markerRing = new Paint(Paint.ANTI_ALIAS_FLAG), markerText = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final Paint guide = new Paint(Paint.ANTI_ALIAS_FLAG), guideFill = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final Paint pillFill = new Paint(Paint.ANTI_ALIAS_FLAG);
+    private final Paint tqBand = new Paint(Paint.ANTI_ALIAS_FLAG), tqEdge = new Paint(Paint.ANTI_ALIAS_FLAG),
+            tqText = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final RectF pill = new RectF();
     private Path[] frontPaths, backPaths;
     private final float density;
     private final int touchSlop;
     private List<Injury> injuries = new ArrayList<>();
+    private List<Treatment> treatments = new ArrayList<>();
     private Listener listener;
     /** Burn view: only burns are marked, each with its share of the body instead of a number. */
     private boolean burnMode;
@@ -74,6 +79,14 @@ class BodyMapView extends View {
         markerText.setTextAlign(Paint.Align.CENTER);
         markerText.setTypeface(Typeface.DEFAULT_BOLD);
         pillFill.setColor(0xE0202630);
+        tqBand.setStyle(Paint.Style.STROKE);
+        tqBand.setStrokeCap(Paint.Cap.BUTT);
+        tqBand.setColor(Style.AMBER);
+        tqEdge.setStyle(Paint.Style.STROKE);
+        tqEdge.setStrokeCap(Paint.Cap.BUTT);
+        tqEdge.setColor(0xFF202630);
+        tqText.setColor(Style.AMBER);
+        tqText.setTypeface(Typeface.DEFAULT_BOLD);
     }
 
     void setListener(Listener l) { listener = l; }
@@ -82,6 +95,9 @@ class BodyMapView extends View {
     void setInjuries(List<Injury> list) { injuries = list; invalidate(); }
 
     void setBurnMode(boolean on) { burnMode = on; invalidate(); }
+
+    /** The list is kept by reference; call {@link #invalidate()} after changing it. */
+    void setTreatments(List<Treatment> list) { treatments = list; invalidate(); }
 
     @Override
     protected void onMeasure(int widthSpec, int heightSpec) {
@@ -159,6 +175,7 @@ class BodyMapView extends View {
             }
             c.restore();
         }
+        if (!burnMode) drawTourniquets(c, s);
         float rad = Math.max(9 * density, 4.2f * s);
         markerText.setTextSize(rad * 1.15f);
         for (int i = 0; i < injuries.size(); i++) {
@@ -170,6 +187,51 @@ class BodyMapView extends View {
             c.drawCircle(cx, cy, rad, marker);
             c.drawCircle(cx, cy, rad, markerRing);
             c.drawText(String.valueOf(i + 1), cx, cy + rad * 0.4f, markerText);
+        }
+    }
+
+    /** Amber bands across the limb for each tourniquet, labelled "TQ" on the outer side. */
+    private void drawTourniquets(Canvas c, float s) {
+        tqBand.setStrokeWidth(Math.max(4 * density, 3.2f * s));
+        tqEdge.setStrokeWidth(tqBand.getStrokeWidth() + 2 * density);
+        tqText.setTextSize(Math.max(9 * density, 6.5f * s));
+        List<String> seen = new ArrayList<>();
+        for (Treatment t : treatments) {
+            if (!t.isTourniquet()) continue;
+            String key = t.detail.trim().toLowerCase(java.util.Locale.ROOT);
+            int nth = 0;
+            for (String k : seen) if (k.equals(key)) nth++;
+            seen.add(key);
+            for (int k = 0; k < 2; k++) {
+                String view = k == 0 ? BodyMap.FRONT : BodyMap.BACK;
+                float[] b = BodyMap.tourniquetBand(view, t.detail, nth);
+                if (b == null) continue;
+                float ox = originX(k), oy = originY();
+                // A little past the outline on both sides so the band reads as wrapping the limb.
+                float x0 = ox + (b[0] - 0.8f) * s, x1 = ox + (b[2] + 0.8f) * s, y = oy + b[1] * s;
+                float mid = (b[0] + b[2]) / 2f;
+                if (Math.abs(mid - BodyMap.WIDTH / 2f) < 1f) {
+                    // A truncal band has the arms beside it, so it is drawn wider with the label inside.
+                    float w = tqBand.getStrokeWidth();
+                    tqBand.setStrokeWidth(w * 1.7f); tqEdge.setStrokeWidth(w * 1.7f + 2 * density);
+                    c.drawLine(x0, y, x1, y, tqEdge);
+                    c.drawLine(x0, y, x1, y, tqBand);
+                    tqBand.setStrokeWidth(w); tqEdge.setStrokeWidth(w + 2 * density);
+                    float size = tqText.getTextSize();
+                    tqText.setTextSize(w * 1.45f);
+                    tqText.setColor(0xFF202630);
+                    tqText.setTextAlign(Paint.Align.CENTER);
+                    c.drawText("TQ", (x0 + x1) / 2f, y + tqText.getTextSize() * 0.36f, tqText);
+                    tqText.setTextSize(size);
+                    tqText.setColor(Style.AMBER);
+                    continue;
+                }
+                c.drawLine(x0, y, x1, y, tqEdge);
+                c.drawLine(x0, y, x1, y, tqBand);
+                boolean outerLeft = mid < BodyMap.WIDTH / 2f;
+                tqText.setTextAlign(outerLeft ? Paint.Align.RIGHT : Paint.Align.LEFT);
+                c.drawText("TQ", outerLeft ? x0 - 2 * density : x1 + 2 * density, y + tqText.getTextSize() * 0.35f, tqText);
+            }
         }
     }
 
