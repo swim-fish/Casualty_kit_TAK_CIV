@@ -65,10 +65,11 @@ public class SyncE2E {
         Thread.sleep(5000);   // let the server finish subscribing this connection before the first card
         say("run " + run + " connected to " + a[1] + ":" + a[2] + " as second sender (TLS client, data package certificate)");
         String[] names = { "create", "concurrentRecords", "concurrentField", "editWhileOpen", "offlineThenReconnect",
-                "nineLineAgainstPerson", "withdraw", "olderVersion", "staleCopyReplayed", "wrongClock", "markerMoved", "quietAfterConvergence" };
+                "nineLineAgainstPerson", "withdraw", "olderVersion", "staleCopyReplayed", "wrongClock", "markerMoved", "quietAfterConvergence", "conflictLeftForTheScreen" };
         String only = a.length > 5 ? a[5] : "";
         for (String n : names) {
             if (!only.isEmpty() && !only.contains(n)) continue;
+            if (only.isEmpty() && n.equals("conflictLeftForTheScreen")) continue;   // only when asked for
             try {
                 SyncE2E.class.getDeclaredMethod(n).invoke(null);
             } catch (java.lang.reflect.InvocationTargetException e) {
@@ -265,6 +266,20 @@ public class SyncE2E {
         int extra = 0;
         synchronized (received) { for (String u : uids) extra += (received.containsKey(u) ? received.get(u).size() : 0) - before.get(u); }
         check("S12 no card is sent back and forth once both sides agree (10 s)", extra == 0, "events in 10 s: " + extra);
+    }
+
+    /** Leaves a card with two blood types and two statuses, to look at on the emulator's screen. */
+    static void conflictLeftForTheScreen() throws Exception {
+        String uid = uid("S13");
+        Card base = seed(uid);
+        Card mine = base.copy();
+        mine.set(ME, now(), CardBridge.BLOOD, "A+");
+        mine.assess(ME, now(), Card.WHAT_STATUS, "EVACUATED");
+        emu("save", uid, "--es", "blood", "B+", "--es", "status", "DECEASED");
+        send(mine);
+        check("S13 the card is left with a blood type and a status to confirm", waitFor(20, () -> emuCard(uid) != null
+                && emuCard(uid).fieldValues(CardBridge.BLOOD).size() == 2 && emuCard(uid).conflict(Card.WHAT_STATUS)),
+                emuCard(uid) == null ? "none" : emuCard(uid).fieldValues(CardBridge.BLOOD) + " " + emuCard(uid).conflictingFields());
     }
 
     // --------------------------------------------------------------- helpers
