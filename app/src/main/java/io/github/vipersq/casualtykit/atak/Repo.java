@@ -356,6 +356,12 @@ class Repo implements CotServiceRemote.CotEventListener {
         commit(card, true);
     }
 
+    /** Remove a card from this device and take its marker off the map. Other devices keep their copy. */
+    void delete(String uid) {
+        forget(uid);
+        changed();
+    }
+
     private void removeMarker(final String uid) {
         final MapView mv = MapView.getMapView();
         mv.post(new Runnable() {
