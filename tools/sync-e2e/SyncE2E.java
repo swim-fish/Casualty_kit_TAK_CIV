@@ -1,0 +1,416 @@
+import java.io.ByteArrayInputStream;
+import java.io.ByteArrayOutputStream;
+import java.io.File;
+import java.io.InputStream;
+import java.io.OutputStream;
+import java.io.PrintWriter;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.security.KeyStore;
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
+import java.util.zip.ZipEntry;
+import java.util.zip.ZipInputStream;
+
+import javax.net.ssl.KeyManagerFactory;
+import javax.net.ssl.SSLContext;
+import javax.net.ssl.SSLSocket;
+import javax.net.ssl.TrustManagerFactory;
+
+import io.github.vipersq.casualtykit.core.Casualty;
+import io.github.vipersq.casualtykit.core.CotCodec;
+import io.github.vipersq.casualtykit.core.Tccc;
+import io.github.vipersq.casualtykit.core.Vitals;
+import io.github.vipersq.casualtykit.core.crdt.Card;
+import io.github.vipersq.casualtykit.core.crdt.CardBridge;
+import io.github.vipersq.casualtykit.core.crdt.CardCot;
+import io.github.vipersq.casualtykit.core.crdt.Entry;
+
+/**
+ * End-to-end sync test through a TAK Server: an emulator running the debug plugin on one side, this
+ * program as a second device on the other. This side uses the plugin's own merge core, connects to
+ * the server with the client certificate of an ATAK data package, and drives the emulator with the
+ * plugin's debug broadcasts over adb.
+ *
+ *   java -cp <core classes>;. SyncE2E <data package .dpk> <host> <port> <adb serial> <out dir>
+ *
+ * Each scenario uses a card of its own and ends by comparing the card the emulator stored with the
+ * card this side holds. Results go to <out dir>/results.txt, every event seen to events.log.
+ */
+public class SyncE2E {
+    static final String DIR = "/sdcard/atak/tools/casualtykit/";
+    static final String ME = "probeB", ME_CS = "PROBE-B";
+    static final long STALE = 86_400_000L;
+    static SSLSocket sock;
+    static OutputStream out;
+    static String adb;
+    static PrintWriter results, events;
+    static final Map<String, Card> replica = new HashMap<>();          // what this side has merged, by uid
+    static final Map<String, List<String>> received = new HashMap<>(); // every event received, by uid
+    static final List<String> uids = new ArrayList<>();
+    static final String run = Long.toString(System.currentTimeMillis() % 1_000_000, 36).toUpperCase();
+    static int passed, failed;
+
+    public static void main(String[] a) throws Exception {
+        File dir = new File(a[4]);
+        dir.mkdirs();
+        adb = a[3];
+        results = new PrintWriter(new File(dir, "results.txt"), "UTF-8");
+        events = new PrintWriter(new File(dir, "events.log"), "UTF-8");
+        connect(a[0], a[1], Integer.parseInt(a[2]));
+        say("run " + run + " connected to " + a[1] + ":" + a[2] + " as second sender (TLS client, data package certificate)");
+        String[] names = { "create", "concurrentRecords", "concurrentField", "editWhileOpen", "offlineThenReconnect",
+                "nineLineAgainstPerson", "withdraw", "olderVersion", "staleCopyReplayed", "wrongClock", "markerMoved", "quietAfterConvergence" };
+        String only = a.length > 5 ? a[5] : "";
+        for (String n : names) {
+            if (!only.isEmpty() && !only.contains(n)) continue;
+            try {
+                SyncE2E.class.getDeclaredMethod(n).invoke(null);
+            } catch (java.lang.reflect.InvocationTargetException e) {
+                check(n + ": no exception", false, String.valueOf(e.getCause()));
+            }
+        }
+        say("uids of this run: " + uids);
+        say("RESULT passed=" + passed + " failed=" + failed);
+        results.close(); events.close();
+        sock.close();
+        System.exit(failed == 0 ? 0 : 1);
+    }
+
+    // ------------------------------------------------------------- scenarios
+
+    static void create() throws Exception {
+        String uid = uid("S01");
+        emu("new", uid, "--es", "name", "LIN", "--es", "blood", "O+", "--ei", "pulse", "118");
+        check("S01 card created on the emulator reaches the second sender", waitFor(15, () -> replica.containsKey(uid)), "");
+        Casualty c = CardBridge.project(replica.get(uid));
+        check("S01 fields and vitals arrive", c.name.equals("LIN") && c.bloodType.equals("O+") && c.vitals.size() == 1, c.name + " " + c.bloodType + " vitals=" + c.vitals.size());
+        check("S01 event still reads as an old-format casualty", legacyOf(uid) != null && legacyOf(uid).name.equals("LIN"), "");
+        converged("S01", uid);
+    }
+
+    static void concurrentRecords() throws Exception {
+        String uid = uid("S02");
+        Card base = seed(uid);
+        // Both add vitals from the same card, neither having seen the other's.
+        Card mine = base.copy();
+        mine.add(ME, now(), Entry.VITALS, Card.attrs("pulse", "101"));
+        mine.add(ME, now() + 1000, Entry.VITALS, Card.attrs("pulse", "102"));
+        emu("save", uid, "--ei", "pulse", "131");
+        emu("save", uid, "--ei", "pulse", "132");
+        send(mine);
+        check("S02 both devices hold all four vitals", waitFor(20, () -> vitals(emuCard(uid)) == 4 && vitals(replica.get(uid)) == 4),
+                "emulator=" + vitals(emuCard(uid)) + " second=" + vitals(replica.get(uid)));
+        converged("S02", uid);
+    }
+
+    static void concurrentField() throws Exception {
+        String uid = uid("S03");
+        Card base = seed(uid);
+        Card mine = base.copy();
+        mine.set(ME, now(), CardBridge.BLOOD, "A+");
+        emu("save", uid, "--es", "blood", "B+");
+        send(mine);
+        check("S03 both blood types are kept on the emulator", waitFor(20, () -> emuCard(uid) != null && emuCard(uid).fieldValues(CardBridge.BLOOD).size() == 2),
+                String.valueOf(emuCard(uid) == null ? null : emuCard(uid).fieldValues(CardBridge.BLOOD)));
+        converged("S03", uid);
+        check("S03 both sides show the same one meanwhile", CardBridge.project(emuCard(uid)).bloodType.equals(CardBridge.project(replica.get(uid)).bloodType), "");
+        emu("save", uid);   // a save from a screen that shows the conflict settles it
+        check("S03 a save on the emulator settles it everywhere", waitFor(20, () -> replica.get(uid).fieldValues(CardBridge.BLOOD).size() == 1
+                && emuCard(uid).fieldValues(CardBridge.BLOOD).size() == 1), String.valueOf(replica.get(uid).fieldValues(CardBridge.BLOOD)));
+        converged("S03 after settling", uid);
+    }
+
+    static void editWhileOpen() throws Exception {
+        String uid = uid("S04");
+        seed(uid);
+        emu("open", uid);
+        Card mine = replica.get(uid).copy();
+        mine.add(ME, now(), Entry.TX, Card.attrs("group", "C", "code", "TXA", "detail", "1 g IV"));
+        mine.set(ME, now(), CardBridge.UNIT, "2-BN");
+        send(mine);
+        check("S04 update arrives while the emulator's screen is open", waitFor(20, () -> emuCard(uid) != null && emuCard(uid).live(Entry.TX).size() == 1), "");
+        emu("save", uid, "--es", "allergies", "penicillin", "--ei", "pulse", "140");
+        check("S04 the save keeps the update and adds its own", waitFor(20, () -> {
+            Casualty c = CardBridge.project(emuCard(uid));
+            return c.treatments.size() == 1 && c.unit.equals("2-BN") && c.allergies.equals("penicillin") && c.vitals.size() == 2;
+        }), describe(emuCard(uid)));
+        check("S04 nothing is left to confirm", emuCard(uid).conflictingFields().isEmpty(), String.valueOf(emuCard(uid).conflictingFields()));
+        converged("S04", uid);
+    }
+
+    static void offlineThenReconnect() throws Exception {
+        String uid = uid("S05");
+        seed(uid);
+        // Cut the emulator off from the server; it edits offline while this side edits three times.
+        sh(adb(), "reverse", "--remove", "tcp:8089");
+        Thread.sleep(3000);
+        emu("save", uid, "--es", "notes", "offline-note", "--ei", "pulse", "150");
+        Card mine = replica.get(uid).copy();
+        for (int i = 0; i < 3; i++) { mine.add(ME, now() + i, Entry.VITALS, Card.attrs("pulse", String.valueOf(160 + i))); send(mine); Thread.sleep(500); }
+        check("S05 the emulator is cut off (holds none of the three)", vitals(emuCard(uid)) == 2, "emulator vitals=" + vitals(emuCard(uid)));
+        sh(adb(), "reverse", "tcp:8089", "tcp:8089");
+        // After it reconnects it has missed all three. This side sends its card again, as a device
+        // would on its next edit; the emulator merges and sends back what it did offline.
+        boolean ok = false;
+        for (int i = 0; i < 30 && !ok; i++) {
+            send(replica.get(uid));
+            ok = waitFor(6, () -> vitals(emuCard(uid)) == 5 && vitals(replica.get(uid)) == 5);
+        }
+        check("S05 after reconnecting both hold all five vitals", ok, "emulator=" + vitals(emuCard(uid)) + " second=" + vitals(replica.get(uid)));
+        check("S05 the offline note reached the second sender", CardBridge.project(replica.get(uid)).notes.equals("offline-note"), CardBridge.project(replica.get(uid)).notes);
+        converged("S05", uid);
+    }
+
+    static void nineLineAgainstPerson() throws Exception {
+        String uid = uid("S06");
+        Card base = seed(uid);
+        Card mine = base.copy();
+        mine.add(ME, now(), Entry.VITALS, Card.attrs("pulse", "99"));
+        mine.assess(ME, now(), Card.WHAT_STATUS, "EVACUATED");
+        emu("requested", uid);   // what sending a 9-line does to the card
+        check("S06 the emulator marked the card requested", waitFor(10, () -> emuCard(uid) != null && emuCard(uid).status() == Tccc.Status.EVAC_REQUESTED), "");
+        send(mine);
+        check("S06 a person's EVACUATED beats the automatic status on both", waitFor(20, () -> emuCard(uid).status() == Tccc.Status.EVACUATED
+                && replica.get(uid).status() == Tccc.Status.EVACUATED), emuCard(uid).status() + " / " + replica.get(uid).status());
+        check("S06 the vitals added meanwhile are kept", vitals(emuCard(uid)) == 2, "vitals=" + vitals(emuCard(uid)));
+        converged("S06", uid);
+    }
+
+    static void withdraw() throws Exception {
+        String uid = uid("S07");
+        Card base = seed(uid);
+        Card mine = base.copy();
+        mine.add(ME, now(), Entry.VITALS, Card.attrs("pulse", "88"));
+        emu("withdraw", uid);
+        send(mine);
+        check("S07 withdrawn on both, the late vitals kept inside", waitFor(20, () -> emuCard(uid) != null && emuCard(uid).isVoided() && vitals(emuCard(uid)) == 2
+                && replica.get(uid).isVoided()), "emulator voided=" + (emuCard(uid) != null && emuCard(uid).isVoided()) + " second voided=" + replica.get(uid).isVoided());
+        converged("S07", uid);
+        // An old copy sent again must not bring the card back.
+        send(base);
+        Thread.sleep(4000);
+        check("S07 an old copy does not bring it back", emuCard(uid).isVoided(), "");
+    }
+
+    static void olderVersion() throws Exception {
+        String uid = uid("S08");
+        // A casualty as a version without merging holds and sends it.
+        Casualty old = new Casualty();
+        old.uid = uid; old.rev = 3; old.updated = now(); old.editor = "OLD-1";
+        old.lat = 25.0340; old.lon = 121.5645; old.name = "OLD CARD"; old.bloodType = "AB+";
+        old.vitals.add(new Vitals(now() - 60_000).pulse(77));
+        raw(CotCodec.toCot(old, now(), STALE));
+        check("S08 an old-format casualty shows on the emulator unchanged", waitFor(15, () -> emuFile(uid) != null && emuCard(uid) == null
+                && CotCodec.casualtyFromCot(emuFile(uid)).name.equals("OLD CARD")), "");
+        emu("save", uid, "--es", "allergies", "latex");
+        check("S08 editing it turns it into a card that merges", waitFor(15, () -> replica.containsKey(uid)), "");
+        Casualty got = legacyOf(uid);
+        check("S08 the older version would accept it back whole", got != null && old.isSupersededBy(got) && got.name.equals("OLD CARD")
+                && got.allergies.equals("latex") && got.vitals.size() == 1, got == null ? "none" : "rev " + got.rev + " " + got.allergies);
+        // The older version edits its whole-card copy and sends it.
+        got.vitals.add(new Vitals(now()).pulse(66)); got.name = "OLD CARD 2";
+        got.touch(now(), "OLD-1");
+        raw(CotCodec.toCot(got, now(), STALE));
+        check("S08 its edit is taken over, ours kept", waitFor(20, () -> {
+            Casualty c = CardBridge.project(emuCard(uid));
+            return c.vitals.size() == 2 && c.name.equals("OLD CARD 2") && c.allergies.equals("latex");
+        }), describe(emuCard(uid)));
+        check("S08 and sent on as a card", waitFor(15, () -> vitals(replica.get(uid)) == 2), "second=" + vitals(replica.get(uid)));
+        converged("S08", uid);
+    }
+
+    static void staleCopyReplayed() throws Exception {
+        String uid = uid("S09");
+        Card old = seed(uid);
+        emu("save", uid, "--ei", "pulse", "111");
+        waitFor(15, () -> vitals(replica.get(uid)) == 2);
+        int before = received.get(uid).size();
+        send(old);   // a device that was away sends the card as it knew it
+        check("S09 the emulator keeps the newer card", waitFor(5, () -> vitals(emuCard(uid)) == 2), "");
+        check("S09 and answers with it, so the sender catches up", waitFor(15, () -> received.get(uid).size() > before), "events before=" + before + " after=" + received.get(uid).size());
+        converged("S09", uid);
+    }
+
+    static void wrongClock() throws Exception {
+        String uid = uid("S10");
+        Card base = seed(uid);
+        Card mine = base.copy();
+        mine.set(ME, now() + 6 * 3_600_000L, CardBridge.BLOOD, "A+");   // this side's clock runs six hours fast
+        send(mine);
+        check("S10 the emulator shows the value written with a fast clock", waitFor(15, () -> emuCard(uid) != null && CardBridge.project(emuCard(uid)).bloodType.equals("A+")), "");
+        emu("save", uid, "--es", "blood", "O-");   // written later, having seen it, with an earlier time
+        check("S10 the later write wins on both despite its earlier time", waitFor(20, () -> emuCard(uid).fieldValues(CardBridge.BLOOD).equals(java.util.Collections.singletonList("O-"))
+                && replica.get(uid).fieldValues(CardBridge.BLOOD).equals(java.util.Collections.singletonList("O-"))), String.valueOf(emuCard(uid).fieldValues(CardBridge.BLOOD)));
+        converged("S10", uid);
+    }
+
+    static void markerMoved() throws Exception {
+        String uid = uid("S11");
+        Card card = seed(uid);
+        // A device without the plugin drags the marker: the card unchanged, the point elsewhere.
+        String xml = CardCot.toCot(card, now(), STALE).replaceFirst("lat=\"[^\"]*\"", "lat=\"25.0500000\"").replaceFirst("lon=\"[^\"]*\"", "lon=\"121.6000000\"");
+        raw(xml);
+        check("S11 the emulator takes the new position", waitFor(20, () -> emuCard(uid) != null && emuCard(uid).position().startsWith("25.0500000,121.6000000")),
+                emuCard(uid) == null ? "none" : emuCard(uid).position());
+        check("S11 and sends it on as part of the card", waitFor(15, () -> replica.get(uid).position().startsWith("25.0500000,121.6000000")), replica.get(uid).position());
+        converged("S11", uid);
+    }
+
+    static void quietAfterConvergence() throws Exception {
+        Map<String, Integer> before = new HashMap<>();
+        synchronized (received) { for (String u : uids) before.put(u, received.containsKey(u) ? received.get(u).size() : 0); }
+        Thread.sleep(10_000);
+        int extra = 0;
+        synchronized (received) { for (String u : uids) extra += (received.containsKey(u) ? received.get(u).size() : 0) - before.get(u); }
+        check("S12 no card is sent back and forth once both sides agree (10 s)", extra == 0, "events in 10 s: " + extra);
+    }
+
+    // --------------------------------------------------------------- helpers
+
+    interface Cond { boolean ok() throws Exception; }
+    static boolean waitFor(int seconds, Cond c) throws Exception {
+        long end = System.currentTimeMillis() + seconds * 1000L;
+        while (System.currentTimeMillis() < end) {
+            try { if (c.ok()) return true; } catch (NullPointerException e) { /* not there yet */ }
+            Thread.sleep(500);
+        }
+        try { return c.ok(); } catch (NullPointerException e) { return false; }
+    }
+    static long now() { return System.currentTimeMillis(); }
+    static String uid(String tag) { String u = "CASKIT-E2E-" + run + "-" + tag; uids.add(u); return u; }
+    static int vitals(Card c) { return c == null ? -1 : c.live(Entry.VITALS).size(); }
+    static String describe(Card c) {
+        if (c == null) return "no card";
+        Casualty x = CardBridge.project(c);
+        return "vitals=" + x.vitals.size() + " tx=" + x.treatments.size() + " name=" + x.name + " unit=" + x.unit + " allergies=" + x.allergies + " conflicts=" + c.conflictingFields();
+    }
+
+    /** A card created on the emulator that both sides hold; returned as this side holds it. */
+    static Card seed(String uid) throws Exception {
+        emu("new", uid, "--es", "name", "SEED", "--ei", "pulse", "120");
+        if (!waitFor(15, () -> replica.containsKey(uid))) throw new IllegalStateException("card " + uid + " never arrived from the emulator");
+        return replica.get(uid).copy();
+    }
+
+    static void converged(String tag, String uid) throws Exception {
+        boolean ok = waitFor(15, () -> emuCard(uid) != null && emuCard(uid).equals(replica.get(uid)));
+        check(tag + " emulator and second sender hold the same card", ok, ok ? "" : "emulator: " + describe(emuCard(uid)) + " | second: " + describe(replica.get(uid)));
+    }
+
+    static void check(String what, boolean ok, String detail) {
+        if (ok) passed++; else failed++;
+        say((ok ? "PASS  " : "FAIL  ") + what + (ok || detail.isEmpty() ? "" : "   [" + detail + "]"));
+    }
+    static void say(String s) { System.out.println(s); results.println(s); results.flush(); }
+
+    static String[] adb() { return new String[] { "adb", "-s", adb }; }
+    static String sh(String[] head, String... tail) throws Exception {
+        List<String> cmd = new ArrayList<>(java.util.Arrays.asList(head));
+        cmd.addAll(java.util.Arrays.asList(tail));
+        Process p = new ProcessBuilder(cmd).redirectErrorStream(true).start();
+        ByteArrayOutputStream bos = new ByteArrayOutputStream();
+        byte[] buf = new byte[8192]; int n;
+        InputStream is = p.getInputStream();
+        while ((n = is.read(buf)) > 0) bos.write(buf, 0, n);
+        p.waitFor();
+        return new String(bos.toByteArray(), StandardCharsets.UTF_8);
+    }
+    /** A debug command to the plugin on the emulator. */
+    static void emu(String op, String uid, String... extras) throws Exception {
+        List<String> t = new ArrayList<>(java.util.Arrays.asList("shell", "am", "broadcast", "-a", "io.github.vipersq.casualtykit.DEBUG", "--es", "op", op, "--es", "uid", uid));
+        t.addAll(java.util.Arrays.asList(extras));
+        sh(adb(), t.toArray(new String[0]));
+        Thread.sleep(700);
+    }
+    /** The file the plugin stored for a card, or null. */
+    static String emuFile(String uid) throws Exception {
+        String s = sh(adb(), "exec-out", "cat", DIR + uid + ".cot");
+        return s.contains("<event") ? s : null;
+    }
+    static Card emuCard(String uid) throws Exception { String f = emuFile(uid); return f == null ? null : CardCot.fromCot(f); }
+    /** The last event received for a card, read as a version without merging would read it. */
+    static Casualty legacyOf(String uid) {
+        synchronized (received) {
+            List<String> l = received.get(uid);
+            return l == null || l.isEmpty() ? null : CotCodec.casualtyFromCot(l.get(l.size() - 1));
+        }
+    }
+
+    static void send(Card card) throws Exception {
+        card.callsign(ME, ME_CS);
+        synchronized (replica) { Card r = replica.get(card.uid); replica.put(card.uid, r == null ? card.copy() : Card.merge(r, card)); }
+        raw(CardCot.toCot(card, now(), STALE));
+    }
+    static synchronized void raw(String xml) throws Exception {
+        events.println(">> " + xml); events.flush();
+        out.write(xml.getBytes(StandardCharsets.UTF_8));
+        out.flush();
+    }
+
+    static void connect(String dpk, String host, int port) throws Exception {
+        byte[] ca = null, client = null; String pref = "";
+        try (ZipInputStream z = new ZipInputStream(Files.newInputStream(new File(dpk).toPath()))) {
+            for (ZipEntry e; (e = z.getNextEntry()) != null; ) {
+                ByteArrayOutputStream bos = new ByteArrayOutputStream();
+                byte[] buf = new byte[8192]; int n;
+                while ((n = z.read(buf)) > 0) bos.write(buf, 0, n);
+                if (e.getName().endsWith("caCert.p12")) ca = bos.toByteArray();
+                else if (e.getName().endsWith("clientCert.p12")) client = bos.toByteArray();
+                else if (e.getName().endsWith(".pref")) pref = new String(bos.toByteArray(), StandardCharsets.UTF_8);
+            }
+        }
+        char[] caPw = prefValue(pref, "caPassword0"), clientPw = prefValue(pref, "clientPassword0");
+        KeyStore ks = KeyStore.getInstance("PKCS12"); ks.load(new ByteArrayInputStream(client), clientPw);
+        KeyStore ts = KeyStore.getInstance("PKCS12"); ts.load(new ByteArrayInputStream(ca), caPw);
+        KeyManagerFactory kmf = KeyManagerFactory.getInstance(KeyManagerFactory.getDefaultAlgorithm()); kmf.init(ks, clientPw);
+        TrustManagerFactory tmf = TrustManagerFactory.getInstance(TrustManagerFactory.getDefaultAlgorithm()); tmf.init(ts);
+        SSLContext ctx = SSLContext.getInstance("TLS"); ctx.init(kmf.getKeyManagers(), tmf.getTrustManagers(), null);
+        sock = (SSLSocket) ctx.getSocketFactory().createSocket(host, port);
+        sock.startHandshake();
+        out = sock.getOutputStream();
+        Thread t = new Thread(SyncE2E::listen, "listen");
+        t.setDaemon(true); t.start();
+    }
+    static char[] prefValue(String pref, String key) {
+        Matcher m = Pattern.compile("key=\"" + key + "\"[^>]*>([^<]*)<").matcher(pref);
+        if (!m.find()) throw new IllegalStateException("no " + key + " in the data package");
+        return m.group(1).toCharArray();
+    }
+
+    /** Merge every card received, as a device would. */
+    static void listen() {
+        try {
+            InputStream in = sock.getInputStream();
+            StringBuilder sb = new StringBuilder();
+            byte[] buf = new byte[65536]; int n;
+            while ((n = in.read(buf)) > 0) {
+                sb.append(new String(buf, 0, n, StandardCharsets.UTF_8));
+                int end;
+                while ((end = sb.indexOf("</event>")) >= 0) {
+                    String xml = sb.substring(0, end + 8);
+                    sb.delete(0, end + 8);
+                    int start = xml.indexOf("<event");
+                    if (start < 0) continue;
+                    xml = xml.substring(start);
+                    Matcher m = Pattern.compile("uid=[\"']([^\"']*)[\"']").matcher(xml);
+                    if (!m.find() || !m.group(1).contains("-E2E-" + run + "-")) continue;
+                    String uid = m.group(1);
+                    synchronized (events) { events.println("<< " + xml); events.flush(); }
+                    synchronized (received) {
+                        if (!received.containsKey(uid)) received.put(uid, new ArrayList<String>());
+                        received.get(uid).add(xml);
+                    }
+                    Card card = CardCot.fromCot(xml);
+                    if (card != null) synchronized (replica) { Card r = replica.get(uid); replica.put(uid, r == null ? card : Card.merge(r, card)); }
+                }
+            }
+        } catch (Exception e) {
+            System.out.println("listener stopped: " + e);
+        }
+    }
+}

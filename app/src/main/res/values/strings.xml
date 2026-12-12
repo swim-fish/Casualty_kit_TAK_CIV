@@ -112,7 +112,7 @@
     <string name="save_first">Save the card first</string>
     <string name="delete_card">DELETE CARD FROM THIS DEVICE</string>
     <string name="delete_title">Delete %1$s?</string>
-    <string name="delete_message">The card and its marker are removed from this device only. Other devices keep their copy, and the card comes back if one of them sends it again.</string>
+    <string name="delete_message">The card is withdrawn for everyone: it leaves the list and the map on every device with this version of the plugin, and an older copy sent later does not bring it back. Devices without the plugin, or with an older version, keep it until it expires. To remove it from this device only, use Remove data in the settings.</string>
     <string name="delete">Delete</string>
     <string name="deleted">Deleted: %1$s</string>
 
@@ -186,9 +186,22 @@
     <string name="conflict_message">%1$s changed on the map while you were editing it. Sending now replaces that change.</string>
     <string name="send_anyway">SEND ANYWAY</string>
     <string name="reload">RELOAD</string>
-    <string name="card_conflict_title">Card changed</string>
-    <string name="card_conflict_message">%1$s was updated while you were editing it. Saving now replaces that update.</string>
-    <string name="save_anyway">SAVE ANYWAY</string>
+    <string name="sync_conflict_title">To confirm: changed on two devices at once</string>
+    <string name="sync_conflict_line">%1$s: %2$s</string>
+    <string name="sync_conflict_hint">Check these on the card and save. What the card shows when it is saved becomes the only value.</string>
+    <string name="sync_conflict_chip">TO CONFIRM: changed on two devices at once</string>
+    <string name="sync_saved_conflict">%1$s has values to confirm. Open the card to check them.</string>
+    <string name="sync_f_roster">Roster no.</string>
+    <string name="sync_f_nat">Nationality</string>
+    <string name="sync_f_ptype">Litter or ambulatory</string>
+    <string name="sync_f_toi">Time of injury</string>
+    <string name="sync_f_moi">Mechanism of injury</string>
+    <string name="sync_f_notes">Notes</string>
+    <string name="sync_f_responder">First responder</string>
+    <string name="sync_f_incident">Incident</string>
+    <string name="sync_f_pos">Position</string>
+    <string name="sync_f_status">Status</string>
+    <string name="sync_f_precedence">Precedence</string>
     <string name="in_request">In request %1$s</string>
     <string name="still_listed">%2$s still lists %1$s. Update it under REQUESTS.</string>
 

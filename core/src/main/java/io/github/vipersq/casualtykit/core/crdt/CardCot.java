@@ -26,26 +26,28 @@ public final class CardCot {
         }
     }
 
-    /**
-     * The card an event carries, or null when it carries none this version can read. When the event
-     * places the marker elsewhere than the card says, a device without the plugin moved it, and the
-     * card returned records that.
-     */
+    /** The card an event carries, or null when it carries none this version can read. */
     public static Card fromCot(String xml) {
         try {
             Element ev = CotCodec.parseXml(xml);
             Node n = ev.getElementsByTagName(CardCodec.DETAIL).item(0);
             if (!(n instanceof Element)) return null;
             Card card = CardCodec.decode((Element) n);
-            if (card == null || !card.uid.equals(ev.getAttribute("uid"))) return null;
-            Node p = ev.getElementsByTagName("point").item(0);
-            if (p instanceof Element) {
-                try {
-                    CardBridge.observeMove(card, Double.parseDouble(((Element) p).getAttribute("lat")),
-                            Double.parseDouble(((Element) p).getAttribute("lon")));
-                } catch (NumberFormatException ignored) { }
-            }
-            return card;
+            return card == null || !card.uid.equals(ev.getAttribute("uid")) ? null : card;
+        } catch (Exception e) {
+            return null;
+        }
+    }
+
+    /**
+     * Where the event places the marker, as {lat, lon}, or null. When that is not where its card
+     * says, a device without the plugin moved the marker; see {@link CardBridge#observeMove}.
+     */
+    public static double[] point(String xml) {
+        try {
+            Node p = CotCodec.parseXml(xml).getElementsByTagName("point").item(0);
+            if (!(p instanceof Element)) return null;
+            return new double[] { Double.parseDouble(((Element) p).getAttribute("lat")), Double.parseDouble(((Element) p).getAttribute("lon")) };
         } catch (Exception e) {
             return null;
         }

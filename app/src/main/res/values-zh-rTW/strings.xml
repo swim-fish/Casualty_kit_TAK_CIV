@@ -108,7 +108,7 @@
     <string name="save_first">請先儲存傷患卡</string>
     <string name="delete_card">從本機刪除傷患卡</string>
     <string name="delete_title">要刪除 %1$s 嗎？</string>
-    <string name="delete_message">只會從這台裝置移除傷患卡和地圖標記。其他裝置仍保留副本；只要有裝置再次送出，這張卡就會回來。</string>
+    <string name="delete_message">這張卡會對所有人撤回：安裝這一版外掛套件的裝置都會從清單與地圖移除，之後即使有人送出較舊的副本也不會回來。未安裝外掛套件或使用舊版的裝置會保留到過期為止。若只想從這台裝置移除，請用設定裡的「移除資料」。</string>
     <string name="delete">刪除</string>
     <string name="deleted">已刪除：%1$s</string>
 
@@ -181,9 +181,22 @@
     <string name="conflict_message">你編輯期間，地圖上的 %1$s 已被更新。現在送出會覆蓋那次更新。</string>
     <string name="send_anyway">仍要送出</string>
     <string name="reload">重新載入</string>
-    <string name="card_conflict_title">傷患卡已被更新</string>
-    <string name="card_conflict_message">你編輯期間，%1$s 已被更新。現在儲存會覆蓋那次更新。</string>
-    <string name="save_anyway">仍要儲存</string>
+    <string name="sync_conflict_title">待確認：兩台裝置同時改了這些欄位</string>
+    <string name="sync_conflict_line">%1$s：%2$s</string>
+    <string name="sync_conflict_hint">請核對這張卡上的值再儲存。儲存時畫面上的值會成為唯一的值。</string>
+    <string name="sync_conflict_chip">待確認：兩台裝置同時改過</string>
+    <string name="sync_saved_conflict">%1$s 有待確認的值，請開啟傷患卡核對。</string>
+    <string name="sync_f_roster">編號</string>
+    <string name="sync_f_nat">國籍</string>
+    <string name="sync_f_ptype">運送方式</string>
+    <string name="sync_f_toi">受傷時間</string>
+    <string name="sync_f_moi">受傷機轉</string>
+    <string name="sync_f_notes">備註</string>
+    <string name="sync_f_responder">第一位處置者</string>
+    <string name="sync_f_incident">事故</string>
+    <string name="sync_f_pos">位置</string>
+    <string name="sync_f_status">狀態</string>
+    <string name="sync_f_precedence">後送優先等級</string>
     <string name="in_request">已列入後送請求 %1$s</string>
     <string name="still_listed">%2$s 仍列有 %1$s，請到「後送請求」更新。</string>
 

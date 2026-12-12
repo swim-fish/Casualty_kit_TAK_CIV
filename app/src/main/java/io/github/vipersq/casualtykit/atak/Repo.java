@@ -32,7 +32,9 @@ import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.Comparator;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 
 import io.github.vipersq.casualtykit.core.Casualty;
 import io.github.vipersq.casualtykit.core.CasualtyStore;
@@ -40,6 +42,10 @@ import io.github.vipersq.casualtykit.core.CotCodec;
 import io.github.vipersq.casualtykit.core.NineLine;
 import io.github.vipersq.casualtykit.core.Vitals;
 import io.github.vipersq.casualtykit.core.VitalsAlerts;
+import io.github.vipersq.casualtykit.core.Tccc;
+import io.github.vipersq.casualtykit.core.crdt.Card;
+import io.github.vipersq.casualtykit.core.crdt.CardBridge;
+import io.github.vipersq.casualtykit.core.crdt.CardCot;
 
 /** Glue between the platform-neutral core and ATAK: storage, map markers and the network. */
 class Repo implements CotServiceRemote.CotEventListener {
@@ -47,7 +53,17 @@ class Repo implements CotServiceRemote.CotEventListener {
     /** Cards stay on other devices' maps for a day without a refresh. */
     static final long STALE_MS = 24L * 60 * 60 * 1000;
 
+    /** What the screens show: for a card that merges, the casualty the card projects to. */
     final CasualtyStore store = new CasualtyStore();
+    /**
+     * The cards that merge, by uid. A casualty in {@link #store} without one came from a version
+     * that replaces whole cards and has not been edited here since; it becomes a card when it is.
+     * A withdrawn card stays here, and off the list and the map, so an old copy cannot bring it back.
+     */
+    private final Map<String, Card> cards = new HashMap<>();
+    /** Cards waiting to be sent again because this device holds more than the copy it received. */
+    private final Map<String, Runnable> resends = new HashMap<>();
+    private static final long RESEND_DELAY_MS = 800;
     final VitalsAlerts alerts = new VitalsAlerts();
     /** Resolved in {@link #start()} so the class can be constructed without a running ATAK. */
     private File dir;
@@ -61,6 +77,8 @@ class Repo implements CotServiceRemote.CotEventListener {
         @Override public void run() { if (onRequestsChange != null) onRequestsChange.run(); }
     };
     private boolean started;
+    /** Commands from adb for testing; debug builds only. */
+    private DebugCommands debug;
     private static final String META_ICON = "casualtykit_icon";
     /** Gives our markers their status icon whenever ATAK adds or refreshes them (also after a restart). */
     private final MapEventDispatcher.MapEventDispatchListener iconListener = new MapEventDispatcher.MapEventDispatchListener() {
@@ -95,7 +113,14 @@ class Repo implements CotServiceRemote.CotEventListener {
             if (files != null) {
                 for (File f : files) {
                     if (!f.getName().endsWith(".cot")) continue;
-                    Casualty c = CotCodec.casualtyFromCot(read(f));
+                    String xml = read(f);
+                    Card card = CardCot.fromCot(xml);
+                    if (card != null) {
+                        cards.put(card.uid, card);
+                        if (!card.isVoided()) store.putLocal(CardBridge.project(card));
+                        continue;
+                    }
+                    Casualty c = CotCodec.casualtyFromCot(xml);
                     if (c != null) store.mergeRemote(c);
                 }
             }
@@ -108,6 +133,7 @@ class Repo implements CotServiceRemote.CotEventListener {
         med.addMapEventListener(MapEvent.ITEM_REFRESH, iconListener);
         med.addMapEventListener(MapEvent.ITEM_REMOVED, iconListener);
         for (Casualty c : store.sorted()) refreshIcon(c.uid);
+        if (BuildConfig.DEBUG) { debug = new DebugCommands(this); debug.register(); }
         changed();
     }
 
@@ -127,6 +153,7 @@ class Repo implements CotServiceRemote.CotEventListener {
         med.removeMapEventListener(MapEvent.ITEM_REMOVED, iconListener);
         // Nothing posted earlier may reach the UI of a stopped plugin.
         MapView.getMapView().removeCallbacks(requestsChanged);
+        if (debug != null) { debug.unregister(); debug = null; }
     }
 
     /** Casualty markers carry our UID prefix; 9-line markers keep the stock CASEVAC icon. */
@@ -204,23 +231,139 @@ class Repo implements CotServiceRemote.CotEventListener {
         }
     }
 
-    /** Save an edited card, update its marker and optionally send it to the team. Returns false if sending failed. */
-    boolean save(Casualty c, boolean send) {
-        if (store.get(c.uid) != null) pullPointFromMap(c);
-        c.touch(System.currentTimeMillis(), callsign());
-        store.putLocal(c);
-        String xml = CotCodec.toCot(c, System.currentTimeMillis(), STALE_MS);
-        write(new File(dir, safe(c.uid) + ".cot"), xml);
-        boolean ok = publish(xml, send);
-        refreshIcon(c.uid);
+    /** This device in the cards it edits: short, stable, and not the callsign, which people change. */
+    String device() {
+        String uid = MapView.getDeviceUid();
+        if (uid == null || uid.isEmpty()) uid = "unknown";
+        try {
+            byte[] h = java.security.MessageDigest.getInstance("SHA-256").digest(uid.getBytes(StandardCharsets.UTF_8));
+            StringBuilder sb = new StringBuilder();
+            for (int i = 0; i < 5; i++) sb.append(String.format(java.util.Locale.US, "%02x", h[i]));
+            return sb.toString();
+        } catch (Exception e) {
+            return uid.replaceAll("[^A-Za-z0-9]", "");
+        }
+    }
+
+    /** The card as stored now; a casualty from an older version is taken over, a new one starts empty. */
+    private Card current(String uid) {
+        Card card = cards.get(uid);
+        if (card != null) return card;
+        Casualty old = store.get(uid);
+        return old == null ? new Card(uid) : CardBridge.fromLegacy(old);
+    }
+
+    /** A copy of the card as it is now, for a screen to open on and hand back to {@link #save}. */
+    synchronized Card snapshot(String uid) { return current(uid).copy(); }
+
+    /** Names of what people have to settle on a card: fields, {@code status} and {@code precedence}. */
+    synchronized List<String> conflicts(String uid) {
+        List<String> out = new ArrayList<>();
+        Card card = cards.get(uid);
+        if (card == null) return out;
+        out.addAll(card.conflictingFields());
+        if (card.conflict(Card.WHAT_STATUS)) out.add(Card.WHAT_STATUS);
+        if (card.conflict(Card.WHAT_PRECEDENCE)) out.add(Card.WHAT_PRECEDENCE);
+        return out;
+    }
+
+    /**
+     * Save what a screen changed and optionally send it to the team. {@code seen} is the card the
+     * screen opened on, from {@link #snapshot}. The changes are applied to the card as it is now,
+     * so what arrived while the screen was open is kept. Returns false if sending failed.
+     */
+    boolean save(Casualty c, Card seen, boolean send) {
+        Card card;
+        synchronized (this) {
+            card = current(c.uid);
+            Casualty shown = CardBridge.project(seen);
+            if (store.get(c.uid) != null) {
+                // The screens do not edit the position. It changes only when the user dragged the
+                // marker, which shows as a marker away from where the card says it is.
+                Casualty at = CardBridge.project(card);
+                c.lat = at.lat; c.lon = at.lon;
+                pullPointFromMap(c);
+                boolean dragged = Math.abs(c.lat - at.lat) > 1e-6 || Math.abs(c.lon - at.lon) > 1e-6;
+                if (!dragged) { c.lat = shown.lat; c.lon = shown.lon; }
+                c.hae = shown.hae;
+            }
+            CardBridge.applyEdit(card, seen, c, device(), callsign(), System.currentTimeMillis());
+            cards.put(card.uid, card);
+        }
+        return commit(card, send);
+    }
+
+    /** Show, store and send a card after a local edit. */
+    private boolean commit(Card card, boolean send) {
+        String xml = CardCot.toCot(card, System.currentTimeMillis(), STALE_MS);
+        write(new File(dir, safe(card.uid) + ".cot"), xml);
+        boolean ok;
+        if (card.isVoided()) {
+            store.remove(card.uid);
+            ok = publishExternal(xml, send);
+            removeMarker(card.uid);
+        } else {
+            store.putLocal(CardBridge.project(card));
+            ok = publish(xml, send);
+            refreshIcon(card.uid);
+        }
         changed();
         return ok;
     }
 
-    /** Remove a card from this device and take its marker off the map. Other devices keep their copy. */
-    void delete(String uid) {
-        forget(uid);
-        changed();
+    /** The plugin's own status change when a 9-line lists the card. Never moves the status back. */
+    void markRequested(String uid) {
+        Card card;
+        synchronized (this) {
+            if (store.get(uid) == null) return;
+            card = current(uid);
+            if (card.assessAuto(device(), System.currentTimeMillis(), Tccc.Status.EVAC_REQUESTED) == null) return;
+            card.callsign(device(), callsign());
+            cards.put(uid, card);
+        }
+        commit(card, true);
+    }
+
+    /** The card was taken out of its last request: back on scene, unless a person said otherwise since. */
+    void markReleased(String uid) {
+        Card card;
+        synchronized (this) {
+            if (store.get(uid) == null) return;
+            card = current(uid);
+            if (card.status() != Tccc.Status.EVAC_REQUESTED) return;
+            long now = System.currentTimeMillis();
+            // A status an older version or a person set has no automatic assessment to undo.
+            if (!card.revertAutoRequested(device(), now)) card.assess(device(), now, Card.WHAT_STATUS, Tccc.Status.ACTIVE.name());
+            card.callsign(device(), callsign());
+            cards.put(uid, card);
+        }
+        commit(card, true);
+    }
+
+    /**
+     * Withdraw a card for everyone: it leaves the list and the map here and on every device with
+     * this version, and an old copy sent later does not bring it back. Devices without the plugin
+     * keep the marker until it goes stale.
+     */
+    void withdraw(String uid) {
+        Card card;
+        synchronized (this) {
+            card = current(uid);
+            card.voidCard(device(), System.currentTimeMillis(), "withdrawn");
+            card.callsign(device(), callsign());
+            cards.put(uid, card);
+        }
+        commit(card, true);
+    }
+
+    private void removeMarker(final String uid) {
+        final MapView mv = MapView.getMapView();
+        mv.post(new Runnable() {
+            @Override public void run() {
+                MapItem mi = mv.getRootGroup().deepFindUID(uid);
+                if (mi != null) mi.removeFromGroup();
+            }
+        });
     }
 
     /**
@@ -240,6 +383,7 @@ class Repo implements CotServiceRemote.CotEventListener {
     }
 
     private void forget(String uid) {
+        synchronized (this) { cards.remove(uid); }
         store.remove(uid);
         try {
             File f = new File(dir, safe(uid) + ".cot");
@@ -321,12 +465,23 @@ class Repo implements CotServiceRemote.CotEventListener {
         return true;
     }
 
+    /** Send without putting the marker on this device's map, as for a withdrawn card. */
+    private boolean publishExternal(String xml, boolean external) {
+        CotEvent ev = CotEvent.parse(xml);
+        if (ev == null || !ev.isValid()) {
+            Log.e(TAG, "generated CoT was rejected by ATAK");
+            return false;
+        }
+        if (external) CotMapComponent.getExternalDispatcher().dispatch(ev);
+        return true;
+    }
+
     @Override
     public void onCotEvent(CotEvent ev, Bundle extras) {
         try {
             if (ev == null || !CotCodec.TYPE_CASUALTY.equals(ev.getType()) || ev.getDetail() == null
                     || ev.getDetail().getFirstChildByName(0, CotCodec.DETAIL_CASUALTY) == null) return;
-            accept(CotCodec.casualtyFromCot(ev.toString()));
+            receive(ev.toString());
         } catch (Exception e) {
             Log.e(TAG, "failed to handle incoming casualty", e);
         }
@@ -339,13 +494,108 @@ class Repo implements CotServiceRemote.CotEventListener {
             CotEvent ev = CotEventFactory.createCotEvent(item);
             if (ev == null || ev.getDetail() == null
                     || ev.getDetail().getFirstChildByName(0, CotCodec.DETAIL_CASUALTY) == null) return;
-            accept(CotCodec.casualtyFromCot(ev.toString()));
+            receive(ev.toString());
         } catch (Exception e) {
             Log.e(TAG, "could not read casualty " + item.getUID(), e);
         }
     }
 
-    /** Store a received card if it supersedes ours, save it and tell the UI. */
+    /**
+     * Take in a casualty event, from the network or from our own marker.
+     *
+     * An event with a card is merged with ours; nothing either side holds is dropped. When the
+     * result holds more than the event did, the sender is behind and the card is sent again.
+     * An event without one comes from a version that replaces whole cards. For a card that merges
+     * here it is taken over when that version would have it replace ours; otherwise the old rule
+     * applies unchanged.
+     */
+    private void receive(String xml) {
+        Card in = CardCot.fromCot(xml);
+        if (in == null) {
+            Casualty c = CotCodec.casualtyFromCot(xml);
+            if (c == null) return;
+            // Written by a newer version: shown as it describes itself, never merged or sent on.
+            if (CardCot.hasCard(xml)) { synchronized (this) { if (cards.containsKey(c.uid)) return; } accept(c); return; }
+            Card card;
+            synchronized (this) {
+                card = cards.get(c.uid);
+                if (card == null) { accept(c); return; }
+                if (!CardBridge.project(card).isSupersededBy(c) || !CardBridge.absorb(card, c)) return;
+            }
+            arrived(card, true);
+            return;
+        }
+        Card merged;
+        boolean news, behind;
+        synchronized (this) {
+            Card mine = cards.get(in.uid);
+            Casualty old = store.get(in.uid);
+            Card base = mine != null ? mine : old != null ? CardBridge.fromLegacy(old) : null;
+            merged = base == null ? in : Card.merge(base, in);
+            // The event holds exactly our card but its marker is elsewhere: someone moved the
+            // marker, here by dragging it or on a device without the plugin. Only then; an event
+            // with another card is still being applied to the marker and its place means nothing.
+            double[] at = mine != null && in.equals(mine) ? CardCot.point(xml) : null;
+            if (at != null) CardBridge.observeMove(merged, at[0], at[1]);
+            news = mine == null || !merged.equals(mine);
+            behind = !merged.equals(in);
+            cards.put(in.uid, merged);
+        }
+        if (news || merged.isVoided()) arrived(merged, behind);
+        else if (behind) resend(merged.uid);
+    }
+
+    /** Store and show a card that changed because of what was received. */
+    private void arrived(final Card card, boolean behind) {
+        write(new File(dir, safe(card.uid) + ".cot"), CardCot.toCot(card, System.currentTimeMillis(), STALE_MS));
+        Casualty old = store.get(card.uid);
+        final Casualty c = CardBridge.project(card);
+        if (card.isVoided()) {
+            store.remove(card.uid);
+            removeMarker(card.uid);
+        } else {
+            store.putLocal(c);
+            refreshIcon(card.uid);
+        }
+        if (behind) resend(card.uid);
+        changed();
+        final List<String> fresh = card.isVoided() ? new ArrayList<String>() : alerts.newAlerts(old == null ? null : old.latestVitals(), c.latestVitals());
+        final MapView mv = MapView.getMapView();
+        mv.post(new Runnable() {
+            @Override public void run() {
+                if (!fresh.isEmpty())
+                    Toast.makeText(mv.getContext(), "CASUALTY " + c.label() + ": " + fresh, Toast.LENGTH_LONG).show();
+                if (onRemoteChange != null) onRemoteChange.run();
+            }
+        });
+    }
+
+    /**
+     * Send our card again shortly, once, however many copies arrive meanwhile. Devices that hold
+     * the same card find nothing new in it and stay silent, so this does not go back and forth.
+     */
+    private void resend(final String uid) {
+        final MapView mv = MapView.getMapView();
+        synchronized (resends) {
+            if (resends.containsKey(uid)) return;
+            Runnable r = new Runnable() {
+                @Override public void run() {
+                    synchronized (resends) { resends.remove(uid); }
+                    if (!started) return;
+                    Card card;
+                    synchronized (Repo.this) { card = cards.get(uid); }
+                    if (card == null) return;
+                    String xml = CardCot.toCot(card, System.currentTimeMillis(), STALE_MS);
+                    if (card.isVoided()) { publishExternal(xml, true); removeMarker(uid); }
+                    else { publish(xml, true); refreshIcon(uid); }
+                }
+            };
+            resends.put(uid, r);
+            mv.postDelayed(r, RESEND_DELAY_MS);
+        }
+    }
+
+    /** A casualty from a version that replaces whole cards: store it if it supersedes ours, and tell the UI. */
     private void accept(final Casualty c) {
         try {
             if (c == null) return;

@@ -1,0 +1,110 @@
+package io.github.vipersq.casualtykit.atak;
+
+import android.content.BroadcastReceiver;
+import android.content.Context;
+import android.content.Intent;
+import android.content.IntentFilter;
+import android.os.Build;
+
+import com.atakmap.android.maps.MapView;
+import com.atakmap.coremap.log.Log;
+
+import java.util.HashMap;
+import java.util.Map;
+
+import io.github.vipersq.casualtykit.core.Casualty;
+import io.github.vipersq.casualtykit.core.CotCodec;
+import io.github.vipersq.casualtykit.core.Tccc;
+import io.github.vipersq.casualtykit.core.Vitals;
+import io.github.vipersq.casualtykit.core.crdt.Card;
+
+/**
+ * Debug builds only: edit cards from adb, to test syncing without tapping through the screens.
+ *
+ * <pre>
+ * adb shell am broadcast -a io.github.vipersq.casualtykit.DEBUG --es op new --es uid CASKIT-T1 --es name LIN
+ * adb shell am broadcast -a io.github.vipersq.casualtykit.DEBUG --es op open --es uid CASKIT-T1
+ * adb shell am broadcast -a io.github.vipersq.casualtykit.DEBUG --es op save --es uid CASKIT-T1 --es blood O+ --ei pulse 118
+ * adb shell am broadcast -a io.github.vipersq.casualtykit.DEBUG --es op withdraw --es uid CASKIT-T1
+ * </pre>
+ *
+ * {@code open} holds the card as a screen would; a later {@code save} for the same uid then saves
+ * from that held copy, as a screen that stayed open while updates arrived. Without a held copy
+ * {@code save} opens and saves at once. Fields: name, blood, allergies, unit, notes, status,
+ * precedence, pulse.
+ */
+final class DebugCommands extends BroadcastReceiver {
+    static final String ACTION = "io.github.vipersq.casualtykit.DEBUG";
+    private static final String TAG = "CasualtyKitDebug";
+    private final Repo repo;
+    private final Map<String, Casualty> heldCopy = new HashMap<>();
+    private final Map<String, Card> heldSeen = new HashMap<>();
+
+    DebugCommands(Repo repo) { this.repo = repo; }
+
+    // Before Android 13 there is no flag to give; from 13 on the receiver is exported so adb reaches it.
+    @android.annotation.SuppressLint("UnspecifiedRegisterReceiverFlag")
+    void register() {
+        Context ctx = MapView.getMapView().getContext();
+        IntentFilter f = new IntentFilter(ACTION);
+        if (Build.VERSION.SDK_INT >= 33) ctx.registerReceiver(this, f, Context.RECEIVER_EXPORTED);
+        else ctx.registerReceiver(this, f);
+    }
+
+    void unregister() {
+        try { MapView.getMapView().getContext().unregisterReceiver(this); } catch (Exception ignored) { }
+    }
+
+    @Override public void onReceive(Context context, Intent i) {
+        try {
+            String op = i.getStringExtra("op"), uid = i.getStringExtra("uid");
+            if (op == null || uid == null) { Log.w(TAG, "need op and uid"); return; }
+            if (op.equals("withdraw")) { repo.withdraw(uid); Log.i(TAG, "withdrew " + uid); return; }
+            if (op.equals("requested")) { repo.markRequested(uid); Log.i(TAG, "marked requested " + uid); return; }
+            if (op.equals("released")) { repo.markReleased(uid); Log.i(TAG, "marked released " + uid); return; }
+            if (op.equals("open")) {
+                Casualty stored = repo.store.get(uid);
+                if (stored == null) { Log.w(TAG, "no card " + uid); return; }
+                heldCopy.put(uid, copy(stored));
+                heldSeen.put(uid, repo.snapshot(uid));
+                Log.i(TAG, "holding " + uid);
+                return;
+            }
+            Casualty c; Card seen;
+            if (op.equals("new")) {
+                c = new Casualty();
+                c.uid = uid; c.rev = 0;
+                double[] p = repo.here(false);
+                c.lat = i.getDoubleExtra("lat", p[0]); c.lon = i.getDoubleExtra("lon", p[1]);
+                c.timeOfInjury = System.currentTimeMillis();
+                c.firstResponder = repo.callsign();
+                seen = new Card(uid);
+            } else if (op.equals("save")) {
+                c = heldCopy.remove(uid);
+                seen = heldSeen.remove(uid);
+                if (c == null) {
+                    Casualty stored = repo.store.get(uid);
+                    if (stored == null) { Log.w(TAG, "no card " + uid); return; }
+                    c = copy(stored);
+                    seen = repo.snapshot(uid);
+                }
+            } else { Log.w(TAG, "unknown op " + op); return; }
+            if (i.hasExtra("name")) c.name = i.getStringExtra("name");
+            if (i.hasExtra("blood")) c.bloodType = i.getStringExtra("blood");
+            if (i.hasExtra("allergies")) c.allergies = i.getStringExtra("allergies");
+            if (i.hasExtra("unit")) c.unit = i.getStringExtra("unit");
+            if (i.hasExtra("notes")) c.notes = i.getStringExtra("notes");
+            if (i.hasExtra("status")) c.status = Tccc.Status.valueOf(i.getStringExtra("status"));
+            if (i.hasExtra("precedence")) c.precedence = Tccc.Precedence.valueOf(i.getStringExtra("precedence"));
+            if (i.hasExtra("pulse")) c.vitals.add(new Vitals(System.currentTimeMillis()).pulse(i.getIntExtra("pulse", 0)));
+            boolean ok = repo.save(c, seen, true);
+            Log.i(TAG, op + " " + uid + " sent=" + ok + " conflicts=" + repo.conflicts(uid));
+        } catch (Exception e) {
+            Log.e(TAG, "debug command failed", e);
+        }
+    }
+
+    private static Casualty copy(Casualty c) {
+        return CotCodec.casualtyFromCot(CotCodec.toCot(c, System.currentTimeMillis(), Repo.STALE_MS));
+    }
+}

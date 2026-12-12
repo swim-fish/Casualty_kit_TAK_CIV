@@ -42,6 +42,8 @@ import io.github.vipersq.casualtykit.core.Readout;
 import io.github.vipersq.casualtykit.core.Tccc;
 import io.github.vipersq.casualtykit.core.Treatment;
 import io.github.vipersq.casualtykit.core.Vitals;
+import io.github.vipersq.casualtykit.core.crdt.Card;
+import io.github.vipersq.casualtykit.core.crdt.CardBridge;
 
 /** All screens of the pane, built in code: triage board, TCCC card editor and 9-line form. */
 class Ui {
@@ -610,6 +612,7 @@ class Ui {
 
         List<String> al = repo.alerts.check(v);
         if (!al.isEmpty() && isOpen(c)) body.addView(text(s(R.string.alert_line, join(al)), 13, true, Style.RED));
+        if (!repo.conflicts(c.uid).isEmpty()) body.addView(text(s(R.string.sync_conflict_chip), 13, true, Style.AMBER));
         row.addView(body, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1));
 
         FrameLayout wrap = new FrameLayout(ctx);
@@ -630,23 +633,63 @@ class Ui {
         showCard(c, true);
     }
 
-    /**
-     * Run {@code save} unless the stored card changed, here or on another device, since the screen
-     * was opened on {@code opened}; then ask first, because saving replaces that change whole.
-     */
-    private void unlessStale(final Casualty c, Casualty opened, final Runnable save) {
-        final Casualty latest = repo.store.get(c.uid);
-        if (!Casualty.changedSince(opened, latest)) { save.run(); return; }
-        new AlertDialog.Builder(dialogContext())
-                .setTitle(s(R.string.card_conflict_title))
-                .setMessage(s(R.string.card_conflict_message, latest.label()))
-                .setNegativeButton(s(R.string.reload), (d, w) -> showCard(copy(latest), false))
-                .setPositiveButton(s(R.string.save_anyway), (d, w) -> {
-                    // Other devices take the save only if its revision is above the one it replaces.
-                    c.rev = Math.max(c.rev, latest.rev);
-                    save.run();
-                })
-                .show();
+    /** After a save: say so when the card now holds values written on two devices at once. */
+    private void warnOfConflicts(Casualty c) {
+        if (!repo.conflicts(c.uid).isEmpty()) toast(s(R.string.sync_saved_conflict, c.label()));
+    }
+
+    /** What people have to settle on a card, one line per field: its name and the values it holds. */
+    private List<String> conflictLines(Card seen) {
+        List<String> out = new ArrayList<>();
+        for (String f : seen.conflictingFields()) {
+            List<String> shown = new ArrayList<>();
+            for (String v : seen.fieldValues(f)) shown.add(conflictValue(f, v));
+            out.add(s(R.string.sync_conflict_line, conflictLabel(f), join(shown, "  /  ")));
+        }
+        String[] statuses = arr(R.array.status_labels), precedences = arr(R.array.precedence_labels);
+        List<String> st = new ArrayList<>(), pr = new ArrayList<>();
+        for (String v : seen.conflicting(Card.WHAT_STATUS))
+            try { st.add(statuses[Tccc.Status.valueOf(v).ordinal()]); } catch (RuntimeException e) { st.add(v); }
+        for (String v : seen.conflicting(Card.WHAT_PRECEDENCE))
+            try { pr.add(precedences[Tccc.Precedence.valueOf(v).ordinal()]); } catch (RuntimeException e) { pr.add(v); }
+        if (!st.isEmpty()) out.add(s(R.string.sync_conflict_line, s(R.string.sync_f_status), join(st, "  /  ")));
+        if (!pr.isEmpty()) out.add(s(R.string.sync_conflict_line, s(R.string.sync_f_precedence), join(pr, "  /  ")));
+        return out;
+    }
+
+    private String conflictLabel(String field) {
+        switch (field) {
+            case CardBridge.ROSTER: return s(R.string.sync_f_roster);
+            case CardBridge.NAME: return s(R.string.hint_name);
+            case CardBridge.UNIT: return s(R.string.hint_unit);
+            case CardBridge.ALLERGIES: return s(R.string.hint_allergies);
+            case CardBridge.BLOOD: return s(R.string.hint_blood);
+            case CardBridge.NATIONALITY: return s(R.string.sync_f_nat);
+            case CardBridge.PATIENT_TYPE: return s(R.string.sync_f_ptype);
+            case CardBridge.TIME_OF_INJURY: return s(R.string.sync_f_toi);
+            case CardBridge.MECHANISM: return s(R.string.sync_f_moi);
+            case CardBridge.NOTES: return s(R.string.sync_f_notes);
+            case CardBridge.RESPONDER: return s(R.string.sync_f_responder);
+            case CardBridge.INCIDENT: return s(R.string.sync_f_incident);
+            case Card.POS: return s(R.string.sync_f_pos);
+            default: return field;
+        }
+    }
+
+    private String conflictValue(String field, String v) {
+        try {
+            if (field.equals(Card.POS)) { String[] p = v.split(","); return repo.mgrs(Double.parseDouble(p[0]), Double.parseDouble(p[1])); }
+            if (field.equals(CardBridge.TIME_OF_INJURY))
+                return new java.text.SimpleDateFormat("MM-dd HH:mm", java.util.Locale.US).format(new java.util.Date(Long.parseLong(v)));
+        } catch (RuntimeException e) { /* shown as stored */ }
+        String t = v.replace('|', ' ').trim();
+        return t.isEmpty() ? "-" : t;
+    }
+
+    private static String join(List<String> parts, String sep) {
+        StringBuilder sb = new StringBuilder();
+        for (String p : parts) sb.append(sb.length() == 0 ? "" : sep).append(p);
+        return sb.toString();
     }
 
     private static Casualty copy(Casualty c) {
@@ -656,12 +699,18 @@ class Ui {
     // ------------------------------------------------------------------ card
 
     void showCard(final Casualty c, final boolean isNew) {
-        // The version this screen was opened on; a save checks that the store still holds it.
-        final Casualty opened = new Casualty();
-        opened.rev = c.rev; opened.updated = c.updated; opened.editor = c.editor;
+        // The card this screen opens on. A save replaces what it showed and keeps what arrived since.
+        final Card seen = isNew ? new Card(c.uid) : repo.snapshot(c.uid);
         final LinearLayout col = screen();
         col.addView(secondary(s(R.string.back_discard), this::showList), margins(0, 0, 0, 8));
         col.addView(header(isNew ? s(R.string.new_casualty) : s(R.string.tccc_card, c.label()), repo.mgrs(c.lat, c.lon)));
+        List<String> unsettled = conflictLines(seen);
+        if (!unsettled.isEmpty()) {
+            LinearLayout warn = card(s(R.string.sync_conflict_title));
+            for (String line : unsettled) warn.addView(text(line, 14, true, Style.AMBER));
+            warn.addView(text(s(R.string.sync_conflict_hint), 12, false, Style.MUTED));
+            col.addView(warn);
+        }
 
         // --- identity
         LinearLayout id = card(s(R.string.section_casualty));
@@ -892,19 +941,17 @@ class Ui {
         col.addView(row(
                 primary(s(R.string.save_send), () -> {
                     apply.run();
-                    unlessStale(c, opened, () -> {
-                        toast(repo.save(c, true) ? s(R.string.saved_sent, c.label()) : s(R.string.saved_rejected));
-                        remindStillListed(c, inRequests);
-                        showList();
-                    });
+                    toast(repo.save(c, seen, true) ? s(R.string.saved_sent, c.label()) : s(R.string.saved_rejected));
+                    remindStillListed(c, inRequests);
+                    warnOfConflicts(c);
+                    showList();
                 }),
                 secondary(s(R.string.save_only), () -> {
                     apply.run();
-                    unlessStale(c, opened, () -> {
-                        repo.save(c, false); toast(s(R.string.saved_local, c.label()));
-                        remindStillListed(c, inRequests);
-                        showList();
-                    });
+                    repo.save(c, seen, false); toast(s(R.string.saved_local, c.label()));
+                    remindStillListed(c, inRequests);
+                    warnOfConflicts(c);
+                    showList();
                 })));
         col.addView(row(
                 secondary(s(R.string.mist_report), () -> { apply.run(); report("MIST", Readout.mist(c)); }),
@@ -917,7 +964,7 @@ class Ui {
                     .setTitle(s(R.string.delete_title, c.label()))
                     .setMessage(s(R.string.delete_message))
                     .setNegativeButton(s(R.string.cancel), null)
-                    .setPositiveButton(s(R.string.delete), (d, w) -> { repo.delete(c.uid); toast(s(R.string.deleted, c.label())); showList(); })
+                    .setPositiveButton(s(R.string.delete), (d, w) -> { repo.withdraw(c.uid); toast(s(R.string.deleted, c.label())); showList(); })
                     .show()), margins(0, 18, 0, 0));
         }
         startClocks();
@@ -1213,9 +1260,7 @@ class Ui {
             // updated meanwhile, and saving the older copy would undo that.
             Casualty c = repo.store.get(picked.uid);
             if (c == null || c.status != Tccc.Status.ACTIVE) continue;
-            Casualty e = copy(c);
-            e.status = Tccc.Status.EVAC_REQUESTED;
-            repo.save(e, true);
+            repo.markRequested(c.uid);
         }
         if (base != null) {
             // A card taken out of the request goes back on scene, unless another request still lists it.
@@ -1225,9 +1270,7 @@ class Ui {
                 boolean elsewhere = false;
                 for (NineLine other : repo.requestsFor(uid)) if (!other.uid.equals(n.uid)) elsewhere = true;
                 if (elsewhere) continue;
-                Casualty e = copy(c);
-                e.status = Tccc.Status.ACTIVE;
-                repo.save(e, true);
+                repo.markReleased(uid);
             }
         }
         toast(s(base == null ? R.string.nine_line_sent : R.string.nine_line_updated, n.title));
