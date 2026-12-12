@@ -226,7 +226,10 @@
         <item>LITTER</item>
         <item>AMBULATORY</item>
     </string-array>
-    <string-array name="nationality_labels">
+    <!-- in Nationalities.CHOICES order: Taiwan first, then the 9-line line 8 categories -->
+    <string-array name="nationality_choice_labels">
+        <item>ROC (TAIWAN) MILITARY</item>
+        <item>TAIWAN CIVILIAN</item>
         <item>US MILITARY</item>
         <item>US CIVILIAN</item>
         <item>NONUS MILITARY</item>
@@ -363,6 +366,21 @@
         <item>English</item>
         <item>中文（臺灣正體）</item>
     </string-array>
+    <!-- Nationalities.key for each entry of nationality_choice_labels -->
+    <string-array name="nationality_choice_values" translatable="false">
+        <item>NONUS_MILITARY:TW</item>
+        <item>NONUS_CIVILIAN:TW</item>
+        <item>US_MILITARY</item>
+        <item>US_CIVILIAN</item>
+        <item>NONUS_MILITARY</item>
+        <item>NONUS_CIVILIAN</item>
+        <item>EPW</item>
+        <item>CHILD</item>
+    </string-array>
+    <!-- Nationalities.key new cards use until a default nationality is chosen; per language -->
+    <string name="nationality_default_key">US_MILITARY</string>
+    <string name="nationality_default">Default nationality</string>
+    <string name="nationality_default_note">New cards start with this nationality. Taiwan military and Taiwan civilian are sent as NONUS MILITARY and NONUS CIVILIAN with the country TW, so the 9-line reports C or D.</string>
     <string-array name="language_values" translatable="false">
         <item></item>
         <item>en</item>

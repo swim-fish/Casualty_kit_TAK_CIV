@@ -36,6 +36,7 @@ import io.github.vipersq.casualtykit.core.Burns;
 import io.github.vipersq.casualtykit.core.Casualty;
 import io.github.vipersq.casualtykit.core.CotCodec;
 import io.github.vipersq.casualtykit.core.Injury;
+import io.github.vipersq.casualtykit.core.Nationalities;
 import io.github.vipersq.casualtykit.core.NineLine;
 import io.github.vipersq.casualtykit.core.Readout;
 import io.github.vipersq.casualtykit.core.Tccc;
@@ -459,6 +460,14 @@ class Ui {
         lang.addView(text(s(R.string.language_note), 12, false, Style.MUTED));
         col.addView(lang);
 
+        LinearLayout natCard = card(s(R.string.nationality_default));
+        natCard.addView(picker(s(R.string.nationality_default), arr(R.array.nationality_choice_labels), CardDefaults.nationality(s(R.string.nationality_default_key)), i -> {
+            CardDefaults.setNationality(i);
+            showSettings();
+        }));
+        natCard.addView(text(s(R.string.nationality_default_note), 12, false, Style.MUTED));
+        col.addView(natCard);
+
         LinearLayout incCard = card(s(R.string.incident_current));
         String curInc = ListFilter.incident();
         incCard.addView(text(curInc.isEmpty() ? s(R.string.incident_none) : curInc, 15, true, Style.TEXT));
@@ -616,6 +625,7 @@ class Ui {
         c.timeOfInjury = System.currentTimeMillis();
         c.firstResponder = repo.callsign();
         c.incident = ListFilter.incident();
+        Nationalities.apply(c, CardDefaults.nationality(s(R.string.nationality_default_key)));
         c.rev = 0;
         showCard(c, true);
     }
@@ -651,7 +661,7 @@ class Ui {
                 picker(s(R.string.label_precedence), precedenceOptions(), c.precedence.ordinal(), i -> c.precedence = Tccc.Precedence.values()[i]),
                 picker(s(R.string.label_type), arr(R.array.patient_type_labels), c.patientType.ordinal(), i -> c.patientType = Tccc.PatientType.values()[i])));
         ev.addView(row(
-                picker(s(R.string.label_nationality), arr(R.array.nationality_labels), c.nationality.ordinal(), i -> c.nationality = Tccc.Nationality.values()[i]),
+                picker(s(R.string.label_nationality), arr(R.array.nationality_choice_labels), Nationalities.indexOf(c), i -> Nationalities.apply(c, i)),
                 picker(s(R.string.label_status), arr(R.array.status_labels), c.status.ordinal(), i -> c.status = Tccc.Status.values()[i])));
         final List<NineLine> inRequests = isNew ? new ArrayList<NineLine>() : repo.requestsFor(c.uid);
         for (final NineLine n : inRequests)

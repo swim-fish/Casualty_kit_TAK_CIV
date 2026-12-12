@@ -71,6 +71,48 @@ class CoreTest {
         assertNotNull(c); assertEquals(1, c.rev); assertEquals(Tccc.Precedence.ROUTINE, c.precedence); assertNull(c.vitals.get(0).pulse);
     }
 
+    @Test void taiwanNationalityIsANonUsCategoryWithACountry() {
+        Casualty c = sample();
+        // Choices 0 and 1 are Taiwan military and Taiwan civilian; the rest are the six 9-line categories.
+        assertEquals(8, Nationalities.CHOICES.size());
+        Nationalities.apply(c, 0);
+        assertEquals(Tccc.Nationality.NONUS_MILITARY, c.nationality); assertEquals("TW", c.country);
+        assertEquals(0, Nationalities.indexOf(c));
+        Nationalities.apply(c, 1);
+        assertEquals(Tccc.Nationality.NONUS_CIVILIAN, c.nationality); assertEquals(1, Nationalities.indexOf(c));
+        String xml = CotCodec.toCot(c, T0 + 700_000, 3_600_000);
+        assertTrue(xml.contains("nationality=\"NONUS_CIVILIAN\"") && xml.contains("country=\"TW\""), xml);
+        Casualty b = CotCodec.casualtyFromCot(xml);
+        assertEquals(Tccc.Nationality.NONUS_CIVILIAN, b.nationality); assertEquals("TW", b.country);
+        assertEquals(1, Nationalities.indexOf(b));
+        // The 9-line still counts it as a plain category: 1D on line 8.
+        NineLine n = NineLine.fromCasualties("MED.1", Arrays.asList(b), 0, 0);
+        assertTrue(Readout.nineLine(n).contains("8: 1D"), Readout.nineLine(n));
+
+        // Picking a plain category clears the country, and no country attribute is written.
+        Nationalities.apply(c, 2 + Tccc.Nationality.US_MILITARY.ordinal());
+        assertEquals(Tccc.Nationality.US_MILITARY, c.nationality); assertEquals("", c.country);
+        assertFalse(CotCodec.toCot(c, T0 + 700_000, 3_600_000).contains("country="));
+        for (Tccc.Nationality x : Tccc.Nationality.values()) {
+            Nationalities.apply(c, 2 + x.ordinal());
+            assertEquals(2 + x.ordinal(), Nationalities.indexOf(c));
+        }
+
+        // Received country codes are checked: only on non-US categories, two or three letters.
+        assertEquals("", Nationalities.country(Tccc.Nationality.US_MILITARY, "TW"));
+        assertEquals("TW", Nationalities.country(Tccc.Nationality.NONUS_MILITARY, " tw "));
+        assertEquals("", Nationalities.country(Tccc.Nationality.NONUS_MILITARY, "<script>"));
+        assertEquals("", Nationalities.country(Tccc.Nationality.NONUS_MILITARY, null));
+        // Settings keep a choice as stable text; unknown text falls back to US MILITARY.
+        String[] keys = { "NONUS_MILITARY:TW", "NONUS_CIVILIAN:TW", "US_MILITARY", "US_CIVILIAN", "NONUS_MILITARY", "NONUS_CIVILIAN", "EPW", "CHILD" };
+        for (int i = 0; i < keys.length; i++) { assertEquals(keys[i], Nationalities.key(i)); assertEquals(i, Nationalities.indexOfKey(keys[i])); }
+        assertEquals(Nationalities.plain(Tccc.Nationality.US_MILITARY), Nationalities.indexOfKey(""));
+        assertEquals(Nationalities.plain(Tccc.Nationality.US_MILITARY), Nationalities.indexOfKey("BOGUS"));
+        // A country we do not offer shows as the plain category.
+        c.nationality = Tccc.Nationality.NONUS_MILITARY; c.country = "JP";
+        assertEquals(2 + Tccc.Nationality.NONUS_MILITARY.ordinal(), Nationalities.indexOf(c));
+    }
+
     @Test void nineLineFromCardsAndRoundTrip() {
         Casualty a = sample();
         Casualty b = new Casualty(); b.precedence = Tccc.Precedence.PRIORITY; b.rosterId = "AB0001";

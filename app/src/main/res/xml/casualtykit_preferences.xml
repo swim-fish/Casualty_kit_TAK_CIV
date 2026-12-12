@@ -10,6 +10,14 @@
         android:title="@string/language"
         android:summary="@string/language_note" />
 
+    <!-- Same key as CardDefaults.KEY_NATIONALITY; values are Nationalities.key, in CHOICES order. -->
+    <com.atakmap.android.gui.PanListPreference
+        android:key="casualtykit.nationality"
+        android:entries="@array/nationality_choice_labels"
+        android:entryValues="@array/nationality_choice_values"
+        android:title="@string/nationality_default"
+        android:summary="@string/nationality_default_note" />
+
     <!-- Same key as ListFilter.KEY_INCIDENT. -->
     <com.atakmap.android.gui.PanEditTextPreference
         android:key="casualtykit.incident"

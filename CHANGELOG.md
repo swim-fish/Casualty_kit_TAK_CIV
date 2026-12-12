@@ -11,6 +11,13 @@
   such as "R leg, high and tight" are read; junctional and unrecognised sites stay in the
   treatment list only. A second tourniquet on the same limb is drawn below the first. Bands are
   hidden in the Burns view.
+- Nationality offers ROC (Taiwan) military (國軍) and Taiwan civilian (平民) at the top of the
+  list. They are stored as NONUS MILITARY / NONUS CIVILIAN plus `country="TW"` on `patient` (see
+  `docs/COT-SPEC.md`), so the 9-line reports C or D as before and earlier versions read the
+  category.
+- Default nationality setting, in the plugin settings and under ATAK Settings: new cards start
+  with the chosen nationality. Until it is changed the default follows the UI language: Taiwan
+  civilian in Traditional Chinese, US MILITARY in English as before.
 
 ## 0.6 (2026-12-12)
 

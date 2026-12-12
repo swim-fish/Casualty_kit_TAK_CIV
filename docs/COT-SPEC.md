@@ -16,7 +16,7 @@ This is the contract shared by the ATAK and WinTAK plugins. Both must read and w
 | Element | Attributes |
 |---|---|
 | `__casualtykit` | `v`, `rev`, `updated` (epoch ms), `editor`, `status`, `precedence`, `type`, `firstResponder`, optional `incident` |
-| `patient` | `roster`, `name`, `unit`, `nationality`, `allergies`, `blood` |
+| `patient` | `roster`, `name`, `unit`, `nationality`, `allergies`, `blood`, optional `country` (ISO 3166 alpha-2, e.g. `TW`; only with `NONUS_MILITARY` or `NONUS_CIVILIAN`) |
 | `injury` | `time` (epoch ms), `moi` (comma list), `moiOther`, optional `tbsa`; children `wound loc kind` with optional `view` (`FRONT` or `BACK`), `x`, `y`, and for burns `pct`, `depth` |
 | `vitals` (repeated) | `time`, optional `pulse sys dia rr spo2 pain avpu src` |
 | `tx` (repeated) | `time`, `group` (M A R C H MEDS OTHER), `code`, `detail` |
