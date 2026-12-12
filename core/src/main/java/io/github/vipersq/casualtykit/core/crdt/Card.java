@@ -143,10 +143,14 @@ public final class Card {
     /**
      * A status the plugin sets by itself, as EVAC_REQUESTED when a 9-line is sent. It never moves
      * the status back: null, and nothing is added, when the card is already that far or further.
+     * While people disagree about the status it replaces no person's assessment, so the conflict
+     * stays for them to settle.
      */
     public Entry assessAuto(String device, long time, Tccc.Status value) {
         if (rank(status()) >= rank(value)) return null;
-        return assess(device, time, WHAT_STATUS, value.name(), true, heads(WHAT_STATUS));
+        List<Entry> over = heads(WHAT_STATUS);
+        if (conflict(WHAT_STATUS)) for (java.util.Iterator<Entry> i = over.iterator(); i.hasNext(); ) if (!isAuto(i.next())) i.remove();
+        return assess(device, time, WHAT_STATUS, value.name(), true, over);
     }
 
     /**

@@ -121,6 +121,30 @@ class CardTest {
         assertEquals(Tccc.Status.EVAC_REQUESTED, m.status());
     }
 
+    @Test void anAutomaticStatusDoesNotSettleAConflictBetweenPeople() {
+        Card a = shared(), b = shared();
+        a.assess(A, T + 60_000, Card.WHAT_STATUS, "ACTIVE");
+        b.assess(B, T + 50_000, Card.WHAT_STATUS, "EVACUATED");
+        Card m = Card.merge(a, b);
+        assertTrue(m.conflict(Card.WHAT_STATUS));
+        assertEquals(Tccc.Status.ACTIVE, m.status());
+        m.assessAuto(C, T + 90_000, Tccc.Status.EVAC_REQUESTED);
+        assertTrue(m.conflict(Card.WHAT_STATUS), "sending a 9-line must not decide between two people");
+        assertEquals(Tccc.Status.ACTIVE, m.status());
+    }
+
+    @Test void freeTextKeepsLineBreaksTabsAndOuterSpaces() {
+        String text = " line1\nline2\tx\r\n end ";
+        Card a = shared();
+        Entry note = a.add(A, T, Entry.NOTE, attrs("v", text));
+        a.set(A, T, "notes", text);
+        Card b = CardCodec.decode(CardCodec.encode(a));
+        assertEquals(a, b);
+        assertEquals(text, b.live(Entry.NOTE).get(0).get("v"));
+        assertEquals(text, b.field("notes"));
+        assertEquals(note.hash(), b.live(Entry.NOTE).get(0).hash());
+    }
+
     @Test void aWrongClockDoesNotDecideWhoIsNewer() {
         Card a = shared(), b = shared();
         b.set(B, T + 6 * 3_600_000L, "blood", "A+");     // B's clock runs six hours fast
