@@ -13,7 +13,7 @@
     <string name="language_follow">Follow ATAK</string>
     <string name="language_en" translatable="false">English</string>
     <string name="language_zh_tw" translatable="false">中文（臺灣正體）</string>
-    <string name="language_note">Follow ATAK uses the language ATAK shows. Only the screens of this plugin change: map labels, CoT, MIST and 9-line reports stay in English so every device can read them.</string>
+    <string name="language_note">Changes the screens of this plugin only. Map labels, MIST and 9-line reports stay in English.</string>
     <string name="language_changed">Language changed</string>
 
     <!-- shared -->
@@ -113,7 +113,6 @@
     <string name="delete_card">WITHDRAW CARD</string>
     <string name="delete_title">Withdraw %1$s?</string>
     <string name="delete_message">Every device removes this card. This cannot be undone.</string>
-    <string name="delete">Delete</string>
     <string name="deleted">Withdrawn: %1$s</string>
     <string name="withdraw">Withdraw</string>
 
@@ -187,10 +186,10 @@
     <string name="conflict_message">%1$s changed on the map while you were editing it. Sending now replaces that change.</string>
     <string name="send_anyway">SEND ANYWAY</string>
     <string name="reload">RELOAD</string>
-    <string name="sync_conflict_title">To confirm: changed on two devices at once</string>
+    <string name="sync_conflict_title">To confirm: these fields were changed at the same time</string>
     <string name="sync_conflict_line">%1$s: %2$s</string>
-    <string name="sync_conflict_hint">Check these on the card and save. What the card shows when it is saved becomes the only value.</string>
-    <string name="sync_conflict_chip">TO CONFIRM: changed on two devices at once</string>
+    <string name="sync_conflict_hint">Check them and save. What you save replaces the others\' edits.</string>
+    <string name="sync_conflict_chip">TO CONFIRM: fields changed at the same time</string>
     <string name="sync_saved_conflict">%1$s has values to confirm. Open the card to check them.</string>
     <string name="sync_f_roster">Roster no.</string>
     <string name="sync_f_nat">Nationality</string>
@@ -204,7 +203,7 @@
     <string name="sync_f_status">Status</string>
     <string name="sync_f_precedence">Precedence</string>
     <string name="in_request">In request %1$s</string>
-    <string name="still_listed">%2$s still lists %1$s. Update it under REQUESTS.</string>
+    <string name="still_listed">%1$s is still in request %2$s. Update it under REQUESTS.</string>
 
     <!-- body diagram captions; R and L are the patient's sides -->
     <string name="diagram_front">FRONT</string>
@@ -359,7 +358,7 @@
     <string name="remove">Remove</string>
     <string name="tbsa_button">BURNED AREA (TBSA)</string>
     <string name="tbsa_title">Total burned area</string>
-    <string name="tbsa_note">Enter the burned area directly, e.g. by the palm method (the casualty\'s palm and fingers are about 1%%). It replaces the sum of the marked burns, now %1$s%%. Superficial burns are not counted.</string>
+    <string name="tbsa_note">Enter the area directly (the casualty\'s palm is about 1%%). It replaces the sum of the marked burns, now %1$s%%. Superficial burns are not counted.</string>
     <string name="tbsa_use_sum">Use sum</string>
     <string name="tbsa_total">Burned area %1$s%% TBSA (adult)</string>
     <string name="tbsa_estimate">Burned area %1$s%% TBSA (adult, estimate)</string>
@@ -397,7 +396,7 @@
     <!-- Nationalities.key new cards use until a default nationality is chosen; per language -->
     <string name="nationality_default_key">US_MILITARY</string>
     <string name="nationality_default">Default nationality</string>
-    <string name="nationality_default_note">New cards start with this nationality. Taiwan military and Taiwan civilian are sent as NONUS MILITARY and NONUS CIVILIAN with the country TW, so the 9-line reports C or D.</string>
+    <string name="nationality_default_note">New cards start with this nationality. Taiwan military and Taiwan civilian are C and D on line 8 of the 9-line.</string>
     <string-array name="language_values" translatable="false">
         <item></item>
         <item>en</item>
@@ -434,7 +433,7 @@
     <string name="deceased_hidden">%1$d deceased hidden. Show</string>
     <string name="incident_current">Current incident</string>
     <string name="hint_incident">Incident (disaster, exercise or mission)</string>
-    <string name="incident_note">New cards take this incident, and the list shows this incident unless the filter says all. Every device still receives every card: this is a label, not access control.</string>
+    <string name="incident_note">New cards take this incident, and the list shows it by default. It is only a label: other devices still receive every card.</string>
     <string name="incident_saved">Incident saved</string>
     <string name="incident_line">Incident: %1$s</string>
     <string name="incident_none">No incident</string>
@@ -452,15 +451,15 @@
     <string name="overview_current">%1$s (current)</string>
     <string name="overview_total">Casualties: %1$d · still on scene: %2$d</string>
     <string name="overview_open_list">Show this incident in the list</string>
-    <string name="overview_note">A to E counts only casualties still on scene (active or evacuation requested). Counts cover the cards on this device, received ones included.</string>
+    <string name="overview_note">A to E counts only casualties still on scene, over all cards on this device.</string>
     <string name="remove_data">Remove data</string>
-    <string name="remove_incident">Delete cards of %1$s (%2$d)</string>
-    <string name="remove_all">Delete all cards (%1$d)</string>
-    <string name="remove_incident_title">Delete the cards of %1$s (%2$d)?</string>
-    <string name="remove_all_title">Delete all cards (%1$d)?</string>
-    <string name="remove_message">The cards and their markers are removed from this device only, and this cannot be undone here. Other devices keep their copy, and a card comes back if one of them sends it again. 9-line requests are kept.</string>
+    <string name="remove_incident">Remove cards of %1$s (%2$d)</string>
+    <string name="remove_all">Remove all cards (%1$d)</string>
+    <string name="remove_incident_title">Remove the cards of %1$s (%2$d)?</string>
+    <string name="remove_all_title">Remove all cards (%1$d)?</string>
+    <string name="remove_message">Removed from this device only. This cannot be undone here. Other devices keep their copy, and a card comes back when one of them sends it again.</string>
     <string name="remove_note">Removes casualty cards from this device only. 9-line requests and other devices are not affected.</string>
-    <string name="removed">Cards deleted: %1$d</string>
+    <string name="removed">Cards removed: %1$d</string>
     <string name="filter_incident">Incident</string>
     <string name="filter_incident_this">This incident (%1$s)</string>
     <string name="filter_incident_all">All incidents</string>

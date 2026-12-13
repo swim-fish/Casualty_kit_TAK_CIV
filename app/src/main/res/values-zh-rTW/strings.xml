@@ -10,8 +10,8 @@
     <string name="language_follow">使用 ATAK 的語言</string>
     <string name="nationality_default_key">NONUS_CIVILIAN:TW</string>
     <string name="nationality_default">預設國籍</string>
-    <string name="nationality_default_note">新建立的傷患卡會使用這個國籍。國軍與平民會以「非美國軍人」、「非美國平民」加上國家代碼 TW 傳送，9-Line 報告中為 C 或 D。</string>
-    <string name="language_note">選「使用 ATAK 的語言」時，畫面語言和 ATAK 相同。這個設定只切換本外掛套件的畫面。地圖標籤、CoT、MIST 與 9-Line 報告維持英文，讓每台裝置都能讀取。</string>
+    <string name="nationality_default_note">新傷患卡預設使用這個國籍。國軍與平民在 9-Line 第 8 行分別列為 C、D。</string>
+    <string name="language_note">只切換本外掛套件的畫面語言。地圖標籤、MIST 與 9-Line 報告固定為英文。</string>
     <string name="language_changed">已切換語言</string>
 
     <!-- shared -->
@@ -109,7 +109,6 @@
     <string name="delete_card">撤回傷患卡</string>
     <string name="delete_title">要撤回 %1$s 嗎？</string>
     <string name="delete_message">所有裝置都會移除這張卡，無法復原。</string>
-    <string name="delete">刪除</string>
     <string name="deleted">已撤回：%1$s</string>
     <string name="withdraw">撤回</string>
 
@@ -182,10 +181,10 @@
     <string name="conflict_message">你編輯期間，地圖上的 %1$s 已被更新。現在送出會覆蓋那次更新。</string>
     <string name="send_anyway">仍要送出</string>
     <string name="reload">重新載入</string>
-    <string name="sync_conflict_title">待確認：兩台裝置同時改了這些欄位</string>
+    <string name="sync_conflict_title">待確認：這些欄位被同時修改</string>
     <string name="sync_conflict_line">%1$s：%2$s</string>
-    <string name="sync_conflict_hint">請核對這張卡上的值再儲存。儲存時畫面上的值會成為唯一的值。</string>
-    <string name="sync_conflict_chip">待確認：兩台裝置同時改過</string>
+    <string name="sync_conflict_hint">核對後儲存。你儲存的值會覆蓋其他人的修改。</string>
+    <string name="sync_conflict_chip">待確認：有欄位被同時修改</string>
     <string name="sync_saved_conflict">%1$s 有待確認的值，請開啟傷患卡核對。</string>
     <string name="sync_f_roster">編號</string>
     <string name="sync_f_nat">國籍</string>
@@ -199,7 +198,7 @@
     <string name="sync_f_status">狀態</string>
     <string name="sync_f_precedence">後送優先等級</string>
     <string name="in_request">已列入後送請求 %1$s</string>
-    <string name="still_listed">%2$s 仍列有 %1$s，請到「後送請求」更新。</string>
+    <string name="still_listed">%1$s 仍在請求 %2$s 內，請到「後送請求」更新。</string>
 
     <!-- body diagram captions -->
     <string name="diagram_front">正面</string>
@@ -349,7 +348,7 @@
     <string name="remove">移除</string>
     <string name="tbsa_button">燒燙傷面積（TBSA）</string>
     <string name="tbsa_title">燒燙傷總面積</string>
-    <string name="tbsa_note">直接輸入燒燙傷面積，例如以手掌法估算（傷患的手掌連同手指約為 1%%）。輸入值會取代已標記燒燙傷的合計（目前 %1$s%%）。表淺燒燙傷不計入。</string>
+    <string name="tbsa_note">直接輸入面積（傷患一個手掌約 1%%），會取代已標記的合計（目前 %1$s%%）。表淺燒燙傷不計。</string>
     <string name="tbsa_use_sum">改用合計</string>
     <string name="tbsa_total">燒燙傷面積 %1$s%% TBSA（成人）</string>
     <string name="tbsa_estimate">燒燙傷面積 %1$s%% TBSA（成人，估計值）</string>
@@ -404,7 +403,7 @@
     <string name="deceased_hidden">另有 %1$d 位死亡（已隱藏），點此顯示</string>
     <string name="incident_current">目前事故</string>
     <string name="hint_incident">事故（災害、演習或任務）</string>
-    <string name="incident_note">新建立的傷患卡會套用這個事故；除非篩選選擇全部事故，清單只顯示這個事故。所有裝置仍會收到全部的傷患卡，事故只是標籤，不是存取控制。</string>
+    <string name="incident_note">新傷患卡會套用這個事故，清單預設只顯示它。事故只是標籤，其他裝置仍會收到全部傷患卡。</string>
     <string name="incident_saved">已儲存事故</string>
     <string name="incident_line">事故：%1$s</string>
     <string name="incident_none">未指定事故</string>
@@ -422,15 +421,15 @@
     <string name="overview_current">%1$s（目前事故）</string>
     <string name="overview_total">%1$d 位傷患 · %2$d 位仍在現場</string>
     <string name="overview_open_list">在清單中顯示此事故</string>
-    <string name="overview_note">A 到 E 只計算仍在現場的傷患（現場處置中或已請求後送）。統計範圍是本裝置上的傷患卡，包含收到的。</string>
+    <string name="overview_note">A–E 只計仍在現場的傷患，範圍是本裝置上的所有傷患卡。</string>
     <string name="remove_data">移除資料</string>
-    <string name="remove_incident">刪除 %1$s 的傷患卡（%2$d 張）</string>
-    <string name="remove_all">刪除全部傷患卡（%1$d 張）</string>
-    <string name="remove_incident_title">要刪除 %1$s 的 %2$d 張傷患卡嗎？</string>
-    <string name="remove_all_title">要刪除全部 %1$d 張傷患卡嗎？</string>
-    <string name="remove_message">只會從這台裝置移除傷患卡和地圖標記，在這台裝置上無法復原。其他裝置仍保留副本；只要有裝置再次送出，那張卡就會回來。9-Line 請求不會被刪除。</string>
-    <string name="remove_note">只從這台裝置刪除傷患卡，不影響 9-Line 請求和其他裝置。</string>
-    <string name="removed">已刪除 %1$d 張傷患卡</string>
+    <string name="remove_incident">移除 %1$s 的傷患卡（%2$d 張）</string>
+    <string name="remove_all">移除全部傷患卡（%1$d 張）</string>
+    <string name="remove_incident_title">要移除 %1$s 的 %2$d 張傷患卡嗎？</string>
+    <string name="remove_all_title">要移除全部 %1$d 張傷患卡嗎？</string>
+    <string name="remove_message">只從這台裝置移除，無法復原。其他裝置仍有副本，再次送出時會回來。</string>
+    <string name="remove_note">只從這台裝置移除傷患卡，不影響 9-Line 請求和其他裝置。</string>
+    <string name="removed">已移除 %1$d 張傷患卡</string>
     <string name="filter_incident">事故</string>
     <string name="filter_incident_this">本事故（%1$s）</string>
     <string name="filter_incident_all">全部事故</string>

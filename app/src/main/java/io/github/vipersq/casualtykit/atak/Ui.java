@@ -500,7 +500,7 @@ class Ui {
                 .setTitle(incident == null ? s(R.string.remove_all_title, n) : s(R.string.remove_incident_title, incident, n))
                 .setMessage(s(R.string.remove_message))
                 .setNegativeButton(s(R.string.cancel), null)
-                .setPositiveButton(s(R.string.delete), (d, w) -> {
+                .setPositiveButton(s(R.string.remove), (d, w) -> {
                     toast(s(R.string.removed, repo.deleteIncident(incident)));
                     showSettings();
                 })
