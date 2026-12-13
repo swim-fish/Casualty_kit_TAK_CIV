@@ -15,6 +15,10 @@
     <string name="language_zh_tw" translatable="false">中文（臺灣正體）</string>
     <string name="language_note">Changes the screens of this plugin only. Map labels, MIST and 9-line reports stay in English.</string>
     <string name="language_changed">Language changed</string>
+    <string name="time_display">Time display</string>
+    <string name="time_local">Local time</string>
+    <string name="time_zulu">Zulu time</string>
+    <string name="time_note">For times on these screens only. MIST and 9-line reports always use Zulu time.</string>
 
     <!-- shared -->
     <string name="back">‹  BACK</string>
@@ -464,4 +468,13 @@
     <string name="filter_incident_this">This incident (%1$s)</string>
     <string name="filter_incident_all">All incidents</string>
     <string name="filter_incident_unset">No current incident set</string>
+    <string-array name="time_entries">
+        <item>Local time</item>
+        <item>Zulu time</item>
+    </string-array>
+    <!-- TimeDisplay.VALUES -->
+    <string-array name="time_values" translatable="false">
+        <item>local</item>
+        <item>zulu</item>
+    </string-array>
 </resources>

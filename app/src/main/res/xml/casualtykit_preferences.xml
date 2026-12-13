@@ -10,6 +10,15 @@
         android:title="@string/language"
         android:summary="@string/language_note" />
 
+    <!-- Same key and values as TimeDisplay. -->
+    <com.atakmap.android.gui.PanListPreference
+        android:key="casualtykit.time"
+        android:defaultValue="local"
+        android:entries="@array/time_entries"
+        android:entryValues="@array/time_values"
+        android:title="@string/time_display"
+        android:summary="@string/time_note" />
+
     <!-- Same key as CardDefaults.KEY_NATIONALITY; values are Nationalities.key, in CHOICES order. -->
     <com.atakmap.android.gui.PanListPreference
         android:key="casualtykit.nationality"

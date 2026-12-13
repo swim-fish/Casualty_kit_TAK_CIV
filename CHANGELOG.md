@@ -33,6 +33,12 @@
   hidden, not shown struck through; an edit made to the remarks on a device without the plugin is
   not kept.
 
+### Settings
+
+- Time display: Local time (the default) or Zulu time. Vitals, treatments and the time of injury on
+  the card follow it; until now the time of injury was local and the rest Zulu. MIST, 9-line and
+  CoT always carry Zulu time.
+
 ### Testing
 
 - Debug builds take edit commands from adb (`DebugCommands`), and `tools/sync-e2e` runs sync

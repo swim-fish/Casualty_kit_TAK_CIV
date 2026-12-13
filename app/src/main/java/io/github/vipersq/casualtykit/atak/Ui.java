@@ -462,6 +462,15 @@ class Ui {
         lang.addView(text(s(R.string.language_note), 12, false, Style.MUTED));
         col.addView(lang);
 
+        LinearLayout time = card(s(R.string.time_display));
+        String[] times = { s(R.string.time_local), s(R.string.time_zulu) };
+        time.addView(picker(s(R.string.time_display), times, TimeDisplay.index(), i -> {
+            TimeDisplay.set(i);
+            showSettings();
+        }));
+        time.addView(text(s(R.string.time_note), 12, false, Style.MUTED));
+        col.addView(time);
+
         LinearLayout natCard = card(s(R.string.nationality_default));
         natCard.addView(picker(s(R.string.nationality_default), arr(R.array.nationality_choice_labels), CardDefaults.nationality(s(R.string.nationality_default_key)), i -> {
             CardDefaults.setNationality(i);
@@ -513,11 +522,13 @@ class Ui {
     private String[] arr(int id) { return res.getStringArray(id); }
     private String label(int arrayId, Enum<?> e) { return arr(arrayId)[e.ordinal()]; }
     /**
-     * Device-local date and time for reading on screen, e.g. "Dec 11, 14:32" or "12月11日 14:32".
-     * Reports (MIST, 9-line, CoT) keep the UTC DTG.
+     * A time for reading on screen, as chosen in the settings: device-local date and time, e.g.
+     * "Dec 11, 14:32" or "12月11日 14:32", or the Zulu date-time group. Reports (MIST, 9-line, CoT)
+     * keep the Zulu DTG whatever is chosen.
      */
-    private String localTime(long t) {
+    private String shownTime(long t) {
         if (t <= 0) return "UNK";
+        if (TimeDisplay.zulu()) return Readout.dtg(t);
         Locale loc = res.getConfiguration().locale;
         String pattern = android.text.format.DateFormat.getBestDateTimePattern(loc, "MMMdHHmm");
         return new SimpleDateFormat(pattern, loc).format(new Date(t));
@@ -680,7 +691,7 @@ class Ui {
         try {
             if (field.equals(Card.POS)) { String[] p = v.split(","); return repo.mgrs(Double.parseDouble(p[0]), Double.parseDouble(p[1])); }
             if (field.equals(CardBridge.TIME_OF_INJURY))
-                return new java.text.SimpleDateFormat("MM-dd HH:mm", java.util.Locale.US).format(new java.util.Date(Long.parseLong(v)));
+                return shownTime(Long.parseLong(v));
         } catch (RuntimeException e) { /* shown as stored */ }
         String t = v.replace('|', ' ').trim();
         return t.isEmpty() ? "-" : t;
@@ -742,7 +753,7 @@ class Ui {
         // --- mechanism
         LinearLayout moi = card(s(R.string.section_moi));
         final TextView toi = text("", 14, true, Style.TEXT);
-        final Runnable showToi = () -> toi.setText(s(R.string.time_of_injury, localTime(c.timeOfInjury),
+        final Runnable showToi = () -> toi.setText(s(R.string.time_of_injury, shownTime(c.timeOfInjury),
                 elapsed(c.timeOfInjury, System.currentTimeMillis())));
         showToi.run();
         clocks.add(showToi);
@@ -855,7 +866,7 @@ class Ui {
             if (c.vitals.isEmpty()) vitBox.addView(text(s(R.string.no_vitals_dot), 13, false, Style.MUTED));
             for (final Vitals v : c.vitals) {
                 List<String> al = repo.alerts.check(v);
-                View line = removable(Readout.dtg(v.time) + "   " + v.summary(), () -> { c.vitals.remove(v); drawVit[0].run(); });
+                View line = removable(shownTime(v.time) + "   " + v.summary(), () -> { c.vitals.remove(v); drawVit[0].run(); });
                 vitBox.addView(line);
                 if (!al.isEmpty()) vitBox.addView(text(s(R.string.alert_line, join(al)), 12, true, Style.RED));
             }
@@ -877,7 +888,7 @@ class Ui {
             if (c.treatments.isEmpty()) txBox.addView(text(s(R.string.no_treatments), 13, false, Style.MUTED));
             long now = System.currentTimeMillis();
             for (final Treatment t : c.treatments) {
-                String line = Readout.dtg(t.time) + "   " + t.group + "  " + treatmentLabel(t);
+                String line = shownTime(t.time) + "   " + t.group + "  " + treatmentLabel(t);
                 txBox.addView(removable(line, () -> { c.treatments.remove(t); drawTx[0].run(); }));
                 if (t.isTourniquet()) txBox.addView(text(s(R.string.tq_on_for, elapsed(t.time, now)), 12, true, Style.AMBER));
             }

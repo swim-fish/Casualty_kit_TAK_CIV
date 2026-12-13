@@ -13,6 +13,10 @@
     <string name="nationality_default_note">新傷患卡預設使用這個國籍。國軍與平民在 9-Line 第 8 行分別列為 C、D。</string>
     <string name="language_note">只切換本外掛套件的畫面語言。地圖標籤、MIST 與 9-Line 報告固定為英文。</string>
     <string name="language_changed">已切換語言</string>
+    <string name="time_display">時間顯示</string>
+    <string name="time_local">當地時間</string>
+    <string name="time_zulu">ZULU 時間</string>
+    <string name="time_note">只影響畫面上的時間。MIST 與 9-Line 報告固定使用 ZULU 時間。</string>
 
     <!-- shared -->
     <string name="back">‹  返回</string>
@@ -434,4 +438,8 @@
     <string name="filter_incident_this">本事故（%1$s）</string>
     <string name="filter_incident_all">全部事故</string>
     <string name="filter_incident_unset">尚未設定目前事故</string>
+    <string-array name="time_entries">
+        <item>當地時間</item>
+        <item>ZULU 時間</item>
+    </string-array>
 </resources>
