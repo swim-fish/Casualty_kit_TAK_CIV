@@ -124,12 +124,7 @@ public final class CardBridge {
      * What a record says, whatever its dot and whatever it replaced. Wounds and burns carry no time
      * of their own on a casualty, so the time a record of them was written is left out.
      */
-    static String key(Entry e) {
-        Map<String, String> a = new LinkedHashMap<>(e.attrs);
-        a.remove(Entry.OVER);
-        boolean timeless = e.kind.equals(Entry.WOUND) || e.kind.equals(Entry.BURN);
-        return new Entry(null, e.kind, timeless ? 0 : e.time, a).hash();
-    }
+    static String key(Entry e) { return Card.recordKey(e); }
 
     private static Map<String, Entry> keyed(List<Entry> es) {
         Map<String, Entry> m = new LinkedHashMap<>();

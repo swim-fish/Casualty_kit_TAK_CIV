@@ -368,6 +368,7 @@ public class SyncE2E {
                 && CardBridge.project(emuCard(b)).bloodType.equals("A-"), describe(emuCard(a)));
         Casualty nOnEmu = CotCodec.casualtyFromCot(emuFile(n));
         check("S15 the newer version's casualty is left alone", emuCard(n) == null && nOnEmu != null && nOnEmu.name.equals("NEWER"), "");
+        check("S15 and stored with its card, so a restart still knows it is a newer version's", CardCot.hasCard(emuFile(n)), "");
         Thread.sleep(10_000);
         check("S15 converting sends nothing (10 s)", eventsFor(a, b, n) == before, "events before=" + before + " after=" + eventsFor(a, b, n));
 

@@ -587,7 +587,9 @@ class Repo implements CotServiceRemote.CotEventListener {
             Casualty c = CotCodec.casualtyFromCot(xml);
             if (c == null) return;
             // Written by a newer version: shown as it describes itself, never merged or sent on.
-            if (CardCot.hasCard(xml)) { synchronized (this) { if (cards.containsKey(c.uid)) return; newer.add(c.uid); } accept(c); return; }
+            // The event is stored as it came, card included, so that after a restart it is still
+            // known to be a newer version's and is not taken for an earlier version's casualty.
+            if (CardCot.hasCard(xml)) { synchronized (this) { if (cards.containsKey(c.uid)) return; newer.add(c.uid); } accept(c, xml); return; }
             Card card;
             synchronized (this) {
                 card = cards.get(c.uid);
@@ -675,13 +677,16 @@ class Repo implements CotServiceRemote.CotEventListener {
     }
 
     /** A casualty from a version that replaces whole cards: store it if it supersedes ours, and tell the UI. */
-    private void accept(final Casualty c) {
+    private void accept(final Casualty c) { accept(c, null); }
+
+    /** As {@link #accept(Casualty)}, storing {@code event} as it came when it is not null. */
+    private void accept(final Casualty c, String event) {
         try {
             if (c == null) return;
             Casualty old = store.get(c.uid);
             Vitals before = old == null ? null : old.latestVitals();
             if (!store.mergeRemote(c)) return;
-            write(new File(dir, safe(c.uid) + ".cot"), CotCodec.toCot(c, System.currentTimeMillis(), STALE_MS));
+            write(new File(dir, safe(c.uid) + ".cot"), event != null ? event : CotCodec.toCot(c, System.currentTimeMillis(), STALE_MS));
             refreshIcon(c.uid);
             changed();
             final List<String> fresh = alerts.newAlerts(before, c.latestVitals());

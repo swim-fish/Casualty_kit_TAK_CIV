@@ -43,6 +43,11 @@
   two devices that update the same card arrive at the same one. A card is still updated by itself
   when it is edited. After the update, an edit from 0.6.1 is merged in instead of replacing the
   card, so a record 0.6.1 deletes stays.
+- A device that ran 0.6.1 holds the cards it received without the record authors. After it is
+  updated, a record it holds that a card from this version also holds is shown once, with its
+  author, and removing it on either side removes it.
+- A card from a version newer than this one is stored as it came, so it is still left alone after
+  ATAK restarts and the settings do not offer to update it.
 - Not done: an edit made to the remarks on a device without the plugin is not kept.
 
 ### Settings

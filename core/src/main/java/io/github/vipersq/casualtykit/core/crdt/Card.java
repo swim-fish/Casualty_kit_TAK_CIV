@@ -255,26 +255,66 @@ public final class Card {
 
     public boolean isVoided() { return voided().contains(WHOLE_CARD); }
 
-    private Set<String> voided() {
+    /**
+     * What a vitals, treatment, wound or burn record says, whatever its dot and whatever it replaced.
+     * Wounds and burns carry no time of their own on a casualty, so the time one was written is left out.
+     */
+    static String recordKey(Entry e) {
+        Map<String, String> a = new LinkedHashMap<>(e.attrs);
+        a.remove(Entry.OVER);
+        boolean timeless = e.kind.equals(Entry.WOUND) || e.kind.equals(Entry.BURN);
+        return new Entry(null, e.kind, timeless ? 0 : e.time, a).hash();
+    }
+    private static boolean isRecord(Entry e) {
+        return e.kind.equals(Entry.VITALS) || e.kind.equals(Entry.TX) || e.kind.equals(Entry.WOUND) || e.kind.equals(Entry.BURN);
+    }
+
+    /**
+     * A record without a dot that says what a record with a dot says is a copy of that record: a
+     * version that drops dots held the card and the copy was taken over from it, as when a device
+     * that ran such a version updates. Shown once, as the record with the dot; voiding either is
+     * voiding both. Ids of the copies, each with the ids of the records it copies.
+     */
+    private Map<String, List<String>> copies() {
+        Map<String, List<String>> dotted = new TreeMap<>(), out = new TreeMap<>();
+        for (Entry e : entries.values()) if (e.dot != null && isRecord(e)) {
+            String k = recordKey(e);
+            if (!dotted.containsKey(k)) dotted.put(k, new ArrayList<String>());
+            dotted.get(k).add(e.id());
+        }
+        if (dotted.isEmpty()) return out;
+        for (Entry e : entries.values()) if (e.dot == null && isRecord(e)) {
+            List<String> of = dotted.get(recordKey(e));
+            if (of != null) out.put(e.id(), of);
+        }
+        return out;
+    }
+
+    private Set<String> voided() { return voided(copies()); }
+
+    private Set<String> voided(Map<String, List<String>> copies) {
         Set<String> out = new TreeSet<>();
         for (Entry e : entries.values()) if (Entry.VOID.equals(e.kind)) out.add(e.get("target"));
+        for (Map.Entry<String, List<String>> c : copies.entrySet()) if (out.contains(c.getKey())) out.addAll(c.getValue());
         return out;
     }
 
     /** Records of one kind that have not been voided, oldest first. */
     public List<Entry> live(String kind) {
-        Set<String> voided = voided();
+        Map<String, List<String>> copies = copies();
+        Set<String> voided = voided(copies);
         List<Entry> out = new ArrayList<>();
-        for (Entry e : entries.values()) if (e.kind.equals(kind) && !voided.contains(e.id())) out.add(e);
+        for (Entry e : entries.values()) if (e.kind.equals(kind) && !voided.contains(e.id()) && !copies.containsKey(e.id())) out.add(e);
         Collections.sort(out, BY_TIME);
         return out;
     }
 
     /** Every record that was voided, so a screen can show it struck through. */
     public List<Entry> voidedEntries() {
-        Set<String> voided = voided();
+        Map<String, List<String>> copies = copies();
+        Set<String> voided = voided(copies);
         List<Entry> out = new ArrayList<>();
-        for (Entry e : entries.values()) if (voided.contains(e.id())) out.add(e);
+        for (Entry e : entries.values()) if (voided.contains(e.id()) && !copies.containsKey(e.id())) out.add(e);
         return out;
     }
 
@@ -288,9 +328,11 @@ public final class Card {
 
     /** The record that voided {@code record}, the earliest if several did; null when it is in force. */
     public Entry voidOf(Entry record) {
+        Set<String> ids = new TreeSet<>(Collections.singleton(record.id()));
+        for (Map.Entry<String, List<String>> c : copies().entrySet()) if (c.getValue().contains(record.id())) ids.add(c.getKey());
         Entry first = null;
         for (Entry e : entries.values())
-            if (Entry.VOID.equals(e.kind) && e.get("target").equals(record.id()) && (first == null || BY_TIME.compare(e, first) < 0)) first = e;
+            if (Entry.VOID.equals(e.kind) && ids.contains(e.get("target")) && (first == null || BY_TIME.compare(e, first) < 0)) first = e;
         return first;
     }
 

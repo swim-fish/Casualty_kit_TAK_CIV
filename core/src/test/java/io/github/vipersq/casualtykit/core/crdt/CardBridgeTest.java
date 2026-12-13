@@ -389,6 +389,58 @@ class CardBridgeTest {
         assertTrue(CardBridge.project(mine).rev > theirs.rev, "0.6.1 accepts what is sent back");
     }
 
+    /** A card written with dots, and what a device that ran 0.6.1 holds of it after updating. */
+    static Card dotted() {
+        Card card = CardBridge.fromLegacy(legacy());
+        card = edit(card, card, A, T + 60_000, c -> {
+            c.vitals.add(new Vitals(T + 60_000).pulse(110));
+            c.treatments.add(new Treatment(T + 61_000, Tccc.March.C, "TXA", "1 g IV"));
+            c.injuries.add(new Injury("R chest", "GSW").at("FRONT", 0.6f, 0.3f));
+            Injury burn = new Injury("Head", Burns.TYPE); burn.burnPct = 2; burn.burnDepth = Tccc.BurnDepth.FULL;
+            c.injuries.add(burn);
+        });
+        return card;
+    }
+    static Card heldByAnUpdated061(Card card) { return CardBridge.fromLegacy(copy(CardBridge.project(card))); }
+
+    @Test void aRecordAnUpdated061DeviceTookOverIsNotDoubled() {
+        Card card = dotted(), there = heldByAnUpdated061(card);
+        for (Card merged : new Card[] { Card.merge(there, card), Card.merge(card, there) }) {
+            for (String kind : new String[] { Entry.VITALS, Entry.TX, Entry.WOUND, Entry.BURN })
+                assertEquals(card.live(kind).size(), merged.live(kind).size(), kind);
+            assertEquals(content(CardBridge.project(card)), content(CardBridge.project(merged)));
+            assertTrue(merged.conflictingFields().isEmpty());
+            assertTrue(merged.voidedEntries().isEmpty());
+            assertEquals("devA-CS", CardBridge.author(merged, CardBridge.entryOf(merged, new Vitals(T + 60_000).pulse(110))), "shown as the record with its author");
+        }
+        assertEquals(Card.merge(there, card), Card.merge(card, there));
+    }
+
+    @Test void removingTheTakenOverCopyRemovesTheRecordEverywhere() {
+        Card card = dotted(), there = heldByAnUpdated061(card);
+        // Removed on the updated device before the card with dots ever reached it.
+        Card removed = edit(there, there, B, T + 90_000, c -> c.vitals.removeIf(v -> v.pulse != null && v.pulse == 110));
+        Card merged = Card.merge(card, removed);
+        assertEquals(card.live(Entry.VITALS).size() - 1, merged.live(Entry.VITALS).size());
+        Entry original = null;
+        for (Entry e : card.live(Entry.VITALS)) if (e.dot != null) original = e;
+        assertNotNull(merged.voidOf(original), "the record with the dot is shown voided, by the device that removed its copy");
+        assertEquals(1, merged.voided(Entry.VITALS).size());
+        // And the other way: removed where it has its dot, the copy does not bring it back.
+        Card removedHere = edit(card, card, A, T + 95_000, c -> c.treatments.removeIf(t -> t.code.equals("TXA")));
+        Card both = Card.merge(heldByAnUpdated061(card), removedHere);
+        assertEquals(1, both.live(Entry.TX).size());
+        assertEquals(1, both.voided(Entry.TX).size());
+    }
+
+    @Test void aReassessedBurnIsNotBroughtBackByTheCopyOfTheEarlierOne() {
+        Card card = dotted(), there = heldByAnUpdated061(card);
+        Card later = edit(card, card, A, T + 120_000, c -> { for (Injury i : c.injuries) if (i.isBurn() && i.location.equals("Head")) i.burnPct = 4; });
+        Card merged = Card.merge(there, later);
+        assertEquals(1, merged.burnHeads("Head").size());
+        assertEquals("4", merged.burnHeads("Head").get(0).get("pct"));
+    }
+
     @Test void aCardOfANewerVersionIsNotReadButItsCasualtyIs() {
         String xml = CardCot.toCot(CardBridge.fromLegacy(legacy()), T, STALE);
         java.util.regex.Matcher m = java.util.regex.Pattern.compile("(<" + CardCodec.DETAIL + "[^>]*\\sv=\")(\\d+)\"").matcher(xml);
