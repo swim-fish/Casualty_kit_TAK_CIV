@@ -68,7 +68,7 @@ they save the card again.
 
 ### Merged card (`__casualtykit_crdt`, schema v2)
 
-From the version after 0.6.1 the event carries the card a second time, as a state-based CRDT, in a
+From 0.7 the event carries the card a second time, as a state-based CRDT, in a
 second detail element next to `__casualtykit`. A plugin that knows it merges it with its own card and
 ignores `__casualtykit`, which is then only what the merged card shows, written for devices and
 versions that do not know the new element. Decoding must not depend on the order of elements or
