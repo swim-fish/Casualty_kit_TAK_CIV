@@ -488,6 +488,20 @@ class Ui {
         incCard.addView(secondary(s(R.string.incident_change), () -> incidentDialog(this::showSettings)), margins(0, 6, 0, 0));
         col.addView(incCard);
 
+        // Cards an earlier version left here, which merge only once they are updated.
+        final int old = repo.oldFormatCount();
+        if (old > 0) {
+            LinearLayout conv = card(s(R.string.old_format_title));
+            conv.addView(text(s(R.string.old_format_note), 12, false, Style.MUTED));
+            conv.addView(secondary(s(R.string.old_format_button, old), () -> new AlertDialog.Builder(dialogContext())
+                    .setTitle(s(R.string.old_format_button, old))
+                    .setMessage(s(R.string.old_format_confirm))
+                    .setNegativeButton(s(R.string.cancel), null)
+                    .setPositiveButton(s(R.string.old_format_do), (d, w) -> { toast(s(R.string.old_format_done, repo.convertOldFormat())); showSettings(); })
+                    .show()), margins(0, 8, 0, 0));
+            col.addView(conv);
+        }
+
         // Clearing the device after an incident or an exercise.
         LinearLayout wipe = card(s(R.string.remove_data));
         int total = repo.store.sorted().size(), inCur = 0;

@@ -479,6 +479,12 @@
     <string name="remove_all_title">Remove all cards (%1$d)?</string>
     <string name="remove_message">Removed from this device only. This cannot be undone here. Other devices keep their copy, and a card comes back when one of them sends it again.</string>
     <string name="remove_note">Removes casualty cards from this device only. 9-line requests and other devices are not affected.</string>
+    <string name="old_format_title">OLD-FORMAT CARDS</string>
+    <string name="old_format_note">These cards come from an earlier version and are replaced whole when they change. Once updated they merge record by record.</string>
+    <string name="old_format_button">Update %1$d to the new format</string>
+    <string name="old_format_confirm">Only this device changes; nothing is sent. If some devices still run 0.6.1, records they delete will stay on the updated cards.</string>
+    <string name="old_format_do">Update</string>
+    <string name="old_format_done">Cards updated: %1$d</string>
     <string name="removed">Cards removed: %1$d</string>
     <string name="filter_incident">Incident</string>
     <string name="filter_incident_this">This incident (%1$s)</string>

@@ -62,6 +62,12 @@ class Repo implements CotServiceRemote.CotEventListener {
      * A withdrawn card stays here, and off the list and the map, so an old copy cannot bring it back.
      */
     private final Map<String, Card> cards = new HashMap<>();
+    /**
+     * Casualties whose card a newer version wrote. They are shown as that version describes them
+     * and never turned into a card here. Known for this run only: the copy kept on disk does not
+     * carry the newer card.
+     */
+    private final java.util.Set<String> newer = new java.util.HashSet<>();
     /** Cards waiting to be sent again because this device holds more than the copy it received. */
     private final Map<String, Runnable> resends = new HashMap<>();
     private static final long RESEND_DELAY_MS = 800;
@@ -122,7 +128,10 @@ class Repo implements CotServiceRemote.CotEventListener {
                         continue;
                     }
                     Casualty c = CotCodec.casualtyFromCot(xml);
-                    if (c != null) store.mergeRemote(c);
+                    if (c != null) {
+                        store.mergeRemote(c);
+                        if (CardCot.hasCard(xml)) newer.add(c.uid);
+                    }
                 }
             }
         } catch (Exception e) {
@@ -267,6 +276,34 @@ class Repo implements CotServiceRemote.CotEventListener {
         if (card.conflict(Card.WHAT_PRECEDENCE)) out.add(Card.WHAT_PRECEDENCE);
         if (card.handovers().size() > 1) out.add(Entry.HANDOVER);
         return out;
+    }
+
+    /** The casualties on this device still held as an earlier version holds them, without a card that merges. */
+    private List<Casualty> oldFormat() {
+        List<Casualty> out = new ArrayList<>();
+        for (Casualty c : store.sorted()) if (!cards.containsKey(c.uid) && !newer.contains(c.uid)) out.add(c);
+        return out;
+    }
+
+    synchronized int oldFormatCount() { return oldFormat().size(); }
+
+    /**
+     * Turn every casualty an earlier version left here into a card that merges, as editing it
+     * would. Only this device changes: nothing is sent, and another device that converts the same
+     * casualty arrives at the same card. Returns how many were converted.
+     */
+    int convertOldFormat() {
+        List<Card> done = new ArrayList<>();
+        synchronized (this) {
+            for (Casualty c : oldFormat()) {
+                Card card = CardBridge.fromLegacy(c);
+                cards.put(c.uid, card);
+                done.add(card);
+            }
+        }
+        for (Card card : done) commit(card, false);
+        Log.i(TAG, "converted " + done.size() + " casualties of an earlier version to cards");
+        return done.size();
     }
 
     /** The team the casualty was last handed over to; empty when it never was. */
@@ -548,7 +585,7 @@ class Repo implements CotServiceRemote.CotEventListener {
             Casualty c = CotCodec.casualtyFromCot(xml);
             if (c == null) return;
             // Written by a newer version: shown as it describes itself, never merged or sent on.
-            if (CardCot.hasCard(xml)) { synchronized (this) { if (cards.containsKey(c.uid)) return; } accept(c); return; }
+            if (CardCot.hasCard(xml)) { synchronized (this) { if (cards.containsKey(c.uid)) return; newer.add(c.uid); } accept(c); return; }
             Card card;
             synchronized (this) {
                 card = cards.get(c.uid);

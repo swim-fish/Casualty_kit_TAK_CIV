@@ -449,6 +449,12 @@
     <string name="remove_all_title">要移除全部 %1$d 張傷患卡嗎？</string>
     <string name="remove_message">只從這台裝置移除，無法復原。其他裝置仍有副本，再次送出時會回來。</string>
     <string name="remove_note">只從這台裝置移除傷患卡，不影響 9-Line 請求和其他裝置。</string>
+    <string name="old_format_title">舊格式傷患卡</string>
+    <string name="old_format_note">這些卡片來自舊版，有變更時會整張被取代。更新後才會逐筆合併。</string>
+    <string name="old_format_button">更新 %1$d 張為新格式</string>
+    <string name="old_format_confirm">只改這台裝置，不會送出。若還有裝置使用 0.6.1，它們刪除的紀錄在更新後的卡片上不會跟著消失。</string>
+    <string name="old_format_do">更新</string>
+    <string name="old_format_done">已更新 %1$d 張傷患卡</string>
     <string name="removed">已移除 %1$d 張傷患卡</string>
     <string name="filter_incident">事故</string>
     <string name="filter_incident_this">本事故（%1$s）</string>

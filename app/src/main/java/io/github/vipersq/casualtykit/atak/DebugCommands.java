@@ -59,6 +59,7 @@ final class DebugCommands extends BroadcastReceiver {
     @Override public void onReceive(Context context, Intent i) {
         try {
             String op = i.getStringExtra("op"), uid = i.getStringExtra("uid");
+            if ("convert".equals(op)) { Log.i(TAG, "old format before=" + repo.oldFormatCount() + " converted=" + repo.convertOldFormat()); return; }
             if (op == null || uid == null) { Log.w(TAG, "need op and uid"); return; }
             if (op.equals("withdraw")) { repo.withdraw(uid); Log.i(TAG, "withdrew " + uid); return; }
             if (op.equals("forget")) { repo.delete(uid); Log.i(TAG, "removed from this device " + uid); return; }

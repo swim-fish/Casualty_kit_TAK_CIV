@@ -38,6 +38,11 @@
   handovers with who made each. Two teams that take a casualty over at the same time both stay
   on the card, marked TO CONFIRM, until it is handed over again. Earlier versions and devices
   without the plugin do not see handovers; they are in no report.
+- Old cards: the settings list how many cards on the device are still in the format of an earlier
+  version and can update them to cards that merge. Only that device changes and nothing is sent;
+  two devices that update the same card arrive at the same one. A card is still updated by itself
+  when it is edited. After the update, an edit from 0.6.1 is merged in instead of replacing the
+  card, so a record 0.6.1 deletes stays.
 - Not done: an edit made to the remarks on a device without the plugin is not kept.
 
 ### Settings
