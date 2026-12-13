@@ -84,6 +84,20 @@ apply plugin: 'com.android.application'
 apply plugin: 'atak-takdev-plugin'
 apply from: "../gradle/typst.gradle"
 
+// takdev's getVersionName() is the short commit from `git rev-parse`. TPP builds from the source
+// zip, which has no .git, so it comes back empty and the APK reads "0.6.1 () - [5.5.0]". In that
+// case use the commit that the TPP source zip records in TPP_SOURCE_PROVENANCE.json.
+def pluginCommit = {
+    def fromGit = getVersionName()
+    if (fromGit) return fromGit
+    def provenance = rootProject.file('TPP_SOURCE_PROVENANCE.json')
+    if (provenance.isFile()) {
+        def commit = new groovy.json.JsonSlurper().parse(provenance).source_commit
+        if (commit) return commit.toString().take(8)
+    }
+    return fromGit
+}
+
 
  
 // The supportedFlavors list is an example configuration.  FMS variants can be added and defined via an 
@@ -215,9 +229,9 @@ android {
 
             // It is strongly encouraged that plugin developers do not modify the archiveBaseName, version code logic and version 
             // name logic to provide for consistency within the community.   
-            setProperty("archivesBaseName", "ATAK-Plugin-" + rootProject.name + "-" + PLUGIN_VERSION + "-" + getVersionName() + "-" + ATAK_VERSION)
+            setProperty("archivesBaseName", "ATAK-Plugin-" + rootProject.name + "-" + PLUGIN_VERSION + "-" + pluginCommit() + "-" + ATAK_VERSION)
             defaultConfig.versionCode = getVersionCode()
-            defaultConfig.versionName = PLUGIN_VERSION + " (" + getVersionName() + ") - [" + ATAK_VERSION + "]"
+            defaultConfig.versionName = PLUGIN_VERSION + " (" + pluginCommit() + ") - [" + ATAK_VERSION + "]"
         }
 
         main.java.srcDirs += ['../core/src/main/java']
