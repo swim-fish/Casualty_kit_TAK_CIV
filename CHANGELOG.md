@@ -19,7 +19,7 @@
     over a status a person set at the same time. Vitals or treatments added while the 9-line
     screen was open are kept.
   - A device that sends an old copy of a card gets the current card back, once.
-- Delete on a card now withdraws it for everyone with this version: it leaves the list and the map
+- Delete on a card is now WITHDRAW CARD and withdraws it for everyone with this version: it leaves the list and the map
   and an old copy sent later does not bring it back. Remove data in the settings still removes
   cards from this device only.
 - A marker moved without its card changing, by dragging it here or on a device without the plugin,

@@ -110,11 +110,12 @@
     <string name="mist_report">MIST REPORT</string>
     <string name="show_on_map">SHOW ON MAP</string>
     <string name="save_first">Save the card first</string>
-    <string name="delete_card">DELETE CARD FROM THIS DEVICE</string>
-    <string name="delete_title">Delete %1$s?</string>
-    <string name="delete_message">The card is withdrawn for everyone: it leaves the list and the map on every device with this version of the plugin, and an older copy sent later does not bring it back. Devices without the plugin, or with an older version, keep it until it expires. To remove it from this device only, use Remove data in the settings.</string>
+    <string name="delete_card">WITHDRAW CARD</string>
+    <string name="delete_title">Withdraw %1$s?</string>
+    <string name="delete_message">Every device removes this card. This cannot be undone.</string>
     <string name="delete">Delete</string>
-    <string name="deleted">Deleted: %1$s</string>
+    <string name="deleted">Withdrawn: %1$s</string>
+    <string name="withdraw">Withdraw</string>
 
     <!-- vitals dialog -->
     <string name="vitals_title">Vital signs (leave blank if not taken)</string>

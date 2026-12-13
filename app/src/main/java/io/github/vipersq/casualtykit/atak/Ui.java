@@ -964,7 +964,7 @@ class Ui {
                     .setTitle(s(R.string.delete_title, c.label()))
                     .setMessage(s(R.string.delete_message))
                     .setNegativeButton(s(R.string.cancel), null)
-                    .setPositiveButton(s(R.string.delete), (d, w) -> { repo.withdraw(c.uid); toast(s(R.string.deleted, c.label())); showList(); })
+                    .setPositiveButton(s(R.string.withdraw), (d, w) -> { repo.withdraw(c.uid); toast(s(R.string.deleted, c.label())); showList(); })
                     .show()), margins(0, 18, 0, 0));
         }
         startClocks();

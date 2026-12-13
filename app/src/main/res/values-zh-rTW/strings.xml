@@ -106,11 +106,12 @@
     <string name="mist_report">MIST 報告</string>
     <string name="show_on_map">在地圖上顯示</string>
     <string name="save_first">請先儲存傷患卡</string>
-    <string name="delete_card">從本機刪除傷患卡</string>
-    <string name="delete_title">要刪除 %1$s 嗎？</string>
-    <string name="delete_message">這張卡會對所有人撤回：安裝這一版外掛套件的裝置都會從清單與地圖移除，之後即使有人送出較舊的副本也不會回來。未安裝外掛套件或使用舊版的裝置會保留到過期為止。若只想從這台裝置移除，請用設定裡的「移除資料」。</string>
+    <string name="delete_card">撤回傷患卡</string>
+    <string name="delete_title">要撤回 %1$s 嗎？</string>
+    <string name="delete_message">所有裝置都會移除這張卡，無法復原。</string>
     <string name="delete">刪除</string>
-    <string name="deleted">已刪除：%1$s</string>
+    <string name="deleted">已撤回：%1$s</string>
+    <string name="withdraw">撤回</string>
 
     <!-- vitals dialog -->
     <string name="vitals_title">生命徵象（未測量請留白）</string>
