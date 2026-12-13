@@ -62,8 +62,15 @@ public class SyncE2E {
         results = new PrintWriter(new File(dir, "results.txt"), "UTF-8");
         events = new PrintWriter(new File(dir, "events.log"), "UTF-8");
         connect(a[0], a[1], Integer.parseInt(a[2]));
-        Thread.sleep(5000);   // let the server finish subscribing this connection before the first card
         say("run " + run + " connected to " + a[1] + ":" + a[2] + " as second sender (TLS client, data package certificate)");
+        if (!warmUp()) {
+            check("warm-up: the server forwards the emulator's cards to this side within 90 s", false, "");
+            say("uids of this run: " + uids);
+            say("RESULT passed=" + passed + " failed=" + failed);
+            results.close(); events.close();
+            sock.close();
+            System.exit(1);
+        }
         String[] names = { "create", "concurrentRecords", "concurrentField", "editWhileOpen", "offlineThenReconnect",
                 "nineLineAgainstPerson", "withdraw", "olderVersion", "staleCopyReplayed", "wrongClock", "markerMoved", "quietAfterConvergence", "conflictLeftForTheScreen" };
         String only = a.length > 5 ? a[5] : "";
@@ -81,6 +88,29 @@ public class SyncE2E {
         results.close(); events.close();
         sock.close();
         System.exit(failed == 0 ? 0 : 1);
+    }
+
+    /**
+     * The TLS handshake finishing does not mean the server forwards to this connection yet: right after
+     * ATAK connects, TAK Server can take more than 5 s to add the subscription, and a card sent in that
+     * gap is never forwarded here (the server does not replay it). The plugin itself can also load
+     * 20 s or more after ATAK connects, and a broadcast sent before that is dropped. So before the
+     * first scenario, have the emulator send a card of its own and wait until it arrives, resending
+     * every 10 s for up to 90 s: "new" while the emulator has not stored the card, "save" once it has.
+     * The card is then removed from the emulator; its server row goes with the run's other uids.
+     */
+    static boolean warmUp() throws Exception {
+        String uid = uid("WARM");
+        long start = now();
+        boolean ok = false;
+        for (int i = 0; i < 9 && !ok; i++) {
+            if (emuFile(uid) == null) emu("new", uid, "--es", "name", "WARM", "--ei", "pulse", "90");
+            else emu("save", uid, "--ei", "pulse", Integer.toString(90 + i));
+            ok = waitFor(10, () -> replica.containsKey(uid));
+        }
+        emu("forget", uid);
+        say("warm-up " + (ok ? "reached this side after " + (now() - start) / 1000 + " s" : "never reached this side"));
+        return ok;
     }
 
     // ------------------------------------------------------------- scenarios
