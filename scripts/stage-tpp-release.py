@@ -13,7 +13,7 @@ naming convention, drops everything else, and prints the ready-to-run
 
     # Stage from a TPP bundle (version + ATAK target auto-detected from the
     # APK filename inside the bundle):
-    python scripts/stage-tpp-release.py build/operator-release-20260530-174239.zip
+    python scripts/stage-tpp-release.py build/tpp/operator-release-20260530-174239.zip
 
     # Override anything auto-detection gets wrong:
     python scripts/stage-tpp-release.py <bundle.zip> --version 1.2.0 \
@@ -26,7 +26,7 @@ What it produces in dist/release-v<VERSION>/ (6 assets):
     security-scan-v<VERSION>.pdf                                    (from fortify_scan_results.pdf)
     sbom-v<VERSION>.cdx.json                                       (from bom.json, CycloneDX SBOM)
     dependency-check-v<VERSION>.html                               (optional; older TPP bundles only)
-    source-archive-v<VERSION>.zip                                  (from build/<repo>-source-tpp-v<VERSION>.zip, if present)
+    source-archive-v<VERSION>.zip                                  (from build/tpp/<repo>-source-tpp-v<VERSION>.zip, if present)
     provenance-v<VERSION>.json                                     (source/APK/signer SHA provenance)
 
 Exit codes: 0 = staged OK, 1 = a required bundle file was missing, 2 = script error.
@@ -222,7 +222,7 @@ def main() -> int:
     ap.add_argument("--source-zip", type=Path, default=None,
                     help="Path to the Stage-2 source archive to include as "
                          "source-archive-v<VERSION>.zip (default: "
-                         "build/<repo>-source-tpp-v<VERSION>.zip if it exists).")
+                         "build/tpp/<repo>-source-tpp-v<VERSION>.zip if it exists).")
     ap.add_argument("--out", type=Path, default=None,
                     help="Staging directory (default: dist/release-v<VERSION>/).")
     args = ap.parse_args()
@@ -257,7 +257,7 @@ def main() -> int:
     out_dir = args.out or (root / "dist" / f"release-v{version}")
 
     atak_suffix = f"-atak{det_atak}" if det_atak else ""
-    src_zip = args.source_zip or (root / "build" / f"{name}-source-tpp-v{version}{atak_suffix}.zip")
+    src_zip = args.source_zip or (root / "build" / "tpp" / f"{name}-source-tpp-v{version}{atak_suffix}.zip")
     if not src_zip.is_file():
         sys.exit("ERROR: required source archive not found; run "
                  "scripts/build-tpp-source-zip.py or pass --source-zip")

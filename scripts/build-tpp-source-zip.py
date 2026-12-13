@@ -685,8 +685,8 @@ def main() -> int:
         formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--out", type=Path, default=None,
                     help="Output zip path "
-                         "(default: build/<repo>-source-tpp-v<PLUGIN_VERSION>.zip; "
-                         "falls back to build/<repo>-source-tpp.zip when "
+                         "(default: build/tpp/<repo>-source-tpp-v<PLUGIN_VERSION>.zip; "
+                         "falls back to build/tpp/<repo>-source-tpp.zip when "
                          "PLUGIN_VERSION cannot be parsed from app/build.gradle).")
     ap.add_argument("--atak-version", default=None,
                     help="ATAK release to build against, e.g. 5.6.0; written into "
@@ -715,7 +715,7 @@ def main() -> int:
     suffix = f"-atak{atak_version}" if atak_version else ""
     default_basename = (f"{name}-source-tpp-v{version}{suffix}.zip" if version
                         else f"{name}-source-tpp{suffix}.zip")
-    out_path = args.out or (root / "build" / default_basename)
+    out_path = args.out or (root / "build" / "tpp" / default_basename)
 
     print("=== TPP submission preflight ===")
     print("Repo:        <REPO_ROOT>")

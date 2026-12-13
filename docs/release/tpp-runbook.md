@@ -25,7 +25,7 @@ the maintainer does them, or gives explicit approval for each one.
    ```
 
    `build-tpp-source-zip.py` must report `0 FAIL`. It writes
-   `build/casualtykit-source-tpp-v<VERSION>-atak<ATAK>.zip` with a single
+   `build/tpp/casualtykit-source-tpp-v<VERSION>-atak<ATAK>.zip` with a single
    root folder `casualtykit`. In the archive, `docs/TAKGOV_README.md` becomes
    `README.md` and `--atak-version` is written into `ext.ATAK_VERSION`; the
    repository keeps its own values. The
@@ -53,16 +53,17 @@ in `docs/user_manual/` other than `formatting.typ`, so keep only
 ## 2. Submit to TPP
 
 Open https://tak.gov/user_builds and upload the zip from step 1. TPP emails
-when the result bundle is ready; download it into `build/`. The bundle name
-contains the account email: do not commit it or copy it into notes.
+when the result bundle is ready; download it into `build/tpp/`. Keep every TPP
+upload and result in `build/tpp/` (gitignored with the rest of `build/`). The
+bundle name contains the account email: do not commit it or copy it into notes.
 
 If the build fails, read `build.log` in the bundle.
 
 ## 3. Stage the returned artifacts
 
 ```powershell
-python scripts/stage-tpp-release.py build/<TPP_BUNDLE>.zip `
-  --source-zip build/casualtykit-source-tpp-v<VERSION>-atak<ATAK>.zip
+python scripts/stage-tpp-release.py build/tpp/<TPP_BUNDLE>.zip `
+  --source-zip build/tpp/casualtykit-source-tpp-v<VERSION>-atak<ATAK>.zip
 ```
 
 The script writes `dist/release-v<VERSION>/`:
