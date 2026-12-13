@@ -278,6 +278,22 @@ public final class Card {
         return out;
     }
 
+    /** The voided records of one kind, oldest first. */
+    public List<Entry> voided(String kind) {
+        List<Entry> out = new ArrayList<>();
+        for (Entry e : voidedEntries()) if (e.kind.equals(kind)) out.add(e);
+        Collections.sort(out, BY_TIME);
+        return out;
+    }
+
+    /** The record that voided {@code record}, the earliest if several did; null when it is in force. */
+    public Entry voidOf(Entry record) {
+        Entry first = null;
+        for (Entry e : entries.values())
+            if (Entry.VOID.equals(e.kind) && e.get("target").equals(record.id()) && (first == null || BY_TIME.compare(e, first) < 0)) first = e;
+        return first;
+    }
+
     /** Of {@code group}, the records no other record of the group replaces. More than one means a conflict. */
     private static List<Entry> heads(List<Entry> group) {
         Set<String> replaced = new TreeSet<>();

@@ -49,20 +49,75 @@ public final class CardBridge {
     /** The vitals, treatments, wounds and burns of a casualty as records without a dot. */
     static List<Entry> recordsOf(Casualty c) {
         List<Entry> out = new ArrayList<>();
-        for (Vitals v : c.vitals) out.add(new Entry(null, Entry.VITALS, v.time, Card.attrs(
-                "pulse", str(v.pulse), "sys", str(v.systolic), "dia", str(v.diastolic), "rr", str(v.respRate),
-                "spo2", str(v.spo2), "pain", str(v.pain), "avpu", v.avpu == null ? null : v.avpu.name(), "src", v.source)));
-        for (Treatment t : c.treatments) out.add(new Entry(null, Entry.TX, t.time, Card.attrs(
-                "group", t.group.name(), "code", t.code, "detail", t.detail)));
-        for (Injury i : c.injuries) {
-            boolean on = i.onDiagram();
-            String view = on ? i.view : null, x = on ? String.format(Locale.US, "%.3f", i.x) : null, y = on ? String.format(Locale.US, "%.3f", i.y) : null;
-            if (i.isBurn()) out.add(new Entry(null, Entry.BURN, 0, Card.attrs("loc", i.location,
-                    "pct", i.burnPct >= 0 ? Burns.fmt(i.burnPct) : null, "depth", i.burnDepth == null ? null : i.burnDepth.name(),
-                    "view", view, "x", x, "y", y)));
-            else out.add(new Entry(null, Entry.WOUND, 0, Card.attrs("loc", i.location, "kind", i.type, "view", view, "x", x, "y", y)));
-        }
+        for (Vitals v : c.vitals) out.add(record(v));
+        for (Treatment t : c.treatments) out.add(record(t));
+        for (Injury i : c.injuries) out.add(record(i));
         return out;
+    }
+
+    static Entry record(Vitals v) {
+        return new Entry(null, Entry.VITALS, v.time, Card.attrs(
+                "pulse", str(v.pulse), "sys", str(v.systolic), "dia", str(v.diastolic), "rr", str(v.respRate),
+                "spo2", str(v.spo2), "pain", str(v.pain), "avpu", v.avpu == null ? null : v.avpu.name(), "src", v.source));
+    }
+
+    static Entry record(Treatment t) {
+        return new Entry(null, Entry.TX, t.time, Card.attrs("group", t.group.name(), "code", t.code, "detail", t.detail));
+    }
+
+    static Entry record(Injury i) {
+        boolean on = i.onDiagram();
+        String view = on ? i.view : null, x = on ? String.format(Locale.US, "%.3f", i.x) : null, y = on ? String.format(Locale.US, "%.3f", i.y) : null;
+        if (i.isBurn()) return new Entry(null, Entry.BURN, 0, Card.attrs("loc", i.location,
+                "pct", i.burnPct >= 0 ? Burns.fmt(i.burnPct) : null, "depth", i.burnDepth == null ? null : i.burnDepth.name(),
+                "view", view, "x", x, "y", y));
+        return new Entry(null, Entry.WOUND, 0, Card.attrs("loc", i.location, "kind", i.type, "view", view, "x", x, "y", y));
+    }
+
+    // ------------------------------------------------------- rows on a screen
+
+    /**
+     * The record of {@code card} that a row on a screen stands for, or null for a row added on the
+     * screen and not saved yet. Two devices that wrote the same thing give two records for one
+     * row; the earlier one is returned, the same on every device.
+     */
+    public static Entry entryOf(Card card, Vitals v) { return find(card, record(v)); }
+    public static Entry entryOf(Card card, Treatment t) { return find(card, record(t)); }
+    public static Entry entryOf(Card card, Injury i) { return find(card, record(i)); }
+
+    private static Entry find(Card card, Entry row) {
+        String k = key(row);
+        for (Entry e : card.live(row.kind)) if (key(e).equals(k)) return e;
+        return null;
+    }
+
+    /**
+     * The callsign of whoever wrote {@code e}; empty for no record, and for a record taken over
+     * from a version that does not say who wrote what.
+     */
+    public static String author(Card card, Entry e) { return e == null || e.dot == null ? "" : card.callsignOf(e.dot.device); }
+
+    /** A record of vitals as a screen lists it; also for a voided one, which no casualty holds. */
+    public static Vitals vitalsOf(Entry e) {
+        Vitals v = new Vitals(e.time);
+        v.pulse = integer(e, "pulse"); v.systolic = integer(e, "sys"); v.diastolic = integer(e, "dia");
+        v.respRate = integer(e, "rr"); v.spo2 = integer(e, "spo2"); v.pain = integer(e, "pain");
+        v.avpu = Card.en(Tccc.Avpu.class, e.get("avpu"), null);
+        v.source = e.attrs.get("src");
+        return v;
+    }
+
+    public static Treatment treatmentOf(Entry e) {
+        return new Treatment(e.time, Card.en(Tccc.March.class, e.get("group"), Tccc.March.OTHER), e.get("code"), e.get("detail"));
+    }
+
+    /** A wound or a burn assessment as a screen lists it. */
+    public static Injury injuryOf(Entry e) {
+        if (!e.kind.equals(Entry.BURN)) return place(new Injury(e.get("loc"), e.get("kind")), e);
+        Injury i = place(new Injury(e.get("loc"), Burns.TYPE), e);
+        i.burnPct = dbl(e.get("pct"), -1);
+        i.burnDepth = Card.en(Tccc.BurnDepth.class, e.get("depth"), null);
+        return i;
     }
 
     /**
@@ -111,24 +166,10 @@ public final class CardBridge {
         Entry tbsa = Card.latest(card.heads(Card.WHAT_TBSA));
         c.tbsaEstimate = tbsa == null ? -1 : dbl(tbsa.get("v"), -1);
 
-        for (Entry e : card.live(Entry.VITALS)) {
-            Vitals v = new Vitals(e.time);
-            v.pulse = integer(e, "pulse"); v.systolic = integer(e, "sys"); v.diastolic = integer(e, "dia");
-            v.respRate = integer(e, "rr"); v.spo2 = integer(e, "spo2"); v.pain = integer(e, "pain");
-            v.avpu = Card.en(Tccc.Avpu.class, e.get("avpu"), null);
-            v.source = e.attrs.get("src");
-            c.vitals.add(v);
-        }
-        for (Entry e : card.live(Entry.TX))
-            c.treatments.add(new Treatment(e.time, Card.en(Tccc.March.class, e.get("group"), Tccc.March.OTHER), e.get("code"), e.get("detail")));
-        for (Entry e : card.live(Entry.WOUND)) c.injuries.add(place(new Injury(e.get("loc"), e.get("kind")), e));
-        for (List<Entry> region : card.burns().values()) {
-            Entry e = Card.latest(region);
-            Injury i = place(new Injury(e.get("loc"), Burns.TYPE), e);
-            i.burnPct = dbl(e.get("pct"), -1);
-            i.burnDepth = Card.en(Tccc.BurnDepth.class, e.get("depth"), null);
-            c.injuries.add(i);
-        }
+        for (Entry e : card.live(Entry.VITALS)) c.vitals.add(vitalsOf(e));
+        for (Entry e : card.live(Entry.TX)) c.treatments.add(treatmentOf(e));
+        for (Entry e : card.live(Entry.WOUND)) c.injuries.add(injuryOf(e));
+        for (List<Entry> region : card.burns().values()) c.injuries.add(injuryOf(Card.latest(region)));
         c.rev = (int) Math.min(Integer.MAX_VALUE, card.revision());
         c.updated = card.latestTime();
         c.editor = card.lastEditor();

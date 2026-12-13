@@ -29,9 +29,12 @@
   `docs/COT-SPEC.md`). Devices without the plugin and earlier versions read the event as before.
   A card from an earlier version stays as it is until it is edited here; an edit an earlier
   version makes afterwards is taken over, except that it cannot remove records.
-- Not done: handover between teams is modelled in the core but has no screen; a voided record is
-  hidden, not shown struck through; an edit made to the remarks on a device without the plugin is
-  not kept.
+- The card shows who wrote each wound, burn, set of vitals and treatment, after the row. A record
+  taken over from an earlier version names nobody.
+- A record removed from a card stays on it struck through, with who removed it and when. It is in
+  no report and not in `__casualtykit`.
+- Not done: handover between teams is modelled in the core but has no screen; an edit made to the
+  remarks on a device without the plugin is not kept.
 
 ### Settings
 

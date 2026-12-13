@@ -5,6 +5,7 @@ import android.content.ClipData;
 import android.content.ClipboardManager;
 import android.content.Context;
 import android.content.res.Resources;
+import android.graphics.Paint;
 import android.graphics.Typeface;
 import android.text.InputType;
 import android.view.Gravity;
@@ -44,6 +45,7 @@ import io.github.vipersq.casualtykit.core.Treatment;
 import io.github.vipersq.casualtykit.core.Vitals;
 import io.github.vipersq.casualtykit.core.crdt.Card;
 import io.github.vipersq.casualtykit.core.crdt.CardBridge;
+import io.github.vipersq.casualtykit.core.crdt.Entry;
 
 /** All screens of the pane, built in code: triage board, TCCC card editor and 9-line form. */
 class Ui {
@@ -805,11 +807,14 @@ class Ui {
             for (int n = 0; n < c.injuries.size(); n++) {
                 final Injury i = c.injuries.get(n);
                 if (burnMode && !i.isBurn()) continue;
-                View row = removable(burnMode ? injuryLabel(i) : (n + 1) + ".  " + injuryLabel(i), () -> { c.injuries.remove(i); drawInj[0].run(); });
+                String who = by(seen, CardBridge.entryOf(seen, i));
+                View row = removable((burnMode ? injuryLabel(i) : (n + 1) + ".  " + injuryLabel(i)) + who, () -> { c.injuries.remove(i); drawInj[0].run(); });
                 // In the burn view a row opens the same dialog as tapping its region.
                 if (burnMode) row.setOnClickListener(v -> burnDialog(c, i.location, i.view, i.x, i.y, drawInj[0]));
                 injBox.addView(row);
             }
+            if (!burnMode) addVoided(injBox, seen, Entry.WOUND);
+            addVoided(injBox, seen, Entry.BURN);
             body.invalidate();
         };
         drawInj[0].run();
@@ -866,10 +871,11 @@ class Ui {
             if (c.vitals.isEmpty()) vitBox.addView(text(s(R.string.no_vitals_dot), 13, false, Style.MUTED));
             for (final Vitals v : c.vitals) {
                 List<String> al = repo.alerts.check(v);
-                View line = removable(shownTime(v.time) + "   " + v.summary(), () -> { c.vitals.remove(v); drawVit[0].run(); });
+                View line = removable(shownTime(v.time) + "   " + v.summary() + by(seen, CardBridge.entryOf(seen, v)), () -> { c.vitals.remove(v); drawVit[0].run(); });
                 vitBox.addView(line);
                 if (!al.isEmpty()) vitBox.addView(text(s(R.string.alert_line, join(al)), 12, true, Style.RED));
             }
+            addVoided(vitBox, seen, Entry.VITALS);
         };
         drawVit[0].run();
         vit.addView(primary(s(R.string.add_vitals), () -> vitalsDialog(v -> {
@@ -888,10 +894,11 @@ class Ui {
             if (c.treatments.isEmpty()) txBox.addView(text(s(R.string.no_treatments), 13, false, Style.MUTED));
             long now = System.currentTimeMillis();
             for (final Treatment t : c.treatments) {
-                String line = shownTime(t.time) + "   " + t.group + "  " + treatmentLabel(t);
+                String line = shownTime(t.time) + "   " + t.group + "  " + treatmentLabel(t) + by(seen, CardBridge.entryOf(seen, t));
                 txBox.addView(removable(line, () -> { c.treatments.remove(t); drawTx[0].run(); }));
                 if (t.isTourniquet()) txBox.addView(text(s(R.string.tq_on_for, elapsed(t.time, now)), 12, true, Style.AMBER));
             }
+            addVoided(txBox, seen, Entry.TX);
             // Tourniquets are also drawn on the body diagram.
             body.invalidate();
         };
@@ -979,6 +986,30 @@ class Ui {
                     .show()), margins(0, 18, 0, 0));
         }
         startClocks();
+    }
+
+    /** Who wrote a record, to put after its row; empty for a row not saved yet and for one from an older version. */
+    private String by(Card seen, Entry e) {
+        String who = CardBridge.author(seen, e);
+        return who.isEmpty() ? "" : "   \u00b7 " + who;
+    }
+
+    /**
+     * The voided records of one kind, struck through, each with who voided it and when. They are
+     * drawn from the card the screen opened on and are never part of the casualty being edited.
+     */
+    private void addVoided(LinearLayout box, Card seen, String kind) {
+        for (Entry e : seen.voided(kind)) {
+            String what;
+            if (kind.equals(Entry.VITALS)) what = shownTime(e.time) + "   " + CardBridge.vitalsOf(e).summary();
+            else if (kind.equals(Entry.TX)) { Treatment t = CardBridge.treatmentOf(e); what = shownTime(t.time) + "   " + t.group + "  " + treatmentLabel(t); }
+            else what = injuryLabel(CardBridge.injuryOf(e));
+            TextView struck = text(what + by(seen, e), 13, false, Style.MUTED);
+            struck.setPaintFlags(struck.getPaintFlags() | Paint.STRIKE_THRU_TEXT_FLAG);
+            box.addView(struck, margins(2, 6, 0, 0));
+            Entry v = seen.voidOf(e);
+            if (v != null) box.addView(text(s(R.string.voided_by, CardBridge.author(seen, v), shownTime(v.time)), 11, false, Style.MUTED), margins(2, 0, 0, 2));
+        }
     }
 
     private void addTx(Casualty c, Tccc.March group, String code, String detail, Runnable redraw) {

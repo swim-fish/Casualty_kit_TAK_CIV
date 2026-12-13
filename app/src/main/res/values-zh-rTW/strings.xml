@@ -199,6 +199,7 @@
     <string name="sync_f_responder">第一位處置者</string>
     <string name="sync_f_incident">事故</string>
     <string name="sync_f_pos">位置</string>
+    <string name="voided_by">%1$s 作廢，%2$s</string>
     <string name="sync_f_status">狀態</string>
     <string name="sync_f_precedence">後送優先等級</string>
     <string name="in_request">已列入後送請求 %1$s</string>

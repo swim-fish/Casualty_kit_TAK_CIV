@@ -210,4 +210,71 @@ class CardBridgeTest {
         assertEquals(Tccc.Status.DECEASED, CardBridge.project(card).status);
         assertTrue(old.isSupersededBy(CardBridge.project(card)), "the older version accepts the card back");
     }
+
+    // ------------------------------------------------ who wrote a row, and voided rows
+
+    @Test void aRowSaysWhoWroteItOnceItIsSaved() {
+        Card card = CardBridge.fromLegacy(legacy());
+        Casualty shown = CardBridge.project(card);
+        // Taken over from an older version: a record, but nobody to name.
+        Entry old = CardBridge.entryOf(card, shown.vitals.get(0));
+        assertNotNull(old);
+        assertEquals("", CardBridge.author(card, old));
+        // Added on the screen, not saved: no record yet.
+        Vitals fresh = new Vitals(T + 1000).pulse(101);
+        shown.vitals.add(fresh);
+        assertNull(CardBridge.entryOf(card, fresh));
+        assertEquals("", CardBridge.author(card, null));
+        Card saved = card.copy();
+        CardBridge.applyEdit(saved, card, shown, A, "MEDIC-A", T + 2000);
+        Casualty after = CardBridge.project(saved);
+        assertEquals("MEDIC-A", CardBridge.author(saved, CardBridge.entryOf(saved, after.vitals.get(1))));
+        assertEquals("", CardBridge.author(saved, CardBridge.entryOf(saved, after.vitals.get(0))));
+        Treatment tx = new Treatment(T + 3000, Tccc.March.C, Treatment.TXA, "1 g");
+        Injury wound = new Injury("R arm", "LAC");
+        after.treatments.add(tx); after.injuries.add(wound);
+        Card again = saved.copy();
+        CardBridge.applyEdit(again, saved, after, B, "MEDIC-B", T + 4000);
+        assertEquals("MEDIC-B", CardBridge.author(again, CardBridge.entryOf(again, tx)));
+        assertEquals("MEDIC-B", CardBridge.author(again, CardBridge.entryOf(again, wound)));
+    }
+
+    @Test void theSameRowFromTwoDevicesNamesTheSameAuthorEverywhere() {
+        Card base = CardBridge.fromLegacy(legacy());
+        Casualty shown = CardBridge.project(base);
+        shown.vitals.add(new Vitals(T + 1000).pulse(99));
+        Card a = base.copy(), b = base.copy();
+        CardBridge.applyEdit(a, base, shown, A, "MEDIC-A", T + 2000);
+        CardBridge.applyEdit(b, base, shown, B, "MEDIC-B", T + 2000);
+        Card ab = Card.merge(a, b), ba = Card.merge(b, a);
+        Vitals row = shown.vitals.get(1);
+        assertEquals(CardBridge.author(ab, CardBridge.entryOf(ab, row)), CardBridge.author(ba, CardBridge.entryOf(ba, row)));
+        assertFalse(CardBridge.author(ab, CardBridge.entryOf(ab, row)).isEmpty());
+    }
+
+    @Test void aVoidedRecordIsListedWithWhoVoidedItAndStaysOutOfTheCasualty() {
+        Card card = CardBridge.fromLegacy(legacy());
+        Casualty shown = CardBridge.project(card);
+        shown.vitals.clear(); shown.treatments.clear();
+        Card saved = card.copy();
+        CardBridge.applyEdit(saved, card, shown, A, "MEDIC-A", T + 5000);
+        assertEquals(1, saved.voided(Entry.VITALS).size());
+        assertEquals(1, saved.voided(Entry.TX).size());
+        assertTrue(saved.voided(Entry.WOUND).isEmpty());
+        Entry gone = saved.voided(Entry.VITALS).get(0);
+        assertEquals(Integer.valueOf(118), CardBridge.vitalsOf(gone).pulse);
+        assertEquals(Treatment.TQ_EXTREMITY, CardBridge.treatmentOf(saved.voided(Entry.TX).get(0)).code);
+        Entry by = saved.voidOf(gone);
+        assertEquals("MEDIC-A", CardBridge.author(saved, by));
+        assertEquals(T + 5000, by.time);
+        assertNull(saved.voidOf(saved.live(Entry.WOUND).get(0)));
+        Casualty after = CardBridge.project(saved);
+        assertTrue(after.vitals.isEmpty());
+        assertTrue(after.treatments.isEmpty());
+        // Neither the older element nor the reports carry it.
+        Casualty older = CotCodec.casualtyFromCot(CardCot.toCot(saved, T + 6000, STALE));
+        assertTrue(older.vitals.isEmpty());
+        assertTrue(older.treatments.isEmpty());
+        assertFalse(io.github.vipersq.casualtykit.core.Readout.mist(after).contains("118"));
+    }
 }
