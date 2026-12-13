@@ -301,4 +301,101 @@ class CardBridgeTest {
         assertEquals(1, back.handovers().size());
         assertEquals("ROLE2", back.handovers().get(0).get("to"));
     }
+
+    static Casualty another(String uid) { Casualty c = copy(legacy()); c.uid = uid; return c; }
+
+    @Test void onlyCasualtiesWithoutACardAndNotWrittenByANewerVersionAreConverted() {
+        java.util.List<Casualty> stored = java.util.Arrays.asList(another("CASKIT-a"), another("CASKIT-b"), another("CASKIT-c"), another("CASKIT-d"));
+        java.util.List<Casualty> old = CardBridge.oldFormat(stored, java.util.Collections.singleton("CASKIT-b"), java.util.Collections.singleton("CASKIT-d"));
+        assertEquals(2, old.size());
+        assertEquals("CASKIT-a", old.get(0).uid);
+        assertEquals("CASKIT-c", old.get(1).uid);
+        assertTrue(CardBridge.oldFormat(stored, new java.util.HashSet<String>(java.util.Arrays.asList("CASKIT-a", "CASKIT-b", "CASKIT-c")),
+                java.util.Collections.singleton("CASKIT-d")).isEmpty(), "converting again finds nothing left");
+    }
+
+    @Test void convertingKeepsEverythingButPutsBurnsInRegionOrder() {
+        Casualty old = legacy();
+        old.injuries.clear();
+        old.injuries.add(new Injury("L thigh", "GSW").at("FRONT", 0.412f, 0.633f));
+        old.injuries.add(new Injury("Chest", "BLAST"));
+        Injury r = new Injury("R forearm", Burns.TYPE); r.burnPct = 1.5; r.burnDepth = Tccc.BurnDepth.PARTIAL;
+        Injury h = new Injury("Head", Burns.TYPE); h.burnPct = 3.5; h.burnDepth = Tccc.BurnDepth.FULL;
+        old.injuries.add(r); old.injuries.add(h);
+        Card card = CardBridge.fromLegacy(old);
+
+        // The two known differences of a conversion: burns follow the region name, and the
+        // revision goes up so that an earlier version accepts what is sent back.
+        Casualty expected = copy(old);
+        Injury rr = expected.injuries.remove(2);
+        expected.injuries.add(rr);
+        assertEquals(content(expected), content(CardBridge.project(card)));
+        assertTrue(CardBridge.project(card).rev > old.rev);
+        assertEquals("", CardBridge.project(card).editor, "a conversion is nobody's edit");
+
+        // The same on every device, and stable through the event.
+        assertEquals(card, CardBridge.fromLegacy(copy(old)));
+        assertEquals(card, CardCot.fromCot(CardCot.toCot(card, T, STALE)));
+        assertTrue(card.conflictingFields().isEmpty());
+        // An earlier version sending back what the card shows adds nothing; only the revision
+        // goes up again, so that the earlier version accepts the card's next event.
+        Card echoed = card.copy();
+        CardBridge.absorb(echoed, CardBridge.project(card));
+        assertEquals(content(CardBridge.project(card)), content(CardBridge.project(echoed)));
+        assertTrue(echoed.conflictingFields().isEmpty());
+    }
+
+    /**
+     * edit-from-0.6.1.cot is the event the released 0.6.1 sent after its precedence was changed on
+     * its screen, in the end-to-end run against TAK Server. The card below is the one it had
+     * received, rebuilt as that run built it.
+     */
+    @Test void anEditTheReleased061SentIsTakenInWithoutLosingAnything() throws Exception {
+        String xml;
+        try (java.io.InputStream in = CardBridgeTest.class.getResourceAsStream("edit-from-0.6.1.cot")) {
+            xml = new String(in.readAllBytes(), java.nio.charset.StandardCharsets.UTF_8);
+        }
+        String uid = "CASKIT-E2E-KTNR-S16", me = "probeB";
+        long t = 1797164972531L;
+        Casualty start = new Casualty();
+        start.uid = uid; start.lat = 25.0478; start.lon = 121.5170; start.name = "OLDPEER"; start.unit = "1-BN";
+        Card card = new Card(uid);
+        CardBridge.applyEdit(card, new Card(uid), start, me, "PROBE-B", t);
+        card.add(me, t + 1, Entry.VITALS, Card.attrs("pulse", "101"));
+        Entry wrong = card.add(me, t + 2, Entry.VITALS, Card.attrs("pulse", "999"));
+        card.voidEntry(me, t + 3, wrong.id(), "removed");
+        card.add(me, t + 4, Entry.TX, Card.attrs("group", "M", "code", "TQ_EXTREMITY", "detail", "L leg"));
+        card.handOver(me, t + 5, "ROLE2", "LZ BLUE", card);
+        Card other = card.copy();
+        other.set("probeC", t + 6, CardBridge.BLOOD, "B+");
+        card.set(me, t + 6, CardBridge.BLOOD, "A+");
+        card = Card.merge(card, other);
+        card.add(me, 1797164981864L, Entry.VITALS, Card.attrs("pulse", "102"));
+
+        assertFalse(CardCot.hasCard(xml), "0.6.1 sends the old format only");
+        Casualty theirs = CotCodec.casualtyFromCot(xml);
+        assertEquals(Tccc.Precedence.PRIORITY, theirs.precedence);
+        assertTrue(theirs.rev > CardBridge.project(card).rev);
+        java.util.List<String> conflicts = card.conflictingFields();
+
+        Card mine = card.copy();
+        assertTrue(CardBridge.absorb(mine, theirs));
+        assertEquals(2, mine.live(Entry.VITALS).size());
+        assertEquals(1, mine.live(Entry.TX).size());
+        assertEquals(1, mine.voided(Entry.VITALS).size());
+        assertEquals(1, mine.handovers().size());
+        assertEquals(content(theirs), content(CardBridge.project(mine)));
+        assertEquals(conflicts, mine.conflictingFields(), "its whole-card copy settles nothing and asks nothing new");
+        assertTrue(CardBridge.project(mine).rev > theirs.rev, "0.6.1 accepts what is sent back");
+    }
+
+    @Test void aCardOfANewerVersionIsNotReadButItsCasualtyIs() {
+        String xml = CardCot.toCot(CardBridge.fromLegacy(legacy()), T, STALE);
+        java.util.regex.Matcher m = java.util.regex.Pattern.compile("(<" + CardCodec.DETAIL + "[^>]*\\sv=\")(\\d+)\"").matcher(xml);
+        assertTrue(m.find());
+        String newer = xml.substring(0, m.start(2)) + (Integer.parseInt(m.group(2)) + 1) + xml.substring(m.end(2));
+        assertNull(CardCot.fromCot(newer), "a newer card is not guessed at");
+        assertTrue(CardCot.hasCard(newer), "but it is known to be there, so it is not converted");
+        assertEquals("LIN", CotCodec.casualtyFromCot(newer).name);
+    }
 }

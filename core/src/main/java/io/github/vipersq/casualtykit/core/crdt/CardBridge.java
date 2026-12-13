@@ -264,6 +264,16 @@ public final class CardBridge {
     }
 
     /**
+     * The stored casualties still held as an earlier version holds them: those without a card that
+     * merges ({@code withCard}) and not written by a newer version ({@code newer}), in the order given.
+     */
+    public static List<Casualty> oldFormat(Iterable<Casualty> stored, java.util.Set<String> withCard, java.util.Set<String> newer) {
+        List<Casualty> out = new ArrayList<>();
+        for (Casualty c : stored) if (!withCard.contains(c.uid) && !newer.contains(c.uid)) out.add(c);
+        return out;
+    }
+
+    /**
      * Record that the marker of {@code card} was found at another place than the card says: a move
      * made on a device without the plugin. Timed just after everything the card knows, so every
      * device that sees the same event records the same thing. Returns true when recorded.

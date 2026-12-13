@@ -52,18 +52,23 @@ public class SyncE2E {
     static final Map<String, Card> replica = new HashMap<>();          // what this side has merged, by uid
     static final Map<String, List<String>> received = new HashMap<>(); // every event received, by uid
     static final List<String> uids = new ArrayList<>();
-    static final String run = Long.toString(System.currentTimeMillis() % 1_000_000, 36).toUpperCase();
+    /** Set -De2e.run to go on with the cards of an earlier run, as afterUpgradeFromOlder does. */
+    static final String run = System.getProperty("e2e.run", Long.toString(System.currentTimeMillis() % 1_000_000, 36).toUpperCase());
+    static File outDir;
     static int passed, failed;
 
     public static void main(String[] a) throws Exception {
         File dir = new File(a[4]);
         dir.mkdirs();
+        outDir = dir;
         adb = a[3];
         results = new PrintWriter(new File(dir, "results.txt"), "UTF-8");
         events = new PrintWriter(new File(dir, "events.log"), "UTF-8");
         connect(a[0], a[1], Integer.parseInt(a[2]));
         say("run " + run + " connected to " + a[1] + ":" + a[2] + " as second sender (TLS client, data package certificate)");
-        if (!warmUp()) {
+        String only = a.length > 5 ? a[5] : "";
+        // The earlier version on the emulator takes no debug commands, so it cannot warm up.
+        if (!only.equals("toRealOlderVersion") && !warmUp()) {
             check("warm-up: the server forwards the emulator's cards to this side within 90 s", false, "");
             say("uids of this run: " + uids);
             say("RESULT passed=" + passed + " failed=" + failed);
@@ -72,11 +77,11 @@ public class SyncE2E {
             System.exit(1);
         }
         String[] names = { "create", "concurrentRecords", "concurrentField", "editWhileOpen", "offlineThenReconnect",
-                "nineLineAgainstPerson", "withdraw", "olderVersion", "staleCopyReplayed", "wrongClock", "markerMoved", "quietAfterConvergence", "handover", "conflictLeftForTheScreen" };
-        String only = a.length > 5 ? a[5] : "";
+                "nineLineAgainstPerson", "withdraw", "olderVersion", "staleCopyReplayed", "wrongClock", "markerMoved", "quietAfterConvergence", "handover", "convertOnDevice", "conflictLeftForTheScreen", "toRealOlderVersion", "afterUpgradeFromOlder" };
+        java.util.Set<String> askedOnly = new java.util.HashSet<>(java.util.Arrays.asList("conflictLeftForTheScreen", "toRealOlderVersion", "afterUpgradeFromOlder"));
         for (String n : names) {
             if (!only.isEmpty() && !only.contains(n)) continue;
-            if (only.isEmpty() && n.equals("conflictLeftForTheScreen")) continue;   // only when asked for
+            if (only.isEmpty() && askedOnly.contains(n)) continue;   // only when asked for
             try {
                 SyncE2E.class.getDeclaredMethod(n).invoke(null);
             } catch (java.lang.reflect.InvocationTargetException e) {
@@ -319,6 +324,177 @@ public class SyncE2E {
         check("S14 the chain of four handovers is kept", emuCard(uid).live(Entry.HANDOVER).size() == 4, String.valueOf(emuCard(uid).live(Entry.HANDOVER).size()));
         check("S14 an earlier version reads the card as before", legacyOf(uid) != null && legacyOf(uid).name.equals("SEED"), "");
         converged("S14 after settling", uid);
+    }
+
+    /** A casualty as a version without merging holds and sends it. */
+    static Casualty older(String uid, String name, int pulse) {
+        Casualty c = new Casualty();
+        c.uid = uid; c.rev = 2; c.updated = now(); c.editor = "OLD-1";
+        c.lat = 25.0340; c.lon = 121.5645; c.name = name; c.bloodType = "A-";
+        c.vitals.add(new Vitals(now() - 60_000).pulse(pulse));
+        return c;
+    }
+
+    /** The event of a card written by a version newer than this one: the same, with a higher card version. */
+    static String newerVersion(Card card) {
+        String xml = CardCot.toCot(card, now(), STALE);
+        Matcher m = Pattern.compile("(<__casualtykit_crdt[^>]*\\sv=\")(\\d+)\"").matcher(xml);
+        if (!m.find()) throw new IllegalStateException("no card version in " + xml);
+        return xml.substring(0, m.start(2)) + (Integer.parseInt(m.group(2)) + 1) + xml.substring(m.end(2));
+    }
+
+    static int eventsFor(String... ids) {
+        int n = 0;
+        synchronized (received) { for (String id : ids) { List<String> l = received.get(id); n += l == null ? 0 : l.size(); } }
+        return n;
+    }
+
+    /** The settings' "update to the new format", run on this run's casualties only. */
+    static void convertOnDevice() throws Exception {
+        String a = uid("S15A"), b = uid("S15B"), n = uid("S15N");
+        String ax = CotCodec.toCot(older(a, "CONV A", 71), now(), STALE), bx = CotCodec.toCot(older(b, "CONV B", 72), now(), STALE);
+        Card newer = CardBridge.fromLegacy(older(n, "NEWER", 73));
+        newer.add("probeN", now(), Entry.VITALS, Card.attrs("pulse", "74"));
+        raw(ax); raw(bx); raw(newerVersion(newer));
+        check("S15 two casualties of an earlier version and one of a newer version are stored as they came",
+                waitFor(15, () -> emuFile(a) != null && emuCard(a) == null && emuFile(b) != null && emuCard(b) == null
+                        && emuFile(n) != null && emuCard(n) == null), "");
+        int before = eventsFor(a, b, n);
+        emu("convert", "CASKIT-E2E-" + run + "-S15");
+        check("S15 the earlier version's casualties become cards", waitFor(10, () -> emuCard(a) != null && emuCard(b) != null), "");
+        check("S15 each is the card any other device converting it gets",
+                emuCard(a).equals(CardBridge.fromLegacy(CotCodec.casualtyFromCot(ax))) && emuCard(b).equals(CardBridge.fromLegacy(CotCodec.casualtyFromCot(bx))), describe(emuCard(a)));
+        check("S15 nothing on them changed", CardBridge.project(emuCard(a)).name.equals("CONV A") && vitals(emuCard(a)) == 1
+                && CardBridge.project(emuCard(b)).bloodType.equals("A-"), describe(emuCard(a)));
+        Casualty nOnEmu = CotCodec.casualtyFromCot(emuFile(n));
+        check("S15 the newer version's casualty is left alone", emuCard(n) == null && nOnEmu != null && nOnEmu.name.equals("NEWER"), "");
+        Thread.sleep(10_000);
+        check("S15 converting sends nothing (10 s)", eventsFor(a, b, n) == before, "events before=" + before + " after=" + eventsFor(a, b, n));
+
+        // This side converts A the same way and edits it as a card.
+        Card mine = CardBridge.fromLegacy(CotCodec.casualtyFromCot(ax));
+        mine.add(ME, now(), Entry.VITALS, Card.attrs("pulse", "81"));
+        send(mine);
+        check("S15 a card edit of a converted casualty merges", waitFor(20, () -> vitals(emuCard(a)) == 2 && emuCard(a).conflictingFields().isEmpty()), describe(emuCard(a)));
+        emu("save", a, "--ei", "pulse", "82");
+        converged("S15A", a);
+        // The earlier version edits its copy of B and sends it.
+        Casualty ob = CotCodec.casualtyFromCot(bx);
+        ob.vitals.add(new Vitals(now()).pulse(91)); ob.allergies = "latex";
+        ob.touch(now(), "OLD-1");
+        raw(CotCodec.toCot(ob, now(), STALE));
+        check("S15 an earlier version's edit of a converted casualty is taken in, nothing to confirm", waitFor(20, () -> {
+            Card c = emuCard(b);
+            return vitals(c) == 2 && CardBridge.project(c).allergies.equals("latex") && c.conflictingFields().isEmpty();
+        }), describe(emuCard(b)));
+        check("S15 and sent on as a card the earlier version accepts", waitFor(15, () -> replica.containsKey(b) && vitals(replica.get(b)) == 2
+                && ob.isSupersededBy(legacyOf(b))), "second=" + describe(replica.get(b)));
+        converged("S15B", b);
+    }
+
+    /** What a screen shows of a casualty: its old-format event without the revision bookkeeping. */
+    static String content(Casualty c) {
+        Casualty x = CotCodec.casualtyFromCot(CotCodec.toCot(c, 1000, 1000));
+        x.rev = 0; x.updated = 0; x.editor = "";
+        return CotCodec.toCot(x, 1000, 1000);
+    }
+    static void save(String name, String text) throws Exception { Files.write(new File(outDir, name).toPath(), text.getBytes(StandardCharsets.UTF_8)); }
+    static String load(String name) throws Exception { return new String(Files.readAllBytes(new File(outDir, name).toPath()), StandardCharsets.UTF_8); }
+    /** The last event received for a card that carries no card: one an earlier version sent. */
+    static String lastOlderEvent(String uid) {
+        synchronized (received) {
+            List<String> l = received.get(uid);
+            if (l != null) for (int i = l.size() - 1; i >= 0; i--) if (!CardCot.hasCard(l.get(i))) return l.get(i);
+            return null;
+        }
+    }
+
+    /**
+     * Run with the released earlier version (0.6.1) on the emulator instead of this one. It takes no
+     * debug commands: this side sends, the file it stores is read back, and its one edit is made by
+     * hand on its screen while this waits (up to 10 min). Leaves S16-card.cot and the earlier
+     * version's own event real-older-edit.cot in the out dir for afterUpgradeFromOlder.
+     */
+    static void toRealOlderVersion() throws Exception {
+        String uid = uid("S16");
+        long t = now();
+        Casualty start = new Casualty();
+        start.uid = uid; start.lat = 25.0478; start.lon = 121.5170; start.name = "OLDPEER"; start.unit = "1-BN";
+        Card card = new Card(uid);
+        CardBridge.applyEdit(card, new Card(uid), start, ME, ME_CS, t);
+        card.add(ME, t + 1, Entry.VITALS, Card.attrs("pulse", "101"));
+        Entry wrong = card.add(ME, t + 2, Entry.VITALS, Card.attrs("pulse", "999"));
+        card.voidEntry(ME, t + 3, wrong.id(), "removed");
+        card.add(ME, t + 4, Entry.TX, Card.attrs("group", "M", "code", "TQ_EXTREMITY", "detail", "L leg"));
+        card.handOver(ME, t + 5, "ROLE2", "LZ BLUE", card);
+        Card other = card.copy();
+        other.set("probeC", t + 6, CardBridge.BLOOD, "B+");
+        card.set(ME, t + 6, CardBridge.BLOOD, "A+");
+        card = Card.merge(card, other);
+        send(card);
+        final Card sent = card;
+        check("S16 the earlier version stores the casualty as this version shows it, without the card",
+                waitFor(30, () -> emuFile(uid) != null && !CardCot.hasCard(emuFile(uid))
+                        && content(CotCodec.casualtyFromCot(emuFile(uid))).equals(content(CardBridge.project(sent)))),
+                emuFile(uid) == null ? "no file" : "stored: " + content(CotCodec.casualtyFromCot(emuFile(uid))) + " | shown here: " + content(CardBridge.project(sent)));
+        check("S16 the withdrawn record and the handover stay out of it", emuFile(uid) != null && CotCodec.casualtyFromCot(emuFile(uid)).vitals.size() == 1, "");
+
+        card.add(ME, now(), Entry.VITALS, Card.attrs("pulse", "102"));
+        send(card);
+        check("S16 the earlier version takes the next card event too", waitFor(20, () -> CotCodec.casualtyFromCot(emuFile(uid)).vitals.size() == 2), "");
+        check("S16 the earlier version is still running", !sh(adb(), "shell", "pidof", "com.atakmap.app.civ").trim().isEmpty(), "");
+
+        int before = received.containsKey(uid) ? received.get(uid).size() : 0;
+        say("WAITING up to 10 min: on the emulator, open casualty OLDPEER in CasualtyKit, change one thing and save.");
+        boolean got = waitFor(600, () -> received.containsKey(uid) && received.get(uid).size() > before && lastOlderEvent(uid) != null);
+        check("S16 an edit on the earlier version reaches this side", got, "");
+        if (!got) return;
+        String older = lastOlderEvent(uid);
+        save("real-older-edit.cot", older);
+        Casualty theirs = CotCodec.casualtyFromCot(older);
+        Casualty shown = CardBridge.project(replica.get(uid));
+        check("S16 it is the old format with a higher revision", !CardCot.hasCard(older) && theirs.rev > shown.rev, "rev " + theirs.rev + " vs " + shown.rev);
+        say("the earlier version changed: " + content(theirs));
+
+        Card mine = replica.get(uid).copy();
+        List<String> conflictsBefore = mine.conflictingFields();
+        CardBridge.absorb(mine, theirs);
+        check("S16 taking it in keeps every record, the withdrawal and the handover",
+                vitals(mine) == 2 && mine.live(Entry.TX).size() == 1 && mine.handovers().size() == 1 && mine.voided(Entry.VITALS).size() == 1, describe(mine));
+        check("S16 and shows what the earlier version showed after its edit", content(CardBridge.project(mine)).equals(content(theirs)),
+                "here: " + content(CardBridge.project(mine)));
+        check("S16 with nothing new to confirm", mine.conflictingFields().equals(conflictsBefore), mine.conflictingFields() + " before " + conflictsBefore);
+        send(mine);
+        check("S16 the earlier version accepts what comes back", waitFor(20, () -> {
+            Casualty c = CotCodec.casualtyFromCot(emuFile(uid));
+            return c.rev > theirs.rev && content(c).equals(content(CardBridge.project(replica.get(uid))));
+        }), "");
+        save("S16-card.cot", CardCot.toCot(replica.get(uid), now(), STALE));
+    }
+
+    /**
+     * Run after toRealOlderVersion, with this version installed again over what the earlier one
+     * stored, and -De2e.run set to that run.
+     */
+    static void afterUpgradeFromOlder() throws Exception {
+        String uid = uid("S16");
+        Card ours = CardCot.fromCot(load("S16-card.cot"));
+        synchronized (replica) { replica.put(uid, ours); }
+        String file = emuFile(uid);
+        check("S16 after the upgrade the casualty is still as the earlier version stored it", file != null && emuCard(uid) == null
+                && content(CotCodec.casualtyFromCot(file)).equals(content(CardBridge.project(ours))), file == null ? "no file" : "");
+        if (file == null) return;
+        emu("convert", uid);
+        check("S16 updating it to the new format makes the card any device would", waitFor(10, () -> emuCard(uid) != null)
+                && emuCard(uid).equals(CardBridge.fromLegacy(CotCodec.casualtyFromCot(file))), describe(emuCard(uid)));
+        send(ours);
+        check("S16 this side's card merges into it without doubling a record", waitFor(20, () -> {
+            Card c = emuCard(uid);
+            return vitals(c) == vitals(ours) && c.live(Entry.TX).size() == 1 && c.handovers().size() == 1;
+        }), "emulator: " + describe(emuCard(uid)) + " | ours: " + describe(ours));
+        check("S16 nothing new to confirm", emuCard(uid).conflictingFields().equals(ours.conflictingFields()),
+                emuCard(uid).conflictingFields() + " vs " + ours.conflictingFields());
+        converged("S16 after the upgrade", uid);
     }
 
     /** Leaves a card with two blood types and two statuses, to look at on the emulator's screen. */

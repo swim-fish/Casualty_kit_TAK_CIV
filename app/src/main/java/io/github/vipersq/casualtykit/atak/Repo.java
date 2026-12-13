@@ -280,9 +280,7 @@ class Repo implements CotServiceRemote.CotEventListener {
 
     /** The casualties on this device still held as an earlier version holds them, without a card that merges. */
     private List<Casualty> oldFormat() {
-        List<Casualty> out = new ArrayList<>();
-        for (Casualty c : store.sorted()) if (!cards.containsKey(c.uid) && !newer.contains(c.uid)) out.add(c);
-        return out;
+        return CardBridge.oldFormat(store.sorted(), cards.keySet(), newer);
     }
 
     synchronized int oldFormatCount() { return oldFormat().size(); }
@@ -292,10 +290,14 @@ class Repo implements CotServiceRemote.CotEventListener {
      * would. Only this device changes: nothing is sent, and another device that converts the same
      * casualty arrives at the same card. Returns how many were converted.
      */
-    int convertOldFormat() {
+    int convertOldFormat() { return convertOldFormat(""); }
+
+    /** As {@link #convertOldFormat()}, for the casualties whose uid starts with {@code prefix} only. */
+    int convertOldFormat(String prefix) {
         List<Card> done = new ArrayList<>();
         synchronized (this) {
             for (Casualty c : oldFormat()) {
+                if (!c.uid.startsWith(prefix)) continue;
                 Card card = CardBridge.fromLegacy(c);
                 cards.put(c.uid, card);
                 done.add(card);
