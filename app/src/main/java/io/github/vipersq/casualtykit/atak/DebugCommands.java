@@ -64,6 +64,12 @@ final class DebugCommands extends BroadcastReceiver {
             if (op.equals("forget")) { repo.delete(uid); Log.i(TAG, "removed from this device " + uid); return; }
             if (op.equals("requested")) { repo.markRequested(uid); Log.i(TAG, "marked requested " + uid); return; }
             if (op.equals("released")) { repo.markReleased(uid); Log.i(TAG, "marked released " + uid); return; }
+            if (op.equals("handover")) {
+                String at = i.getStringExtra("at");
+                boolean ok = repo.handOver(uid, i.getStringExtra("to"), at == null ? "" : at, repo.snapshot(uid));
+                Log.i(TAG, "handed over " + uid + " sent=" + ok);
+                return;
+            }
             if (op.equals("open")) {
                 Casualty stored = repo.store.get(uid);
                 if (stored == null) { Log.w(TAG, "no card " + uid); return; }

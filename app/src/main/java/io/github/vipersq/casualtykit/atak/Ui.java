@@ -625,6 +625,8 @@ class Ui {
 
         List<String> al = repo.alerts.check(v);
         if (!al.isEmpty() && isOpen(c)) body.addView(text(s(R.string.alert_line, join(al)), 13, true, Style.RED));
+        String handedTo = repo.handedTo(c.uid);
+        if (!handedTo.isEmpty()) body.addView(text(s(R.string.handover_to, handedTo), 12, false, Style.MUTED));
         if (!repo.conflicts(c.uid).isEmpty()) body.addView(text(s(R.string.sync_conflict_chip), 13, true, Style.AMBER));
         row.addView(body, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1));
 
@@ -667,6 +669,12 @@ class Ui {
             try { pr.add(precedences[Tccc.Precedence.valueOf(v).ordinal()]); } catch (RuntimeException e) { pr.add(v); }
         if (!st.isEmpty()) out.add(s(R.string.sync_conflict_line, s(R.string.sync_f_status), join(st, "  /  ")));
         if (!pr.isEmpty()) out.add(s(R.string.sync_conflict_line, s(R.string.sync_f_precedence), join(pr, "  /  ")));
+        List<Entry> taken = seen.handovers();
+        if (taken.size() > 1) {
+            List<String> teams = new ArrayList<>();
+            for (Entry e : taken) teams.add(e.get("to"));
+            out.add(s(R.string.sync_conflict_line, s(R.string.sync_f_handover), join(teams, "  /  ")));
+        }
         return out;
     }
 
@@ -722,6 +730,7 @@ class Ui {
             LinearLayout warn = card(s(R.string.sync_conflict_title));
             for (String line : unsettled) warn.addView(text(line, 14, true, Style.AMBER));
             warn.addView(text(s(R.string.sync_conflict_hint), 12, false, Style.MUTED));
+            if (seen.handovers().size() > 1) warn.addView(text(s(R.string.handover_conflict_hint), 12, false, Style.MUTED));
             col.addView(warn);
         }
 
@@ -941,6 +950,39 @@ class Ui {
             });
         }));
         col.addView(tx);
+
+        // --- handover: sent at once, not with the rest of the card, so a card has to exist first
+        if (!isNew) {
+            LinearLayout ho = card(s(R.string.section_handover));
+            final LinearLayout hoBox = column();
+            ho.addView(hoBox);
+            final Card[] shown = { seen };
+            final Runnable[] drawHo = new Runnable[1];
+            drawHo[0] = () -> {
+                hoBox.removeAllViews();
+                List<Entry> inForce = shown[0].handovers();
+                if (inForce.isEmpty()) hoBox.addView(text(s(R.string.handover_none), 13, false, Style.MUTED));
+                if (inForce.size() > 1) hoBox.addView(text(s(R.string.handover_conflict), 13, true, Style.AMBER));
+                // Every handover in order, so the chain of teams can be read; the ones replaced are dimmed.
+                for (Entry e : shown[0].live(Entry.HANDOVER)) {
+                    boolean now = inForce.contains(e);
+                    String to = e.get("at").isEmpty() ? s(R.string.handover_to, e.get("to")) : s(R.string.handover_to_at, e.get("to"), e.get("at"));
+                    hoBox.addView(text(to, now ? 14 : 12, now, now ? Style.TEXT : Style.MUTED), margins(2, 4, 0, 0));
+                    hoBox.addView(text(s(R.string.handover_by, CardBridge.author(shown[0], e), shownTime(e.time)), 11, false, Style.MUTED), margins(2, 0, 0, 2));
+                }
+            };
+            drawHo[0].run();
+            ho.addView(secondary(s(R.string.handover_button), () -> form(s(R.string.handover_title, c.label()),
+                    new String[] { s(R.string.hint_handover_to), s(R.string.hint_handover_at) }, new int[] { CAPS, TEXT }, v -> {
+                        if (v[0].isEmpty()) { toast(s(R.string.handover_need_team)); return; }
+                        boolean ok = repo.handOver(c.uid, v[0], v[1], shown[0]);
+                        shown[0] = repo.snapshot(c.uid);
+                        drawHo[0].run();
+                        toast(ok ? s(R.string.handover_sent, c.label(), v[0]) : s(R.string.saved_rejected));
+                    })), margins(0, 8, 0, 0));
+            ho.addView(text(s(R.string.handover_note), 12, false, Style.MUTED));
+            col.addView(ho);
+        }
 
         // --- notes
         LinearLayout nt = card(s(R.string.section_notes));

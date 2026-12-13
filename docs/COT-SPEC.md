@@ -107,7 +107,9 @@ Records:
   when a card is taken out of its last request).
 - `void`: `target` is the id of the record withdrawn, or `card` for the whole card. A voided record
   stays in the card and cannot be restored. A voided assessment gives way to the one it replaced.
-- `handover`: `to` team, `at` place, `over`. Modelled, not yet written by any screen.
+- `handover`: `to` team, optional `at` place, and `over`, the ids of the handovers it replaces. Two
+  not replaced by another were made at the same time; the next handover replaces both. Not part
+  of `__casualtykit`.
 - `fobs`: a field value taken over without a dot: `n` field, `v` value. Written when a card is taken
   over from a version without `__casualtykit_crdt`, and for a marker found away from the card's
   position.

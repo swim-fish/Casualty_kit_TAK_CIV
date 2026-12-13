@@ -277,4 +277,28 @@ class CardBridgeTest {
         assertTrue(older.treatments.isEmpty());
         assertFalse(io.github.vipersq.casualtykit.core.Readout.mist(after).contains("118"));
     }
+
+    @Test void aHandoverTravelsWithTheCardAndStaysOutOfTheOlderElement() {
+        Card a = CardBridge.fromLegacy(legacy());
+        a.handOver(A, T + 10_000, "AID-STN", null, a);
+        a.callsign(A, "MEDIC-A");   // a callsign is kept only for a device that has edited the card
+        Card b = a.copy();
+        a.handOver(A, T + 20_000, "EVAC-1", "LZ", a);
+        b.handOver(B, T + 21_000, "EVAC-2", null, b);
+        Card both = Card.merge(a, b);
+        String xml = CardCot.toCot(both, T + 30_000, STALE);
+        Card back = CardCot.fromCot(xml);
+        assertEquals(both, back);
+        assertEquals(2, back.handovers().size());
+        assertEquals(3, back.live(Entry.HANDOVER).size());
+        assertEquals("", back.live(Entry.HANDOVER).get(0).get("at"));
+        assertEquals("MEDIC-A", CardBridge.author(back, back.live(Entry.HANDOVER).get(0)));
+        // An earlier version reads the same casualty with or without handovers.
+        Casualty older = CotCodec.casualtyFromCot(xml), plain = CotCodec.casualtyFromCot(CardCot.toCot(CardBridge.fromLegacy(legacy()), T + 30_000, STALE));
+        assertEquals(plain.notes, older.notes);
+        assertEquals(plain.status, older.status);
+        back.handOver(B, T + 40_000, "ROLE2", "", back);
+        assertEquals(1, back.handovers().size());
+        assertEquals("ROLE2", back.handovers().get(0).get("to"));
+    }
 }

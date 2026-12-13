@@ -72,7 +72,7 @@ public class SyncE2E {
             System.exit(1);
         }
         String[] names = { "create", "concurrentRecords", "concurrentField", "editWhileOpen", "offlineThenReconnect",
-                "nineLineAgainstPerson", "withdraw", "olderVersion", "staleCopyReplayed", "wrongClock", "markerMoved", "quietAfterConvergence", "conflictLeftForTheScreen" };
+                "nineLineAgainstPerson", "withdraw", "olderVersion", "staleCopyReplayed", "wrongClock", "markerMoved", "quietAfterConvergence", "handover", "conflictLeftForTheScreen" };
         String only = a.length > 5 ? a[5] : "";
         for (String n : names) {
             if (!only.isEmpty() && !only.contains(n)) continue;
@@ -296,6 +296,29 @@ public class SyncE2E {
         int extra = 0;
         synchronized (received) { for (String u : uids) extra += (received.containsKey(u) ? received.get(u).size() : 0) - before.get(u); }
         check("S12 no card is sent back and forth once both sides agree (10 s)", extra == 0, "events in 10 s: " + extra);
+    }
+
+    static void handover() throws Exception {
+        String uid = uid("S14");
+        Card base = seed(uid);
+        emu("handover", uid, "--es", "to", "AID-STN", "--es", "at", "ROLE1");
+        check("S14 a handover on the emulator reaches the second sender", waitFor(20, () -> replica.get(uid).handovers().size() == 1
+                && replica.get(uid).handovers().get(0).get("to").equals("AID-STN")), String.valueOf(replica.get(uid).handovers()));
+        converged("S14", uid);
+        // Both sides hand the casualty over without sight of the other.
+        Card mine = replica.get(uid).copy();
+        mine.handOver(ME, now(), "EVAC-1", "LZ", mine);
+        emu("handover", uid, "--es", "to", "EVAC-2");
+        send(mine);
+        check("S14 two handovers made at the same time are both kept", waitFor(20, () -> emuCard(uid).handovers().size() == 2
+                && replica.get(uid).handovers().size() == 2), emuCard(uid) == null ? "none" : String.valueOf(emuCard(uid).handovers()));
+        converged("S14 with both", uid);
+        emu("handover", uid, "--es", "to", "ROLE2");
+        check("S14 the next handover settles it everywhere", waitFor(20, () -> replica.get(uid).handovers().size() == 1
+                && emuCard(uid).handovers().size() == 1 && emuCard(uid).handovers().get(0).get("to").equals("ROLE2")), String.valueOf(replica.get(uid).handovers()));
+        check("S14 the chain of four handovers is kept", emuCard(uid).live(Entry.HANDOVER).size() == 4, String.valueOf(emuCard(uid).live(Entry.HANDOVER).size()));
+        check("S14 an earlier version reads the card as before", legacyOf(uid) != null && legacyOf(uid).name.equals("SEED"), "");
+        converged("S14 after settling", uid);
     }
 
     /** Leaves a card with two blood types and two statuses, to look at on the emulator's screen. */

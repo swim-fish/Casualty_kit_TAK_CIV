@@ -44,6 +44,7 @@ import io.github.vipersq.casualtykit.core.Vitals;
 import io.github.vipersq.casualtykit.core.VitalsAlerts;
 import io.github.vipersq.casualtykit.core.Tccc;
 import io.github.vipersq.casualtykit.core.crdt.Card;
+import io.github.vipersq.casualtykit.core.crdt.Entry;
 import io.github.vipersq.casualtykit.core.crdt.CardBridge;
 import io.github.vipersq.casualtykit.core.crdt.CardCot;
 
@@ -264,7 +265,33 @@ class Repo implements CotServiceRemote.CotEventListener {
         out.addAll(card.conflictingFields());
         if (card.conflict(Card.WHAT_STATUS)) out.add(Card.WHAT_STATUS);
         if (card.conflict(Card.WHAT_PRECEDENCE)) out.add(Card.WHAT_PRECEDENCE);
+        if (card.handovers().size() > 1) out.add(Entry.HANDOVER);
         return out;
+    }
+
+    /** The team the casualty was last handed over to; empty when it never was. */
+    synchronized String handedTo(String uid) {
+        Card card = cards.get(uid);
+        Entry e = card == null ? null : Card.latest(card.handovers());
+        return e == null ? "" : e.get("to");
+    }
+
+    /**
+     * Hand a casualty over to another team and tell everyone. {@code seen} is the card whose
+     * handovers the screen showed; the new one replaces those, so two teams that take a casualty
+     * over at the same time both stay on the card until someone hands it over again.
+     * Returns false if there is no such card or sending failed.
+     */
+    boolean handOver(String uid, String toTeam, String atPlace, Card seen) {
+        Card card;
+        synchronized (this) {
+            if (store.get(uid) == null) return false;
+            card = current(uid);
+            card.handOver(device(), System.currentTimeMillis(), toTeam, atPlace == null || atPlace.isEmpty() ? null : atPlace, seen);
+            card.callsign(device(), callsign());
+            cards.put(uid, card);
+        }
+        return commit(card, true);
     }
 
     /**

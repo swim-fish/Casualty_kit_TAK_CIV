@@ -33,8 +33,12 @@
   taken over from an earlier version names nobody.
 - A record removed from a card stays on it struck through, with who removed it and when. It is in
   no report and not in `__casualtykit`.
-- Not done: handover between teams is modelled in the core but has no screen; an edit made to the
-  remarks on a device without the plugin is not kept.
+- Handover: a card has a HANDOVER section to hand the casualty over to another team, with an
+  optional place. It is sent at once, the list shows the team, and the card keeps the chain of
+  handovers with who made each. Two teams that take a casualty over at the same time both stay
+  on the card, marked TO CONFIRM, until it is handed over again. Earlier versions and devices
+  without the plugin do not see handovers; they are in no report.
+- Not done: an edit made to the remarks on a device without the plugin is not kept.
 
 ### Settings
 
