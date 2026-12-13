@@ -46,6 +46,7 @@ import io.github.vipersq.casualtykit.core.Vitals;
 import io.github.vipersq.casualtykit.core.crdt.Card;
 import io.github.vipersq.casualtykit.core.crdt.CardBridge;
 import io.github.vipersq.casualtykit.core.crdt.Entry;
+import io.github.vipersq.casualtykit.core.crdt.HandoverTeams;
 
 /** All screens of the pane, built in code: triage board, TCCC card editor and 9-line form. */
 class Ui {
@@ -365,6 +366,151 @@ class Ui {
                 .show();
     }
 
+    interface HandoverChoice { void on(String team, String at, String toUid); }
+
+    /** A choice in a chooser: what is shown, what fills the field, and the device it names (or null). */
+    private static final class Choice {
+        final String shown, fill, uid;
+        Choice(String shown, String fill, String uid) { this.shown = shown; this.fill = fill; this.uid = uid; }
+    }
+
+    /** What a chooser does with the choice made. */
+    private interface Chosen { void on(Choice c); }
+
+    /**
+     * The receiving team and place for a handover, typed or chosen. Each field has its own
+     * Choose button, which lists the teams (or places) from the settings, those used recently
+     * and, for the team, the devices online; the choice fills that field and can still be edited.
+     * The device is named only while the field still holds its callsign.
+     */
+    private void handoverDialog(String label, final HandoverChoice cb) {
+        final Context dc = dialogContext();
+        LinearLayout l = new LinearLayout(dc);
+        l.setOrientation(LinearLayout.VERTICAL);
+        l.setPadding(px(16), px(8), px(16), px(8));
+        final EditText team = new EditText(dc);
+        team.setHint(s(R.string.hint_handover_to));
+        team.setSingleLine(true);
+        team.setInputType(CAPS);
+        final EditText at = new EditText(dc);
+        at.setHint(s(R.string.hint_handover_at));
+        at.setSingleLine(true);
+        at.setInputType(TEXT);
+        // The callsign and uid of the device last chosen.
+        final String[] picked = { null, null };
+        l.addView(fieldWithChooser(dc, team, () -> chooser(s(R.string.handover_pick_title_team), teamSections(), s(R.string.handover_pick_none), c -> {
+            fill(team, c.fill);
+            picked[0] = c.fill;
+            picked[1] = c.uid;
+        })));
+        l.addView(fieldWithChooser(dc, at, () -> chooser(s(R.string.handover_pick_title_place), placeSections(), s(R.string.handover_pick_place_none),
+                c -> fill(at, c.fill))));
+        ScrollView sv = new ScrollView(dc);
+        sv.addView(l);
+        new AlertDialog.Builder(dc).setTitle(s(R.string.handover_title, label)).setView(sv)
+                .setNegativeButton(s(R.string.cancel), null)
+                .setPositiveButton(s(R.string.add), (d, w) -> {
+                    String t = str(team);
+                    String uid = picked[1] != null && HandoverTeams.same(t, picked[0]) ? picked[1] : null;
+                    cb.on(t, str(at), uid);
+                }).show();
+    }
+
+    /** The team sections: from the settings, used recently, devices online. A team online is offered once, under the devices. */
+    private List<Object[]> teamSections() {
+        List<String> listed = HandoverList.teams();
+        List<HandoverList.Peer> peers = HandoverList.peers();
+        List<String> notRecent = new ArrayList<>(listed);
+        for (HandoverList.Peer p : peers) notRecent.add(p.callsign);
+        List<Object[]> out = new ArrayList<>();
+        out.add(new Object[] { s(R.string.handover_pick_list), plain(listed) });
+        out.add(new Object[] { s(R.string.handover_pick_recent), plain(repo.recentHandoverTeams(5, notRecent)) });
+        List<Choice> online = new ArrayList<>();
+        for (HandoverList.Peer p : peers)
+            online.add(new Choice(p.current ? p.callsign : s(R.string.handover_peer_stale, p.callsign), p.callsign, p.uid));
+        out.add(new Object[] { s(R.string.handover_pick_online), online });
+        return out;
+    }
+
+    private List<Object[]> placeSections() {
+        List<String> listed = HandoverList.places();
+        List<Object[]> out = new ArrayList<>();
+        out.add(new Object[] { s(R.string.handover_pick_places), plain(listed) });
+        out.add(new Object[] { s(R.string.handover_pick_recent), plain(repo.recentHandoverPlaces(5, listed)) });
+        return out;
+    }
+
+    private static List<Choice> plain(List<String> names) {
+        List<Choice> out = new ArrayList<>();
+        for (String n : names) out.add(new Choice(n, n, null));
+        return out;
+    }
+
+    private static void fill(EditText field, String text) {
+        field.setText(text);
+        field.setSelection(text.length());
+    }
+
+    /** A field and, beside it, the button that opens its chooser. */
+    private LinearLayout fieldWithChooser(Context dc, EditText field, final Runnable choose) {
+        LinearLayout r = new LinearLayout(dc);
+        r.setOrientation(LinearLayout.HORIZONTAL);
+        r.setGravity(Gravity.CENTER_VERTICAL);
+        r.addView(field, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+        Button b = new Button(dc);
+        b.setText(s(R.string.handover_choose));
+        b.setAllCaps(false);
+        b.setOnClickListener(v -> choose.run());
+        r.addView(b, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+        return r;
+    }
+
+    /**
+     * A list of choices under section headings, each heading over a line; empty sections are left
+     * out. Choosing one closes the list and hands the choice back.
+     */
+    @SuppressWarnings("unchecked")
+    private void chooser(String title, List<Object[]> sections, String none, final Chosen chosen) {
+        Context dc = dialogContext();
+        LinearLayout l = new LinearLayout(dc);
+        l.setOrientation(LinearLayout.VERTICAL);
+        l.setPadding(px(16), px(4), px(16), px(8));
+        final AlertDialog[] dlg = new AlertDialog[1];
+        for (Object[] sec : sections) {
+            List<Choice> items = (List<Choice>) sec[1];
+            if (items.isEmpty()) continue;
+            TextView h = new TextView(dc);
+            h.setText((String) sec[0]);
+            h.setTextSize(13);
+            h.setTypeface(null, android.graphics.Typeface.BOLD);
+            h.setTextColor(Style.BLUE);
+            h.setPadding(0, px(14), 0, px(4));
+            l.addView(h);
+            View line = new View(dc);
+            line.setBackgroundColor(Style.BLUE);
+            l.addView(line, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, px(1)));
+            for (final Choice c : items) {
+                TextView row = new TextView(dc);
+                row.setText(c.shown);
+                row.setTextSize(16);
+                row.setPadding(px(8), px(9), px(8), px(9));
+                android.util.TypedValue tv = new android.util.TypedValue();
+                if (dc.getTheme().resolveAttribute(android.R.attr.selectableItemBackground, tv, true)) row.setBackgroundResource(tv.resourceId);
+                row.setOnClickListener(v -> { chosen.on(c); if (dlg[0] != null) dlg[0].dismiss(); });
+                l.addView(row);
+            }
+        }
+        if (l.getChildCount() == 0) {
+            TextView v = new TextView(dc);
+            v.setText(none);
+            v.setPadding(0, px(12), 0, px(12));
+            l.addView(v);
+        }
+        ScrollView sv = new ScrollView(dc);
+        sv.addView(l);
+        dlg[0] = new AlertDialog.Builder(dc).setTitle(title).setView(sv).setNegativeButton(s(R.string.cancel), null).show();
+    }
+
     private void setIncident(String name) {
         String n = name == null ? "" : name.trim();
         if (n.equals(ListFilter.incident())) return;
@@ -488,6 +634,22 @@ class Ui {
         incCard.addView(secondary(s(R.string.incident_change), () -> incidentDialog(this::showSettings)), margins(0, 6, 0, 0));
         col.addView(incCard);
 
+        LinearLayout teamCard = card(s(R.string.handover_teams));
+        List<String> teams = HandoverList.teams();
+        teamCard.addView(text(teams.isEmpty() ? s(R.string.handover_teams_none) : String.join(", ", teams), 15, true, Style.TEXT));
+        teamCard.addView(text(s(R.string.handover_teams_note), 12, false, Style.MUTED));
+        teamCard.addView(secondary(s(R.string.handover_teams_edit), () -> listDialog(s(R.string.handover_teams), s(R.string.hint_handover_teams),
+                HandoverList.teams(), HandoverList::setTeams)), margins(0, 6, 0, 0));
+        col.addView(teamCard);
+
+        LinearLayout placeCard = card(s(R.string.handover_places));
+        List<String> places = HandoverList.places();
+        placeCard.addView(text(places.isEmpty() ? s(R.string.handover_places_none) : String.join(", ", places), 15, true, Style.TEXT));
+        placeCard.addView(text(s(R.string.handover_places_note), 12, false, Style.MUTED));
+        placeCard.addView(secondary(s(R.string.handover_teams_edit), () -> listDialog(s(R.string.handover_places), s(R.string.hint_handover_places),
+                HandoverList.places(), HandoverList::setPlaces)), margins(0, 6, 0, 0));
+        col.addView(placeCard);
+
         // Cards an earlier version left here, which merge only once they are updated.
         final int old = repo.oldFormatCount();
         if (old > 0) {
@@ -518,6 +680,97 @@ class Ui {
         wipe.addView(b);
         wipe.addView(text(s(R.string.remove_note), 12, false, Style.MUTED), margins(0, 6, 0, 0));
         col.addView(wipe);
+    }
+
+    interface ListSaver { void save(String text); }
+
+    /**
+     * Edits a list kept in the settings (handover teams or places), in the order offered: add an
+     * entry at the bottom, move one up or down, or remove it. Nothing is kept until OK.
+     */
+    private void listDialog(String title, String hint, List<String> current, final ListSaver saver) {
+        final Context dc = dialogContext();
+        final List<String> items = new ArrayList<>(current);
+        LinearLayout l = new LinearLayout(dc);
+        l.setOrientation(LinearLayout.VERTICAL);
+        l.setPadding(px(16), px(8), px(16), px(8));
+        final LinearLayout rows = new LinearLayout(dc);
+        rows.setOrientation(LinearLayout.VERTICAL);
+        l.addView(rows);
+        final Runnable[] draw = new Runnable[1];
+        draw[0] = () -> {
+            rows.removeAllViews();
+            if (items.isEmpty()) {
+                TextView none = new TextView(dc);
+                none.setText(s(R.string.list_empty));
+                none.setPadding(0, px(8), 0, px(8));
+                rows.addView(none);
+            }
+            for (int i = 0; i < items.size(); i++) {
+                final int at = i;
+                LinearLayout r = new LinearLayout(dc);
+                r.setOrientation(LinearLayout.HORIZONTAL);
+                r.setGravity(Gravity.CENTER_VERTICAL);
+                TextView name = new TextView(dc);
+                name.setText((i + 1) + ".  " + items.get(i));
+                name.setTextSize(16);
+                r.addView(name, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+                r.addView(listButton(dc, "▲", s(R.string.list_up), i > 0, () -> { items.add(at - 1, items.remove(at)); draw[0].run(); }));
+                r.addView(listButton(dc, "▼", s(R.string.list_down), i < items.size() - 1, () -> { items.add(at + 1, items.remove(at)); draw[0].run(); }));
+                r.addView(listButton(dc, "✕", s(R.string.list_remove), true, () -> { items.remove(at); draw[0].run(); }));
+                rows.addView(r);
+            }
+        };
+        draw[0].run();
+        LinearLayout add = new LinearLayout(dc);
+        add.setOrientation(LinearLayout.HORIZONTAL);
+        add.setGravity(Gravity.CENTER_VERTICAL);
+        final EditText entry = new EditText(dc);
+        entry.setHint(hint);
+        entry.setSingleLine(true);
+        entry.setInputType(CAPS);
+        add.addView(entry, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+        Button addButton = new Button(dc);
+        addButton.setText(s(R.string.add));
+        addButton.setAllCaps(false);
+        addButton.setOnClickListener(v -> {
+            String t = str(entry);
+            if (t.isEmpty()) return;
+            boolean dup = false;
+            for (String x : items) if (HandoverTeams.same(x, t)) dup = true;
+            // A name already listed, whatever its case, is not added twice; say so and keep the text.
+            if (dup) { toast(s(R.string.list_duplicate, t)); return; }
+            items.add(t);
+            entry.setText("");
+            draw[0].run();
+        });
+        add.addView(addButton);
+        l.addView(add, margins(0, 8, 0, 0));
+        final ScrollView sv = new ScrollView(dc);
+        sv.addView(l);
+        // The field to add with is under the list, so a long list opens scrolled to it.
+        sv.post(() -> sv.fullScroll(View.FOCUS_DOWN));
+        new AlertDialog.Builder(dc).setTitle(title).setView(sv)
+                .setNegativeButton(s(R.string.cancel), null)
+                .setPositiveButton(s(R.string.ok), (d, w) -> {
+                    // A name typed but not added yet is kept too.
+                    String pending = str(entry);
+                    if (!pending.isEmpty()) items.add(pending);
+                    saver.save(HandoverTeams.join(items));
+                    toast(s(R.string.handover_teams_saved));
+                    showSettings();
+                }).show();
+    }
+
+    private Button listButton(Context dc, String glyph, String description, boolean enabled, final Runnable action) {
+        Button b = new Button(dc);
+        b.setText(glyph);
+        b.setContentDescription(description);
+        b.setEnabled(enabled);
+        b.setMinWidth(0);
+        b.setMinimumWidth(px(48));
+        b.setOnClickListener(v -> action.run());
+        return b;
     }
 
     private void confirmRemove(final String incident, int n) {
@@ -986,13 +1239,12 @@ class Ui {
                 }
             };
             drawHo[0].run();
-            ho.addView(secondary(s(R.string.handover_button), () -> form(s(R.string.handover_title, c.label()),
-                    new String[] { s(R.string.hint_handover_to), s(R.string.hint_handover_at) }, new int[] { CAPS, TEXT }, v -> {
-                        if (v[0].isEmpty()) { toast(s(R.string.handover_need_team)); return; }
-                        boolean ok = repo.handOver(c.uid, v[0], v[1], shown[0]);
+            ho.addView(secondary(s(R.string.handover_button), () -> handoverDialog(c.label(), (team, at, toUid) -> {
+                        if (team.isEmpty()) { toast(s(R.string.handover_need_team)); return; }
+                        boolean ok = repo.handOver(c.uid, team, at, toUid, shown[0]);
                         shown[0] = repo.snapshot(c.uid);
                         drawHo[0].run();
-                        toast(ok ? s(R.string.handover_sent, c.label(), v[0]) : s(R.string.saved_rejected));
+                        toast(ok ? s(R.string.handover_sent, c.label(), team) : s(R.string.saved_rejected));
                     })), margins(0, 8, 0, 0));
             ho.addView(text(s(R.string.handover_note), 12, false, Style.MUTED));
             col.addView(ho);

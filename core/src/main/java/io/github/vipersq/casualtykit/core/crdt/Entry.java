@@ -22,6 +22,8 @@ public final class Entry {
     public static final String FIELD_SEEN = "fobs";
     /** Attribute listing the dots, separated by spaces, of the records this one replaces. */
     public static final String OVER = "over";
+    /** On a handover: the uid of the receiving device, when the team was picked from the contacts. */
+    public static final String TO_UID = "touid";
 
     /** Null for an observation from a device without the plugin. */
     public final Dot dot;

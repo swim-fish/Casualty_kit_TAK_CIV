@@ -245,7 +245,15 @@ public final class Card {
 
     /** Hand the casualty over to another team or place, replacing the handovers {@code seen} showed. */
     public Entry handOver(String device, long time, String toTeam, String atPlace, Card seen) {
-        return add(device, time, Entry.HANDOVER, attrs("to", toTeam, "at", atPlace, Entry.OVER, ids(seen.handovers())));
+        return handOver(device, time, toTeam, atPlace, null, seen);
+    }
+
+    /**
+     * As {@link #handOver(String, long, String, String, Card)}, also naming the receiving device
+     * when the team was picked from the ATAK contacts ({@code toUid}, null when typed).
+     */
+    public Entry handOver(String device, long time, String toTeam, String atPlace, String toUid, Card seen) {
+        return add(device, time, Entry.HANDOVER, attrs("to", toTeam, "at", atPlace, Entry.TO_UID, toUid, Entry.OVER, ids(seen.handovers())));
     }
 
     /** Take the revision of a whole-card version into account, so the next one sent is above it. */

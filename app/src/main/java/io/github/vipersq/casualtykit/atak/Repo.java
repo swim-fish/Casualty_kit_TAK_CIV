@@ -308,6 +308,20 @@ class Repo implements CotServiceRemote.CotEventListener {
         return done.size();
     }
 
+    /**
+     * Teams casualties on this device were handed over to, the latest first, leaving out those in
+     * {@code except}. Reads the cards held here only; a casualty of an earlier version is not
+     * turned into a card for it.
+     */
+    synchronized List<String> recentHandoverTeams(int max, List<String> except) {
+        return io.github.vipersq.casualtykit.core.crdt.HandoverTeams.recent(new ArrayList<>(cards.values()), max, except);
+    }
+
+    /** As {@link #recentHandoverTeams}, for the places of the handovers. */
+    synchronized List<String> recentHandoverPlaces(int max, List<String> except) {
+        return io.github.vipersq.casualtykit.core.crdt.HandoverTeams.recent(new ArrayList<>(cards.values()), "at", max, except);
+    }
+
     /** The team the casualty was last handed over to; empty when it never was. */
     synchronized String handedTo(String uid) {
         Card card = cards.get(uid);
@@ -321,12 +335,19 @@ class Repo implements CotServiceRemote.CotEventListener {
      * over at the same time both stay on the card until someone hands it over again.
      * Returns false if there is no such card or sending failed.
      */
-    boolean handOver(String uid, String toTeam, String atPlace, Card seen) {
+    boolean handOver(String uid, String toTeam, String atPlace, Card seen) { return handOver(uid, toTeam, atPlace, null, seen); }
+
+    /**
+     * As {@link #handOver(String, String, String, Card)}; {@code toUid} names the receiving device
+     * when the team was picked from the ATAK contacts, null when it was typed.
+     */
+    boolean handOver(String uid, String toTeam, String atPlace, String toUid, Card seen) {
         Card card;
         synchronized (this) {
             if (store.get(uid) == null) return false;
             card = current(uid);
-            card.handOver(device(), System.currentTimeMillis(), toTeam, atPlace == null || atPlace.isEmpty() ? null : atPlace, seen);
+            card.handOver(device(), System.currentTimeMillis(), toTeam, atPlace == null || atPlace.isEmpty() ? null : atPlace,
+                    toUid == null || toUid.isEmpty() ? null : toUid, seen);
             card.callsign(device(), callsign());
             cards.put(uid, card);
         }

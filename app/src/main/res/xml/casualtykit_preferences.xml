@@ -34,4 +34,18 @@
         android:title="@string/incident_current"
         android:summary="@string/incident_note" />
 
+    <!-- Same key as HandoverList.KEY; teams separated by commas or one per line. -->
+    <com.atakmap.android.gui.PanEditTextPreference
+        android:key="casualtykit.handover_teams"
+        android:defaultValue=""
+        android:title="@string/handover_teams"
+        android:summary="@string/handover_teams_pref_note" />
+
+    <!-- Same key as HandoverList.KEY_PLACES; places separated by commas or one per line. -->
+    <com.atakmap.android.gui.PanEditTextPreference
+        android:key="casualtykit.handover_places"
+        android:defaultValue=""
+        android:title="@string/handover_places"
+        android:summary="@string/handover_places_pref_note" />
+
 </PreferenceScreen>
