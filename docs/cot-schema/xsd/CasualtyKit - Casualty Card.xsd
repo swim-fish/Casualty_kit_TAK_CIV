@@ -1,0 +1,45 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  A CasualtyKit casualty card as a CoT event.
+  type b-m-p-s-m (spot marker), so a client without the plugin still shows the marker.
+  detail holds:
+    contact, color, remarks   stock details for clients without the plugin
+    __casualtykit             schema v1, written by every version (required)
+    __casualtykit_crdt        schema v2, plugin 0.7 and later
+  detail may hold other elements (for example _flow-tags_ added by TAK Server); they are
+  validated only when this schema declares them. Element order is not significant.
+-->
+<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema" elementFormDefault="qualified">
+  <xs:include schemaLocation="types/common.xsd"/>
+  <xs:include schemaLocation="event/point.xsd"/>
+  <xs:include schemaLocation="details/stock.xsd"/>
+  <xs:include schemaLocation="details/__casualtykit.xsd"/>
+  <xs:include schemaLocation="details/__casualtykit_crdt.xsd"/>
+
+  <xs:element name="event">
+    <xs:complexType>
+      <xs:sequence>
+        <xs:element name="point" type="ck_event_point"/>
+        <xs:element name="detail">
+          <xs:complexType>
+            <xs:sequence>
+              <xs:any processContents="lax" minOccurs="0" maxOccurs="unbounded"/>
+            </xs:sequence>
+          </xs:complexType>
+        </xs:element>
+      </xs:sequence>
+      <xs:attribute name="version" type="xs:string" use="required" fixed="2.0"/>
+      <xs:attribute name="uid" type="ck_casualtyUid" use="required"/>
+      <xs:attribute name="type" type="xs:string" use="required" fixed="b-m-p-s-m"/>
+      <xs:attribute name="how" type="xs:string" use="required">
+        <xs:annotation><xs:documentation>CasualtyKit writes h-g-i-g-o (human, GPS, entered).</xs:documentation></xs:annotation>
+      </xs:attribute>
+      <xs:attribute name="time" type="xs:dateTime" use="required"/>
+      <xs:attribute name="start" type="xs:dateTime" use="required"/>
+      <xs:attribute name="stale" type="xs:dateTime" use="required"/>
+      <xs:anyAttribute processContents="skip">
+        <xs:annotation><xs:documentation>For example access, added by ATAK or TAK Server.</xs:documentation></xs:annotation>
+      </xs:anyAttribute>
+    </xs:complexType>
+  </xs:element>
+</xs:schema>

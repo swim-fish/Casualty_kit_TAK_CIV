@@ -1,0 +1,217 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  __casualtykit_crdt, schema v2 (plugin 0.7+): the card as a state-based CRDT.
+  It sits next to __casualtykit in the same event. A plugin that knows it merges it and ignores
+  __casualtykit. Decoding must not depend on the order of elements or attributes: stock ATAK
+  reorders attributes when it sends an event on. Encoding writes everything sorted.
+
+  Rules XSD 1.0 cannot express (see the README):
+  - uid must equal the uid of the enclosing event;
+  - exactly one vv;
+  - the format of f/@v depends on f/@n;
+  - __casualtykit/@rev = rev0 + the sum of vv/d/@n.
+
+  The record kinds below are the ones plugin 0.7 writes; the list is closed so that a misspelt
+  kind fails validation. A reader must still keep a record of a kind it does not know and pass it
+  on when merging: the plugin decodes any other child element as a record. Entry.NOTE ("note")
+  is reserved in the code but never written; notes are the field f n="notes".
+-->
+<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema" elementFormDefault="qualified">
+  <xs:include schemaLocation="../types/common.xsd"/>
+
+  <xs:element name="__casualtykit_crdt">
+    <xs:complexType>
+      <xs:choice minOccurs="0" maxOccurs="unbounded">
+        <xs:element name="vv" type="ck2_versionVector"/>
+        <xs:element name="f" type="ck2_field"/>
+        <xs:element name="vitals" type="ck2_vitals"/>
+        <xs:element name="tx" type="ck2_tx"/>
+        <xs:element name="wound" type="ck2_wound"/>
+        <xs:element name="burn" type="ck2_burn"/>
+        <xs:element name="assess" type="ck2_assess"/>
+        <xs:element name="void" type="ck2_void"/>
+        <xs:element name="handover" type="ck2_handover"/>
+        <xs:element name="fobs" type="ck2_fieldSeen"/>
+      </xs:choice>
+      <xs:attribute name="v" type="ck_schemaVersion" use="required" fixed="2">
+        <xs:annotation><xs:documentation>A reader that finds a higher v must neither merge the card nor send it on: it would drop what it does not know.</xs:documentation></xs:annotation>
+      </xs:attribute>
+      <xs:attribute name="uid" type="ck_casualtyUid" use="required"/>
+      <xs:attribute name="rev0" type="xs:positiveInteger">
+        <xs:annotation><xs:documentation>Revision floor, raised when an event from a version before 0.7 superseded the card. Left out when 0.</xs:documentation></xs:annotation>
+      </xs:attribute>
+    </xs:complexType>
+  </xs:element>
+
+  <xs:complexType name="ck2_versionVector">
+    <xs:sequence>
+      <xs:element name="d" minOccurs="0" maxOccurs="unbounded">
+        <xs:annotation><xs:documentation>Device id has made n edits on this card, all of which this card has seen.</xs:documentation></xs:annotation>
+        <xs:complexType>
+          <xs:attribute name="id" type="ck_device" use="required"/>
+          <xs:attribute name="n" type="xs:positiveInteger" use="required"/>
+          <xs:attribute name="cs" type="xs:string">
+            <xs:annotation><xs:documentation>Callsign the device edits under, for display. On merge the greater string wins.</xs:documentation></xs:annotation>
+          </xs:attribute>
+        </xs:complexType>
+      </xs:element>
+    </xs:sequence>
+  </xs:complexType>
+
+  <!-- Attributes every record carries. -->
+  <xs:attributeGroup name="ck2_record">
+    <xs:attribute name="d" type="ck_dot">
+      <xs:annotation><xs:documentation>The edit that made the record. Left out for a record taken over without a dot; such a record is identified by the hash of its content.</xs:documentation></xs:annotation>
+    </xs:attribute>
+    <xs:attribute name="t" type="ck_epochMillis" use="required">
+      <xs:annotation><xs:documentation>Clock time of the record. For vitals and tx, the time of the measurement or treatment.</xs:documentation></xs:annotation>
+    </xs:attribute>
+  </xs:attributeGroup>
+
+  <xs:complexType name="ck2_field">
+    <xs:annotation><xs:documentation>One value of a field. Two f with the same n are values written without sight of each other: the field is in conflict until someone writes it again.</xs:documentation></xs:annotation>
+    <xs:attribute name="n" use="required">
+      <xs:annotation><xs:documentation>Field name. Value formats:
+pos        lat,lon[,hae], 7 decimals for lat and lon
+roster, name, unit, allergies, blood, notes, responder, incident   free text
+nat        NATIONALITY|country, for example NONUS_CIVILIAN|TW (country may be empty)
+ptype      LITTER or AMBULATORY
+toi        epoch milliseconds
+moi        mechanism list|other text, for example FALL,OTHER|scaffold</xs:documentation></xs:annotation>
+      <xs:simpleType>
+        <xs:restriction base="xs:string">
+          <xs:enumeration value="pos"/>
+          <xs:enumeration value="roster"/>
+          <xs:enumeration value="name"/>
+          <xs:enumeration value="unit"/>
+          <xs:enumeration value="allergies"/>
+          <xs:enumeration value="blood"/>
+          <xs:enumeration value="nat"/>
+          <xs:enumeration value="ptype"/>
+          <xs:enumeration value="toi"/>
+          <xs:enumeration value="moi"/>
+          <xs:enumeration value="notes"/>
+          <xs:enumeration value="responder"/>
+          <xs:enumeration value="incident"/>
+        </xs:restriction>
+      </xs:simpleType>
+    </xs:attribute>
+    <xs:attribute name="d" type="ck_dot" use="required"/>
+    <xs:attribute name="t" type="ck_epochMillis" use="required"/>
+    <xs:attribute name="v" type="xs:string" use="required"/>
+    <xs:attribute name="over" type="ck_recordIdList">
+      <xs:annotation><xs:documentation>Ids of the fobs this value replaces.</xs:documentation></xs:annotation>
+    </xs:attribute>
+  </xs:complexType>
+
+  <xs:complexType name="ck2_vitals">
+    <xs:annotation><xs:documentation>A set of vital signs; attributes as in __casualtykit/vitals, with t for time. Never changed once written. A record whose time was corrected names the withdrawn record in over.</xs:documentation></xs:annotation>
+    <xs:attributeGroup ref="ck2_record"/>
+    <xs:attribute name="pulse" type="xs:int"/>
+    <xs:attribute name="sys" type="xs:int"/>
+    <xs:attribute name="dia" type="xs:int"/>
+    <xs:attribute name="rr" type="xs:int"/>
+    <xs:attribute name="spo2" type="xs:int"/>
+    <xs:attribute name="pain" type="xs:int"/>
+    <xs:attribute name="avpu" type="ck_avpu"/>
+    <xs:attribute name="src" type="xs:string"/>
+    <xs:attribute name="over" type="ck_recordIdList"/>
+  </xs:complexType>
+
+  <xs:complexType name="ck2_tx">
+    <xs:annotation><xs:documentation>A treatment; attributes as in __casualtykit/tx, with t for time. Never changed once written.</xs:documentation></xs:annotation>
+    <xs:attributeGroup ref="ck2_record"/>
+    <xs:attribute name="group" type="ck_march" use="required"/>
+    <xs:attribute name="code" type="xs:string" use="required"/>
+    <xs:attribute name="detail" type="xs:string" use="required"/>
+    <xs:attribute name="over" type="ck_recordIdList"/>
+  </xs:complexType>
+
+  <xs:complexType name="ck2_wound">
+    <xs:annotation><xs:documentation>A wound that is not a burn. Never changed once written; removing it voids it.</xs:documentation></xs:annotation>
+    <xs:attributeGroup ref="ck2_record"/>
+    <xs:attribute name="loc" type="xs:string" use="required"/>
+    <xs:attribute name="kind" type="xs:string" use="required"/>
+    <xs:attribute name="view" type="ck_view"/>
+    <xs:attribute name="x" type="ck_unit"/>
+    <xs:attribute name="y" type="ck_unit"/>
+  </xs:complexType>
+
+  <xs:complexType name="ck2_burn">
+    <xs:annotation><xs:documentation>An assessment of the burn of one region. The latest one in force is shown; two in force not replaced by another are a conflict.</xs:documentation></xs:annotation>
+    <xs:attributeGroup ref="ck2_record"/>
+    <xs:attribute name="loc" type="xs:string" use="required"/>
+    <xs:attribute name="pct" type="ck_percent"/>
+    <xs:attribute name="depth" type="ck_burnDepth"/>
+    <xs:attribute name="view" type="ck_view"/>
+    <xs:attribute name="x" type="ck_unit"/>
+    <xs:attribute name="y" type="ck_unit"/>
+    <xs:attribute name="over" type="ck_recordIdList">
+      <xs:annotation><xs:documentation>Ids of the assessments of this region it replaces.</xs:documentation></xs:annotation>
+    </xs:attribute>
+  </xs:complexType>
+
+  <xs:complexType name="ck2_assess">
+    <xs:annotation><xs:documentation>An assessment of status, precedence or estimated TBSA. Status shown: the latest in force made by a person; with only automatic ones, the one furthest along. Precedence shown: the most urgent in force. TBSA shown: the latest in force.</xs:documentation></xs:annotation>
+    <xs:attributeGroup ref="ck2_record"/>
+    <xs:attribute name="what" use="required">
+      <xs:simpleType>
+        <xs:restriction base="xs:string">
+          <xs:enumeration value="status"/>
+          <xs:enumeration value="precedence"/>
+          <xs:enumeration value="tbsa"/>
+        </xs:restriction>
+      </xs:simpleType>
+    </xs:attribute>
+    <xs:attribute name="v" type="xs:string" use="required">
+      <xs:annotation><xs:documentation>A ck_status for status, a ck_precedence for precedence, a ck_percent or empty (no estimate) for tbsa.</xs:documentation></xs:annotation>
+    </xs:attribute>
+    <xs:attribute name="auto">
+      <xs:annotation><xs:documentation>"1" when the plugin made the assessment by itself: EVAC_REQUESTED when a 9-line is sent, ACTIVE when a card is taken out of its last request.</xs:documentation></xs:annotation>
+      <xs:simpleType><xs:restriction base="xs:string"><xs:enumeration value="1"/></xs:restriction></xs:simpleType>
+    </xs:attribute>
+    <xs:attribute name="over" type="ck_recordIdList">
+      <xs:annotation><xs:documentation>Ids of the assessments it replaces: only those the editing screen had in force.</xs:documentation></xs:annotation>
+    </xs:attribute>
+  </xs:complexType>
+
+  <xs:complexType name="ck2_void">
+    <xs:annotation><xs:documentation>Withdraws another record, or the whole card. A voided record stays on the card and cannot be restored. A voided assessment gives way to the one it replaced.</xs:documentation></xs:annotation>
+    <xs:attributeGroup ref="ck2_record"/>
+    <xs:attribute name="target" use="required">
+      <xs:annotation><xs:documentation>Id of the record withdrawn, or "card" for the whole card.</xs:documentation></xs:annotation>
+      <xs:simpleType>
+        <xs:union memberTypes="ck_recordId">
+          <xs:simpleType><xs:restriction base="xs:string"><xs:enumeration value="card"/></xs:restriction></xs:simpleType>
+        </xs:union>
+      </xs:simpleType>
+    </xs:attribute>
+    <xs:attribute name="reason" type="xs:string" use="required">
+      <xs:annotation><xs:documentation>"removed" for a deleted record, "retime" for a vitals or treatment record whose time was corrected (the corrected record names it in over), "withdrawn" for the whole card.</xs:documentation></xs:annotation>
+    </xs:attribute>
+  </xs:complexType>
+
+  <xs:complexType name="ck2_handover">
+    <xs:annotation><xs:documentation>The casualty was handed over to a team. Not part of __casualtykit. Two handovers not replaced by another were made at the same time; the next handover replaces both.</xs:documentation></xs:annotation>
+    <xs:attributeGroup ref="ck2_record"/>
+    <xs:attribute name="to" type="xs:string" use="required">
+      <xs:annotation><xs:documentation>Receiving team.</xs:documentation></xs:annotation>
+    </xs:attribute>
+    <xs:attribute name="at" type="xs:string">
+      <xs:annotation><xs:documentation>Place of the handover.</xs:documentation></xs:annotation>
+    </xs:attribute>
+    <xs:attribute name="touid" type="xs:string">
+      <xs:annotation><xs:documentation>Uid of the receiving device, when the team was picked from the contacts.</xs:documentation></xs:annotation>
+    </xs:attribute>
+    <xs:attribute name="over" type="ck_recordIdList">
+      <xs:annotation><xs:documentation>Ids of the handovers it replaces.</xs:documentation></xs:annotation>
+    </xs:attribute>
+  </xs:complexType>
+
+  <xs:complexType name="ck2_fieldSeen">
+    <xs:annotation><xs:documentation>A field value taken over without a dot: from a card of a version before 0.7, or a marker moved on a device without the plugin. Never makes a conflict; the latest by time is shown unless an f names it in over.</xs:documentation></xs:annotation>
+    <xs:attribute name="t" type="ck_epochMillis" use="required"/>
+    <xs:attribute name="n" type="xs:string" use="required"/>
+    <xs:attribute name="v" type="xs:string" use="required"/>
+  </xs:complexType>
+</xs:schema>

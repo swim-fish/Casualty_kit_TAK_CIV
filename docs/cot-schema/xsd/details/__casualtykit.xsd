@@ -1,0 +1,114 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  __casualtykit, schema v1: the whole DD Form 1380 card as one detail element.
+  Written by every plugin version. From 0.7 it is what the merged card (__casualtykit_crdt) shows,
+  kept for devices and versions that do not know the merged card.
+  Element order is not significant.
+-->
+<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema" elementFormDefault="qualified">
+  <xs:include schemaLocation="../types/common.xsd"/>
+
+  <xs:element name="__casualtykit">
+    <xs:complexType>
+      <xs:choice minOccurs="0" maxOccurs="unbounded">
+        <xs:element name="patient" type="ck1_patient">
+          <xs:annotation><xs:documentation>Exactly one.</xs:documentation></xs:annotation>
+        </xs:element>
+        <xs:element name="injury" type="ck1_injury">
+          <xs:annotation><xs:documentation>Exactly one.</xs:documentation></xs:annotation>
+        </xs:element>
+        <xs:element name="vitals" type="ck1_vitals"/>
+        <xs:element name="tx" type="ck1_tx"/>
+        <xs:element name="notes" type="xs:string">
+          <xs:annotation><xs:documentation>Free text, left out when empty.</xs:documentation></xs:annotation>
+        </xs:element>
+      </xs:choice>
+      <xs:attribute name="v" type="ck_schemaVersion" use="required" fixed="1"/>
+      <xs:attribute name="rev" type="xs:positiveInteger" use="required">
+        <xs:annotation><xs:documentation>Revision. Up to 0.6.1 the record with the higher rev wins, then the later updated, then the greater editor string. From 0.7 rev is rev0 plus the sum of n over the merged card's version vector.</xs:documentation></xs:annotation>
+      </xs:attribute>
+      <xs:attribute name="updated" type="ck_epochMillis" use="required"/>
+      <xs:attribute name="editor" type="xs:string" use="required">
+        <xs:annotation><xs:documentation>Callsign of the device that made the last edit.</xs:documentation></xs:annotation>
+      </xs:attribute>
+      <xs:attribute name="status" type="ck_status" use="required"/>
+      <xs:attribute name="precedence" type="ck_precedence" use="required"/>
+      <xs:attribute name="type" type="ck_patientType" use="required"/>
+      <xs:attribute name="firstResponder" type="xs:string" use="required"/>
+      <xs:attribute name="incident" type="xs:string">
+        <xs:annotation><xs:documentation>Added in 0.6. Free text naming the incident the card belongs to; left out when none was set. Readers trim it.</xs:documentation></xs:annotation>
+      </xs:attribute>
+    </xs:complexType>
+  </xs:element>
+
+  <xs:complexType name="ck1_patient">
+    <xs:attribute name="roster" type="xs:string" use="required"/>
+    <xs:attribute name="name" type="xs:string" use="required"/>
+    <xs:attribute name="unit" type="xs:string" use="required"/>
+    <xs:attribute name="nationality" type="ck_nationality" use="required"/>
+    <xs:attribute name="country" type="ck_country">
+      <xs:annotation><xs:documentation>Only with NONUS_MILITARY or NONUS_CIVILIAN.</xs:documentation></xs:annotation>
+    </xs:attribute>
+    <xs:attribute name="allergies" type="xs:string" use="required"/>
+    <xs:attribute name="blood" type="xs:string" use="required"/>
+  </xs:complexType>
+
+  <xs:complexType name="ck1_injury">
+    <xs:sequence>
+      <xs:element name="wound" type="ck1_wound" minOccurs="0" maxOccurs="unbounded"/>
+    </xs:sequence>
+    <xs:attribute name="time" type="ck_epochMillis" use="required">
+      <xs:annotation><xs:documentation>Time of injury.</xs:documentation></xs:annotation>
+    </xs:attribute>
+    <xs:attribute name="moi" type="ck_mechanismList" use="required"/>
+    <xs:attribute name="moiOther" type="xs:string" use="required"/>
+    <xs:attribute name="tbsa" type="ck_percent">
+      <xs:annotation><xs:documentation>Added in 0.6. Total burned area entered directly (for example by the palm method). When present it is reported instead of the sum of the burns.</xs:documentation></xs:annotation>
+    </xs:attribute>
+  </xs:complexType>
+
+  <xs:complexType name="ck1_wound">
+    <xs:attribute name="loc" type="xs:string" use="required">
+      <xs:annotation><xs:documentation>Body region, for example "L thigh" or "Chest". A burn has at most one wound per loc.</xs:documentation></xs:annotation>
+    </xs:attribute>
+    <xs:attribute name="kind" type="xs:string" use="required">
+      <xs:annotation><xs:documentation>Wound type, for example "GSW". "Burn" (any case) marks a burn, which may carry pct and depth.</xs:documentation></xs:annotation>
+    </xs:attribute>
+    <xs:attribute name="view" type="ck_view">
+      <xs:annotation><xs:documentation>Added in 0.2. view, x and y appear together or not at all.</xs:documentation></xs:annotation>
+    </xs:attribute>
+    <xs:attribute name="x" type="ck_unit"/>
+    <xs:attribute name="y" type="ck_unit"/>
+    <xs:attribute name="pct" type="ck_percent">
+      <xs:annotation><xs:documentation>Burns only, added in 0.6. Readers also clamp it to the region's adult Lund and Browder share.</xs:documentation></xs:annotation>
+    </xs:attribute>
+    <xs:attribute name="depth" type="ck_burnDepth">
+      <xs:annotation><xs:documentation>Burns only, added in 0.6.</xs:documentation></xs:annotation>
+    </xs:attribute>
+  </xs:complexType>
+
+  <xs:complexType name="ck1_vitals">
+    <xs:annotation><xs:documentation>One set of vital signs. A measurement not taken is left out.</xs:documentation></xs:annotation>
+    <xs:attribute name="time" type="ck_epochMillis" use="required"/>
+    <xs:attribute name="pulse" type="xs:int"><xs:annotation><xs:documentation>Beats per minute.</xs:documentation></xs:annotation></xs:attribute>
+    <xs:attribute name="sys" type="xs:int"><xs:annotation><xs:documentation>Systolic blood pressure, mmHg.</xs:documentation></xs:annotation></xs:attribute>
+    <xs:attribute name="dia" type="xs:int"><xs:annotation><xs:documentation>Diastolic blood pressure, mmHg.</xs:documentation></xs:annotation></xs:attribute>
+    <xs:attribute name="rr" type="xs:int"><xs:annotation><xs:documentation>Respiratory rate, breaths per minute.</xs:documentation></xs:annotation></xs:attribute>
+    <xs:attribute name="spo2" type="xs:int"><xs:annotation><xs:documentation>Oxygen saturation, percent.</xs:documentation></xs:annotation></xs:attribute>
+    <xs:attribute name="pain" type="xs:int"><xs:annotation><xs:documentation>Pain scale 0 to 10.</xs:documentation></xs:annotation></xs:attribute>
+    <xs:attribute name="avpu" type="ck_avpu"/>
+    <xs:attribute name="src" type="xs:string">
+      <xs:annotation><xs:documentation>Where the values came from. "manual" when entered by hand.</xs:documentation></xs:annotation>
+    </xs:attribute>
+  </xs:complexType>
+
+  <xs:complexType name="ck1_tx">
+    <xs:annotation><xs:documentation>One treatment.</xs:documentation></xs:annotation>
+    <xs:attribute name="time" type="ck_epochMillis" use="required"/>
+    <xs:attribute name="group" type="ck_march" use="required"/>
+    <xs:attribute name="code" type="xs:string" use="required">
+      <xs:annotation><xs:documentation>Treatment code, for example "TQ-EXTREMITY" or "NPA".</xs:documentation></xs:annotation>
+    </xs:attribute>
+    <xs:attribute name="detail" type="xs:string" use="required"/>
+  </xs:complexType>
+</xs:schema>

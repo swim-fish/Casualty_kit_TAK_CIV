@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- The CoT point as CasualtyKit writes it. Same meaning as takcot/xsd/event/point.xsd. -->
+<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema" elementFormDefault="qualified">
+  <xs:complexType name="ck_event_point">
+    <xs:attribute name="lat" use="required">
+      <xs:annotation><xs:documentation>WGS-84 latitude in decimal degrees, written with 7 decimals.</xs:documentation></xs:annotation>
+      <xs:simpleType><xs:restriction base="xs:decimal"><xs:minInclusive value="-90"/><xs:maxInclusive value="90"/></xs:restriction></xs:simpleType>
+    </xs:attribute>
+    <xs:attribute name="lon" use="required">
+      <xs:annotation><xs:documentation>WGS-84 longitude in decimal degrees, written with 7 decimals.</xs:documentation></xs:annotation>
+      <xs:simpleType><xs:restriction base="xs:decimal"><xs:minInclusive value="-180"/><xs:maxInclusive value="180"/></xs:restriction></xs:simpleType>
+    </xs:attribute>
+    <xs:attribute name="hae" type="xs:decimal" use="required">
+      <xs:annotation><xs:documentation>Height above the WGS-84 ellipsoid in metres. 9999999.0 means unknown.</xs:documentation></xs:annotation>
+    </xs:attribute>
+    <xs:attribute name="ce" type="xs:decimal" use="required">
+      <xs:annotation><xs:documentation>Circular error in metres. CasualtyKit always writes 9999999.0 (unknown).</xs:documentation></xs:annotation>
+    </xs:attribute>
+    <xs:attribute name="le" type="xs:decimal" use="required">
+      <xs:annotation><xs:documentation>Linear error in metres. CasualtyKit always writes 9999999.0 (unknown).</xs:documentation></xs:annotation>
+    </xs:attribute>
+  </xs:complexType>
+</xs:schema>

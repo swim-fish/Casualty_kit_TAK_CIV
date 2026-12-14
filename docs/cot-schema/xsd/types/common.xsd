@@ -1,0 +1,174 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  Simple types shared by the CasualtyKit schemas.
+  The enumerations follow DD Form 1380 (TCCC card) and the 9-line MEDEVAC request,
+  as defined in the plugin's core/src/main/java/io/github/vipersq/casualtykit/core/Tccc.java.
+-->
+<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema" elementFormDefault="qualified">
+
+  <xs:simpleType name="ck_epochMillis">
+    <xs:annotation><xs:documentation>Milliseconds since 1970-01-01T00:00:00Z, as a decimal integer. 0 means "not set".</xs:documentation></xs:annotation>
+    <xs:restriction base="xs:long"><xs:minInclusive value="0"/></xs:restriction>
+  </xs:simpleType>
+
+  <xs:simpleType name="ck_schemaVersion">
+    <xs:annotation><xs:documentation>Schema version of a CasualtyKit detail element. A reader that finds a higher version than it knows must not write the element back.</xs:documentation></xs:annotation>
+    <xs:restriction base="xs:positiveInteger"/>
+  </xs:simpleType>
+
+  <xs:simpleType name="ck_casualtyUid">
+    <xs:annotation><xs:documentation>Uid of a casualty card: "CASKIT-" followed by a random UUID. The codecs only require a non-empty uid, but the plugin treats an event as a casualty card only when its uid starts with "CASKIT-" and not with "CASKIT-9L-" (the prefix of its 9-line requests).</xs:documentation></xs:annotation>
+    <xs:restriction base="xs:string"><xs:pattern value="CASKIT-\S+"/></xs:restriction>
+  </xs:simpleType>
+
+  <xs:simpleType name="ck_precedence">
+    <xs:annotation><xs:documentation>9-line line 3, brevity codes A to E in this order. Readers treat an unknown value as ROUTINE.</xs:documentation></xs:annotation>
+    <xs:restriction base="xs:string">
+      <xs:enumeration value="URGENT"/>
+      <xs:enumeration value="URGENT_SURGICAL"/>
+      <xs:enumeration value="PRIORITY"/>
+      <xs:enumeration value="ROUTINE"/>
+      <xs:enumeration value="CONVENIENCE"/>
+    </xs:restriction>
+  </xs:simpleType>
+
+  <xs:simpleType name="ck_status">
+    <xs:annotation><xs:documentation>Casualty status. DECEASED (civilian) and KIA (military, added in 0.4) mean the same. New values are only added at the end; readers treat an unknown value as ACTIVE.</xs:documentation></xs:annotation>
+    <xs:restriction base="xs:string">
+      <xs:enumeration value="ACTIVE"/>
+      <xs:enumeration value="EVAC_REQUESTED"/>
+      <xs:enumeration value="EVACUATED"/>
+      <xs:enumeration value="RETURNED_TO_DUTY"/>
+      <xs:enumeration value="DECEASED"/>
+      <xs:enumeration value="KIA"/>
+    </xs:restriction>
+  </xs:simpleType>
+
+  <xs:simpleType name="ck_patientType">
+    <xs:annotation><xs:documentation>9-line line 5.</xs:documentation></xs:annotation>
+    <xs:restriction base="xs:string">
+      <xs:enumeration value="LITTER"/>
+      <xs:enumeration value="AMBULATORY"/>
+    </xs:restriction>
+  </xs:simpleType>
+
+  <xs:simpleType name="ck_nationality">
+    <xs:annotation><xs:documentation>9-line line 8, codes A to F in this order. Readers treat an unknown value as US_MILITARY.</xs:documentation></xs:annotation>
+    <xs:restriction base="xs:string">
+      <xs:enumeration value="US_MILITARY"/>
+      <xs:enumeration value="US_CIVILIAN"/>
+      <xs:enumeration value="NONUS_MILITARY"/>
+      <xs:enumeration value="NONUS_CIVILIAN"/>
+      <xs:enumeration value="EPW"/>
+      <xs:enumeration value="CHILD"/>
+    </xs:restriction>
+  </xs:simpleType>
+
+  <xs:simpleType name="ck_country">
+    <xs:annotation><xs:documentation>ISO 3166-1 alpha-2 country code, upper case (for example TW). Only used with NONUS_MILITARY or NONUS_CIVILIAN. Readers upper-case it and also accept 3 letters.</xs:documentation></xs:annotation>
+    <xs:restriction base="xs:string"><xs:pattern value="[A-Z]{2}"/></xs:restriction>
+  </xs:simpleType>
+
+  <xs:simpleType name="ck_mechanism">
+    <xs:annotation><xs:documentation>DD Form 1380 mechanism of injury.</xs:documentation></xs:annotation>
+    <xs:restriction base="xs:string">
+      <xs:enumeration value="ARTILLERY"/>
+      <xs:enumeration value="BLUNT"/>
+      <xs:enumeration value="BURN"/>
+      <xs:enumeration value="FALL"/>
+      <xs:enumeration value="GRENADE"/>
+      <xs:enumeration value="GSW"/>
+      <xs:enumeration value="IED"/>
+      <xs:enumeration value="LANDMINE"/>
+      <xs:enumeration value="MVC"/>
+      <xs:enumeration value="RPG"/>
+      <xs:enumeration value="OTHER"/>
+    </xs:restriction>
+  </xs:simpleType>
+
+  <xs:simpleType name="ck_mechanismList">
+    <xs:annotation><xs:documentation>Mechanisms separated by commas, without spaces, for example "IED,BURN". Empty when none was recorded. Readers skip unknown names.</xs:documentation></xs:annotation>
+    <xs:restriction base="xs:string">
+      <xs:pattern value="((ARTILLERY|BLUNT|BURN|FALL|GRENADE|GSW|IED|LANDMINE|MVC|RPG|OTHER)(,(ARTILLERY|BLUNT|BURN|FALL|GRENADE|GSW|IED|LANDMINE|MVC|RPG|OTHER))*)?"/>
+    </xs:restriction>
+  </xs:simpleType>
+
+  <xs:simpleType name="ck_avpu">
+    <xs:restriction base="xs:string">
+      <xs:enumeration value="ALERT"/>
+      <xs:enumeration value="VERBAL"/>
+      <xs:enumeration value="PAIN"/>
+      <xs:enumeration value="UNRESPONSIVE"/>
+    </xs:restriction>
+  </xs:simpleType>
+
+  <xs:simpleType name="ck_march">
+    <xs:annotation><xs:documentation>MARCH group of a treatment: M massive haemorrhage, A airway, R respiration, C circulation, H hypothermia / head injury, MEDS medication, OTHER. Readers treat an unknown value as OTHER.</xs:documentation></xs:annotation>
+    <xs:restriction base="xs:string">
+      <xs:enumeration value="M"/>
+      <xs:enumeration value="A"/>
+      <xs:enumeration value="R"/>
+      <xs:enumeration value="C"/>
+      <xs:enumeration value="H"/>
+      <xs:enumeration value="MEDS"/>
+      <xs:enumeration value="OTHER"/>
+    </xs:restriction>
+  </xs:simpleType>
+
+  <xs:simpleType name="ck_burnDepth">
+    <xs:annotation><xs:documentation>Burn depth. Absent means not assessed; such a burn still counts towards TBSA.</xs:documentation></xs:annotation>
+    <xs:restriction base="xs:string">
+      <xs:enumeration value="SUPERFICIAL"/>
+      <xs:enumeration value="PARTIAL"/>
+      <xs:enumeration value="FULL"/>
+    </xs:restriction>
+  </xs:simpleType>
+
+  <xs:simpleType name="ck_percent">
+    <xs:annotation><xs:documentation>Percent of the whole body surface, decimal with a dot and at most two decimals, trailing zeros removed (for example 7 or 4.75).</xs:documentation></xs:annotation>
+    <xs:restriction base="xs:decimal">
+      <xs:minInclusive value="0"/>
+      <xs:maxInclusive value="100"/>
+      <xs:fractionDigits value="2"/>
+    </xs:restriction>
+  </xs:simpleType>
+
+  <xs:simpleType name="ck_view">
+    <xs:annotation><xs:documentation>Body diagram view. The front view faces the casualty, so the casualty's right side is at low x; the back view is mirrored.</xs:documentation></xs:annotation>
+    <xs:restriction base="xs:string">
+      <xs:enumeration value="FRONT"/>
+      <xs:enumeration value="BACK"/>
+    </xs:restriction>
+  </xs:simpleType>
+
+  <xs:simpleType name="ck_unit">
+    <xs:annotation><xs:documentation>Position within a body diagram view, 0 to 1, written with three decimals. The view box is 100 wide by 220 high.</xs:documentation></xs:annotation>
+    <xs:restriction base="xs:decimal">
+      <xs:minInclusive value="0"/>
+      <xs:maxInclusive value="1"/>
+    </xs:restriction>
+  </xs:simpleType>
+
+  <!-- Merged card (schema v2) -->
+
+  <xs:simpleType name="ck_device">
+    <xs:annotation><xs:documentation>Device id on a merged card: the first 10 hex digits of the SHA-256 of the device uid. Readers accept any text without ':' or white space.</xs:documentation></xs:annotation>
+    <xs:restriction base="xs:string"><xs:pattern value="[^:\s]+"/></xs:restriction>
+  </xs:simpleType>
+
+  <xs:simpleType name="ck_dot">
+    <xs:annotation><xs:documentation>One edit: "device:counter". The counter starts at 1 and is never reused by the same device on the same card.</xs:documentation></xs:annotation>
+    <xs:restriction base="xs:string"><xs:pattern value="[^:\s]+:[1-9][0-9]*"/></xs:restriction>
+  </xs:simpleType>
+
+  <xs:simpleType name="ck_recordId">
+    <xs:annotation><xs:documentation>Id of a record: its dot, or for a record without a dot "x" and the first 16 hex digits of the SHA-256 of its canonical content.</xs:documentation></xs:annotation>
+    <xs:restriction base="xs:string"><xs:pattern value="[^:\s]+:[1-9][0-9]*|x[0-9a-f]{16}"/></xs:restriction>
+  </xs:simpleType>
+
+  <xs:simpleType name="ck_recordIdList">
+    <xs:annotation><xs:documentation>Record ids separated by single spaces.</xs:documentation></xs:annotation>
+    <xs:list itemType="ck_recordId"/>
+  </xs:simpleType>
+
+</xs:schema>

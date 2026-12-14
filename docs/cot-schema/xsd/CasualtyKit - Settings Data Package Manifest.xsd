@@ -1,0 +1,51 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  MANIFEST/manifest.xml of a CasualtyKit settings data package (.dpk), plugin 0.7+.
+  The format is ATAK's mission package manifest, version 2; this schema covers what a settings
+  package uses. The zip holds this manifest and casualtykit-settings.pref (see the preferences
+  schema). A package that ATAK builds for "Send" puts the file in a hash-named folder instead,
+  for example 23e8351ebb36c4bb4b24307c1e0af5fe/casualtykit-settings.pref.
+
+  Configuration parameters CasualtyKit writes:
+    uid              a new random UUID for every export
+    name             casualtykit-settings-yyyyMMdd-HHmmss
+    onReceiveImport  true: the receiving ATAK applies the preferences
+    onReceiveDelete  false: the receiving ATAK keeps the zip
+  The one content entry carries the parameter contentType = ATAK Preferences.
+-->
+<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema" elementFormDefault="qualified">
+  <xs:complexType name="ck_parameter">
+    <xs:attribute name="name" type="xs:string" use="required"/>
+    <xs:attribute name="value" type="xs:string" use="required"/>
+  </xs:complexType>
+
+  <xs:element name="MissionPackageManifest">
+    <xs:complexType>
+      <xs:sequence>
+        <xs:element name="Configuration">
+          <xs:complexType>
+            <xs:sequence>
+              <xs:element name="Parameter" type="ck_parameter" maxOccurs="unbounded"/>
+            </xs:sequence>
+          </xs:complexType>
+        </xs:element>
+        <xs:element name="Contents">
+          <xs:complexType>
+            <xs:sequence>
+              <xs:element name="Content" maxOccurs="unbounded">
+                <xs:complexType>
+                  <xs:sequence>
+                    <xs:element name="Parameter" type="ck_parameter" minOccurs="0" maxOccurs="unbounded"/>
+                  </xs:sequence>
+                  <xs:attribute name="ignore" type="xs:boolean" use="required"/>
+                  <xs:attribute name="zipEntry" type="xs:string" use="required"/>
+                </xs:complexType>
+              </xs:element>
+            </xs:sequence>
+          </xs:complexType>
+        </xs:element>
+      </xs:sequence>
+      <xs:attribute name="version" type="xs:string" use="required" fixed="2"/>
+    </xs:complexType>
+  </xs:element>
+</xs:schema>

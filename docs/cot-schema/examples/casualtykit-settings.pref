@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<preferences>
+  <preference version="1" name="com.atakmap.app_preferences">
+    <entry key="casualtykit.incident" class="class java.lang.String">EXERCISE-01</entry>
+    <entry key="casualtykit.handover_teams" class="class java.lang.String">Evac-1
+Role 2</entry>
+    <entry key="casualtykit.handover_places" class="class java.lang.String">LZ North</entry>
+    <entry key="casualtykit.nationality" class="class java.lang.String">NONUS_CIVILIAN:TW</entry>
+    <entry key="casualtykit.time" class="class java.lang.String">local</entry>
+  </preference>
+</preferences>

@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  The stock TAK details CasualtyKit writes, so that a client without the plugin still shows
+  the marker. Only the attributes CasualtyKit sets are declared.
+-->
+<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema" elementFormDefault="qualified">
+  <xs:element name="contact">
+    <xs:complexType>
+      <xs:attribute name="callsign" type="xs:string" use="required">
+        <xs:annotation><xs:documentation>Casualty card: the battle roster number, or "CAS-" and the last four characters of the uid in upper case when none is set. 9-line: the request title.</xs:documentation></xs:annotation>
+      </xs:attribute>
+      <xs:anyAttribute processContents="skip"/>
+    </xs:complexType>
+  </xs:element>
+  <xs:element name="color">
+    <xs:complexType>
+      <xs:attribute name="argb" type="xs:int" use="required">
+        <xs:annotation><xs:documentation>Marker colour as a signed 32-bit ARGB integer: -65536 (red) for URGENT and URGENT_SURGICAL, -16640 (amber) for PRIORITY, -16732080 (green) for ROUTINE and CONVENIENCE, -15066598 (near black) for a dead casualty.</xs:documentation></xs:annotation>
+      </xs:attribute>
+      <xs:anyAttribute processContents="skip"/>
+    </xs:complexType>
+  </xs:element>
+  <xs:element name="remarks">
+    <xs:annotation><xs:documentation>Plain text readable on any client: the MIST report of a casualty, or the 9 lines of a request. Generated from the card; readers do not parse it.</xs:documentation></xs:annotation>
+    <xs:complexType mixed="true">
+      <xs:anyAttribute processContents="skip"/>
+    </xs:complexType>
+  </xs:element>
+</xs:schema>

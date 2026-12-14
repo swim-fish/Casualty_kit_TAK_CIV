@@ -2,6 +2,10 @@
 
 This is the contract shared by the ATAK and WinTAK plugins. Both must read and write exactly this.
 
+XML schemas of these events, of the settings file and of the settings data package, with examples
+and a validator, are in [cot-schema/](cot-schema/README.md). The core tests check that what the
+codecs write still matches them.
+
 ## Casualty card
 
 - Event type `b-m-p-s-m` (spot marker), so clients without the plugin still show a marker.

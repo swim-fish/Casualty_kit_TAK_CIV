@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- __casualtykit9, schema v1: what a CasualtyKit 9-line adds to the stock _medevac_ detail. -->
+<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema" elementFormDefault="qualified">
+  <xs:include schemaLocation="../types/common.xsd"/>
+  <xs:element name="__casualtykit9">
+    <xs:complexType>
+      <xs:sequence>
+        <xs:element name="casualty" minOccurs="0" maxOccurs="unbounded">
+          <xs:annotation><xs:documentation>A casualty card in this request, linked by uid; also those left out of zMistsMap.</xs:documentation></xs:annotation>
+          <xs:complexType>
+            <xs:attribute name="uid" type="xs:string" use="required"/>
+          </xs:complexType>
+        </xs:element>
+      </xs:sequence>
+      <xs:attribute name="v" type="ck_schemaVersion" use="required" fixed="1"/>
+      <xs:attribute name="rev" type="xs:positiveInteger" use="required">
+        <xs:annotation><xs:documentation>One higher each time the request is edited and sent again with the same uid.</xs:documentation></xs:annotation>
+      </xs:attribute>
+      <xs:attribute name="updated" type="ck_epochMillis" use="required"/>
+      <xs:attribute name="callsign" type="xs:string" use="required"><xs:annotation><xs:documentation>Line 2 callsign.</xs:documentation></xs:annotation></xs:attribute>
+      <xs:attribute name="grid" type="xs:string" use="required"><xs:annotation><xs:documentation>Line 1 location as typed, for example an MGRS grid.</xs:documentation></xs:annotation></xs:attribute>
+      <xs:attribute name="nbc" type="xs:string" use="required"><xs:annotation><xs:documentation>Line 9 (wartime) NBC contamination.</xs:documentation></xs:annotation></xs:attribute>
+      <xs:attribute name="precedence" use="required">
+        <xs:annotation><xs:documentation>Exact line 3 counts A,B,C,D,E. Readers use it only for a request from plugin 0.4 or earlier, recognised by having no urgent_surgical or convenience in _medevac_ and stock counts equal to A+B, C, D+E; otherwise the stock counts win.</xs:documentation></xs:annotation>
+        <xs:simpleType><xs:restriction base="xs:string"><xs:pattern value="[0-9]+(,[0-9]+){4}"/></xs:restriction></xs:simpleType>
+      </xs:attribute>
+    </xs:complexType>
+  </xs:element>
+</xs:schema>

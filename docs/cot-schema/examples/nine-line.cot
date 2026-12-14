@@ -1,0 +1,11 @@
+<event how="h-g-i-g-o" stale="2026-12-14T11:33:24.949Z" start="2026-12-13T11:33:24.949Z" time="2026-12-13T11:33:24.949Z" type="b-r-f-h-c" uid="CASKIT-9L-EXAMPLE-0001" version="2.0"><point ce="9999999.0" hae="9999999.0" lat="25.0341200" le="9999999.0" lon="121.5650100"/><detail><contact callsign="MED.13.113000"/><remarks>9-LINE MED.13.113000
+1: 51R TG 63647 72575
+2: 38.90 / MEDIC-1
+3: 1A
+4: B hoist
+5: 1L 0A
+6: P POSSIBLE_ENEMY
+7: C SMOKE
+8: 1C
+9: slope NE
+Remarks: Example request.</remarks><_medevac_ casevac="false" equipment_detail="" freq="38.90" hlz_marking="2" hlz_other="" hoist="true" litter="1" medline_remarks="Example request." nonus_military="1" security="1" terrain_other_detail="" terrain_slope="true" terrain_slope_dir="NE" title="MED.13.113000" urgent="1"><zMistsMap><zMist i="Burns 7% TBSA adult (PT 7); GSW L thigh; Burn 7% PT Chest" m="BURN, IED" s="HR 118 BP 92/60 RR 24 SpO2 94% AVPU V Pain 7 @131130ZDEC26" t="TQ-EXTREMITY (L leg)" title="ZMIST1" z="A1234"/></zMistsMap></_medevac_><__casualtykit9 callsign="MEDIC-1" grid="51R TG 63647 72575" nbc="" precedence="1,0,0,0,0" rev="1" updated="1797161604949" v="1"><casualty uid="CASKIT-EXAMPLE-0001"/></__casualtykit9></detail></event>

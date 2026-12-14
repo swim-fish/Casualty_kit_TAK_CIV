@@ -1,0 +1,74 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  CasualtyKit settings as an ATAK preference file (.pref), plugin 0.7+.
+
+  The file uses ATAK's own preference format, so ATAK's importer (ImportPrefResolver) can apply
+  it too. CasualtyKit writes one preference block named com.atakmap.app_preferences, which ATAK
+  maps to its default preferences, and one entry per setting the user ticked. Every value is a
+  String.
+
+  This schema describes what CasualtyKit writes. When reading, CasualtyKit is more lenient:
+  it takes the six keys below from any block and ignores every other key and block, so a full
+  ATAK preference export that contains them can be imported too.
+
+  Value formats (XSD 1.0 cannot tie a value to its key):
+    casualtykit.incident          free text; empty means no current incident
+    casualtykit.handover_teams    list, one item per line (LF); readers also split on , and the
+                                  fullwidth comma; empty means an empty list
+    casualtykit.handover_places   as handover_teams
+    casualtykit.nationality       NATIONALITY or NATIONALITY:CC, for example NONUS_CIVILIAN:TW;
+                                  an unknown value reads as US_MILITARY
+    casualtykit.time              local or zulu
+    casualtykit.language          empty (follow the device), en or zh-TW
+
+  Files: atak/config/prefs/casualtykit-settings-yyyyMMdd-HHmmss.pref when exported as .pref;
+  casualtykit-settings.pref at the root of a data package (see the manifest schema).
+-->
+<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema" elementFormDefault="qualified">
+  <xs:element name="preferences">
+    <xs:complexType>
+      <xs:sequence>
+        <xs:element name="preference" minOccurs="1" maxOccurs="unbounded">
+          <xs:complexType>
+            <xs:sequence>
+              <xs:element name="entry" minOccurs="0" maxOccurs="unbounded">
+                <xs:complexType>
+                  <xs:simpleContent>
+                    <xs:extension base="xs:string">
+                      <xs:attribute name="key" use="required">
+                        <xs:simpleType>
+                          <xs:restriction base="xs:string">
+                            <xs:enumeration value="casualtykit.incident"/>
+                            <xs:enumeration value="casualtykit.handover_teams"/>
+                            <xs:enumeration value="casualtykit.handover_places"/>
+                            <xs:enumeration value="casualtykit.nationality"/>
+                            <xs:enumeration value="casualtykit.time"/>
+                            <xs:enumeration value="casualtykit.language"/>
+                          </xs:restriction>
+                        </xs:simpleType>
+                      </xs:attribute>
+                      <xs:attribute name="class" type="xs:string" use="required" fixed="class java.lang.String">
+                        <xs:annotation><xs:documentation>ATAK's type tag. All CasualtyKit settings are strings.</xs:documentation></xs:annotation>
+                      </xs:attribute>
+                    </xs:extension>
+                  </xs:simpleContent>
+                </xs:complexType>
+              </xs:element>
+            </xs:sequence>
+            <xs:attribute name="version" type="xs:string" use="required" fixed="1"/>
+            <xs:attribute name="name" use="required">
+              <xs:annotation><xs:documentation>CasualtyKit writes com.atakmap.app_preferences. ATAK applies that name, com.atakmap.civ_preferences and com.atakmap.fvey_preferences to its default preferences.</xs:documentation></xs:annotation>
+              <xs:simpleType>
+                <xs:restriction base="xs:string">
+                  <xs:enumeration value="com.atakmap.app_preferences"/>
+                  <xs:enumeration value="com.atakmap.civ_preferences"/>
+                  <xs:enumeration value="com.atakmap.fvey_preferences"/>
+                </xs:restriction>
+              </xs:simpleType>
+            </xs:attribute>
+          </xs:complexType>
+        </xs:element>
+      </xs:sequence>
+    </xs:complexType>
+  </xs:element>
+</xs:schema>

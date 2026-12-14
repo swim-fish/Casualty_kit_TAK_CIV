@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<MissionPackageManifest version="2">
+  <Configuration>
+    <Parameter name="uid" value="00000000-0000-4000-8000-000000000001"/>
+    <Parameter name="name" value="casualtykit-settings-20261213-113000"/>
+    <Parameter name="onReceiveImport" value="true"/>
+    <Parameter name="onReceiveDelete" value="false"/>
+  </Configuration>
+  <Contents>
+    <Content ignore="false" zipEntry="casualtykit-settings.pref"><Parameter name="contentType" value="ATAK Preferences"/></Content>
+  </Contents>
+</MissionPackageManifest>

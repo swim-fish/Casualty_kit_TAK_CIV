@@ -1,0 +1,43 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  A 9-line MEDEVAC request as a CoT event.
+  type b-r-f-h-c with the stock _medevac_ detail, so stock ATAK and WinTAK open it in their own
+  9-line tool. detail holds:
+    contact, remarks   stock details
+    _medevac_          stock CASEVAC detail (required)
+    __casualtykit9     what the stock detail cannot carry; absent on a request made with the
+                       stock tool, which CasualtyKit also reads
+  Element order is not significant.
+-->
+<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema" elementFormDefault="qualified">
+  <xs:include schemaLocation="types/common.xsd"/>
+  <xs:include schemaLocation="event/point.xsd"/>
+  <xs:include schemaLocation="details/stock.xsd"/>
+  <xs:include schemaLocation="details/_medevac_.xsd"/>
+  <xs:include schemaLocation="details/__casualtykit9.xsd"/>
+
+  <xs:element name="event">
+    <xs:complexType>
+      <xs:sequence>
+        <xs:element name="point" type="ck_event_point"/>
+        <xs:element name="detail">
+          <xs:complexType>
+            <xs:sequence>
+              <xs:any processContents="lax" minOccurs="0" maxOccurs="unbounded"/>
+            </xs:sequence>
+          </xs:complexType>
+        </xs:element>
+      </xs:sequence>
+      <xs:attribute name="version" type="xs:string" use="required" fixed="2.0"/>
+      <xs:attribute name="uid" type="xs:string" use="required">
+        <xs:annotation><xs:documentation>CasualtyKit writes "CASKIT-9L-" and a random UUID. Requests from the stock tool keep their own uid.</xs:documentation></xs:annotation>
+      </xs:attribute>
+      <xs:attribute name="type" type="xs:string" use="required" fixed="b-r-f-h-c"/>
+      <xs:attribute name="how" type="xs:string" use="required"/>
+      <xs:attribute name="time" type="xs:dateTime" use="required"/>
+      <xs:attribute name="start" type="xs:dateTime" use="required"/>
+      <xs:attribute name="stale" type="xs:dateTime" use="required"/>
+      <xs:anyAttribute processContents="skip"/>
+    </xs:complexType>
+  </xs:element>
+</xs:schema>

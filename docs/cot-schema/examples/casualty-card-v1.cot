@@ -1,0 +1,6 @@
+<event how="h-g-i-g-o" stale="2026-12-14T11:38:24.949Z" start="2026-12-13T11:38:24.949Z" time="2026-12-13T11:38:24.949Z" type="b-m-p-s-m" uid="CASKIT-EXAMPLE-0001" version="2.0"><point ce="9999999.0" hae="9999999.0" lat="25.0341200" le="9999999.0" lon="121.5650100"/><detail><contact callsign="A1234"/><color argb="-65536"/><remarks>MIST A1234 [A URGENT, LITTER]
+M: BURN, IED @131128ZDEC26
+I: Burns 7% TBSA adult (PT 7); GSW L thigh; Burn 7% PT Chest
+S: HR 118 BP 92/60 RR 24 SpO2 94% AVPU V Pain 7 @131130ZDEC26
+T: TQ-EXTREMITY (L leg)
+Allergies: NKDA</remarks><__casualtykit editor="MEDIC-1" firstResponder="MEDIC-1" incident="EXERCISE-01" precedence="URGENT" rev="4" status="EVAC_REQUESTED" type="LITTER" updated="1797161904949" v="1"><patient allergies="NKDA" blood="O+" country="TW" name="DOE, J" nationality="NONUS_MILITARY" roster="A1234" unit="1st PLT"/><injury moi="BURN,IED" moiOther="" time="1797161304949"><wound kind="GSW" loc="L thigh" view="FRONT" x="0.620" y="0.550"/><wound depth="PARTIAL" kind="Burn" loc="Chest" pct="7"/></injury><vitals avpu="VERBAL" dia="60" pain="7" pulse="118" rr="24" spo2="94" src="manual" sys="92" time="1797161424949"/><tx code="TQ-EXTREMITY" detail="L leg" group="M" time="1797161364949"/><notes>Example card. Not a real casualty.</notes></__casualtykit></detail></event>

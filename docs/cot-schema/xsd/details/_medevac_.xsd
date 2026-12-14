@@ -1,0 +1,77 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  _medevac_ is the stock ATAK CASEVAC detail, not a CasualtyKit one. This schema declares the
+  attributes CasualtyKit reads and writes, named as the stock tool writes them (checked against
+  ATAK-CIV 4.6.0.5 MedicalDetailHandler and ATAK 5.8.0.12). Any other attribute is allowed:
+  CasualtyKit keeps the ones it does not model and writes them back unchanged.
+-->
+<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema" elementFormDefault="qualified">
+  <xs:element name="_medevac_">
+    <xs:complexType>
+      <xs:sequence>
+        <xs:element name="zMistsMap" minOccurs="0">
+          <xs:annotation><xs:documentation>One MIST per casualty, most urgent first. CasualtyKit writes at most nine, titled ZMIST1 to ZMIST9: stock ATAK sorts the titles as text, so ZMIST10 would overwrite ZMIST2.</xs:documentation></xs:annotation>
+          <xs:complexType>
+            <xs:sequence>
+              <xs:element name="zMist" minOccurs="0" maxOccurs="unbounded">
+                <xs:complexType>
+                  <xs:attribute name="title" type="xs:string" use="required"/>
+                  <xs:attribute name="z" type="xs:string"><xs:annotation><xs:documentation>Zap number: the casualty's label.</xs:documentation></xs:annotation></xs:attribute>
+                  <xs:attribute name="m" type="xs:string"><xs:annotation><xs:documentation>Mechanism of injury.</xs:documentation></xs:annotation></xs:attribute>
+                  <xs:attribute name="i" type="xs:string"><xs:annotation><xs:documentation>Injuries.</xs:documentation></xs:annotation></xs:attribute>
+                  <xs:attribute name="s" type="xs:string"><xs:annotation><xs:documentation>Signs (vital signs).</xs:documentation></xs:annotation></xs:attribute>
+                  <xs:attribute name="t" type="xs:string"><xs:annotation><xs:documentation>Treatments.</xs:documentation></xs:annotation></xs:attribute>
+                  <xs:anyAttribute processContents="skip"/>
+                </xs:complexType>
+              </xs:element>
+            </xs:sequence>
+          </xs:complexType>
+        </xs:element>
+      </xs:sequence>
+      <xs:attribute name="casevac" type="xs:boolean">
+        <xs:annotation><xs:documentation>Kept as read. New requests write false; stock ATAK always writes false, so false means "not stated".</xs:documentation></xs:annotation>
+      </xs:attribute>
+      <xs:attribute name="title" type="xs:string"><xs:annotation><xs:documentation>Defaults to MED.&lt;day&gt;.&lt;HHmmss&gt;, device time.</xs:documentation></xs:annotation></xs:attribute>
+      <xs:attribute name="freq" type="xs:string"><xs:annotation><xs:documentation>Line 2 frequency. Always written, empty if need be.</xs:documentation></xs:annotation></xs:attribute>
+      <xs:attribute name="medline_remarks" type="xs:string">
+        <xs:annotation><xs:documentation>Always written, empty if need be: a receiving ATAK keeps the old value of a text attribute an update leaves out. When more than nine casualties are linked, "[+N MIST on casualty cards: label, label]" is appended; readers strip it.</xs:documentation></xs:annotation>
+      </xs:attribute>
+      <xs:attribute name="urgent" type="xs:nonNegativeInteger"><xs:annotation><xs:documentation>Line 3 A. Each count is left out when zero.</xs:documentation></xs:annotation></xs:attribute>
+      <xs:attribute name="urgent_surgical" type="xs:nonNegativeInteger"><xs:annotation><xs:documentation>Line 3 B. Plugin 0.4 and earlier folded B into urgent.</xs:documentation></xs:annotation></xs:attribute>
+      <xs:attribute name="priority" type="xs:nonNegativeInteger"><xs:annotation><xs:documentation>Line 3 C.</xs:documentation></xs:annotation></xs:attribute>
+      <xs:attribute name="routine" type="xs:nonNegativeInteger"><xs:annotation><xs:documentation>Line 3 D. Plugin 0.4 and earlier folded E into routine.</xs:documentation></xs:annotation></xs:attribute>
+      <xs:attribute name="convenience" type="xs:nonNegativeInteger"><xs:annotation><xs:documentation>Line 3 E.</xs:documentation></xs:annotation></xs:attribute>
+      <xs:attribute name="equipment_none" type="xs:boolean"><xs:annotation><xs:documentation>Line 4 A. Flags are written only when true.</xs:documentation></xs:annotation></xs:attribute>
+      <xs:attribute name="hoist" type="xs:boolean"><xs:annotation><xs:documentation>Line 4 B.</xs:documentation></xs:annotation></xs:attribute>
+      <xs:attribute name="extraction_equipment" type="xs:boolean"><xs:annotation><xs:documentation>Line 4 C.</xs:documentation></xs:annotation></xs:attribute>
+      <xs:attribute name="ventilator" type="xs:boolean"><xs:annotation><xs:documentation>Line 4 D.</xs:documentation></xs:annotation></xs:attribute>
+      <xs:attribute name="equipment_other" type="xs:boolean"/>
+      <xs:attribute name="equipment_detail" type="xs:string"><xs:annotation><xs:documentation>Always written, empty if need be.</xs:documentation></xs:annotation></xs:attribute>
+      <xs:attribute name="litter" type="xs:nonNegativeInteger"><xs:annotation><xs:documentation>Line 5.</xs:documentation></xs:annotation></xs:attribute>
+      <xs:attribute name="ambulatory" type="xs:nonNegativeInteger"><xs:annotation><xs:documentation>Line 5.</xs:documentation></xs:annotation></xs:attribute>
+      <xs:attribute name="security">
+        <xs:annotation><xs:documentation>Line 6 as a list index: 0 N no enemy, 1 P possible enemy, 2 E enemy in area (caution), 3 X enemy in area (armed escort).</xs:documentation></xs:annotation>
+        <xs:simpleType><xs:restriction base="xs:int"><xs:minInclusive value="0"/><xs:maxInclusive value="3"/></xs:restriction></xs:simpleType>
+      </xs:attribute>
+      <xs:attribute name="hlz_marking">
+        <xs:annotation><xs:documentation>Line 7 as a list index: 0 A panels, 1 B pyrotechnic, 2 C smoke, 3 D none, 4 E other.</xs:documentation></xs:annotation>
+        <xs:simpleType><xs:restriction base="xs:int"><xs:minInclusive value="0"/><xs:maxInclusive value="4"/></xs:restriction></xs:simpleType>
+      </xs:attribute>
+      <xs:attribute name="hlz_other" type="xs:string"><xs:annotation><xs:documentation>Always written, empty if need be.</xs:documentation></xs:annotation></xs:attribute>
+      <xs:attribute name="us_military" type="xs:nonNegativeInteger"><xs:annotation><xs:documentation>Line 8 A.</xs:documentation></xs:annotation></xs:attribute>
+      <xs:attribute name="us_civilian" type="xs:nonNegativeInteger"><xs:annotation><xs:documentation>Line 8 B.</xs:documentation></xs:annotation></xs:attribute>
+      <xs:attribute name="nonus_military" type="xs:nonNegativeInteger"><xs:annotation><xs:documentation>Line 8 C.</xs:documentation></xs:annotation></xs:attribute>
+      <xs:attribute name="nonus_civilian" type="xs:nonNegativeInteger"><xs:annotation><xs:documentation>Line 8 D.</xs:documentation></xs:annotation></xs:attribute>
+      <xs:attribute name="epw" type="xs:nonNegativeInteger"><xs:annotation><xs:documentation>Line 8 E.</xs:documentation></xs:annotation></xs:attribute>
+      <xs:attribute name="child" type="xs:nonNegativeInteger"><xs:annotation><xs:documentation>Line 8 F.</xs:documentation></xs:annotation></xs:attribute>
+      <xs:attribute name="terrain_none" type="xs:boolean"><xs:annotation><xs:documentation>Line 9 (peacetime terrain).</xs:documentation></xs:annotation></xs:attribute>
+      <xs:attribute name="terrain_slope" type="xs:boolean"/>
+      <xs:attribute name="terrain_slope_dir" type="xs:string"><xs:annotation><xs:documentation>Compass direction of the slope, for example N or NE. Written with terrain_slope.</xs:documentation></xs:annotation></xs:attribute>
+      <xs:attribute name="terrain_rough" type="xs:boolean"/>
+      <xs:attribute name="terrain_loose" type="xs:boolean"/>
+      <xs:attribute name="terrain_other" type="xs:boolean"/>
+      <xs:attribute name="terrain_other_detail" type="xs:string"><xs:annotation><xs:documentation>Always written, empty if need be.</xs:documentation></xs:annotation></xs:attribute>
+      <xs:anyAttribute processContents="skip"/>
+    </xs:complexType>
+  </xs:element>
+</xs:schema>
