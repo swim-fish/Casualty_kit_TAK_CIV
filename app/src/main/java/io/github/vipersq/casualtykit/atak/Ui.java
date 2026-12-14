@@ -480,7 +480,7 @@ class Ui {
             List<Choice> items = (List<Choice>) sec[1];
             if (items.isEmpty()) continue;
             TextView h = new TextView(dc);
-            h.setText((String) sec[0]);
+            h.setText(s(R.string.section_count, (String) sec[0], items.size()));
             h.setTextSize(13);
             h.setTypeface(null, android.graphics.Typeface.BOLD);
             h.setTextColor(Style.BLUE);
@@ -493,6 +493,7 @@ class Ui {
                 TextView row = new TextView(dc);
                 row.setText(c.shown);
                 row.setTextSize(16);
+                oneLine(row, c.shown, false);
                 row.setPadding(px(8), px(9), px(8), px(9));
                 android.util.TypedValue tv = new android.util.TypedValue();
                 if (dc.getTheme().resolveAttribute(android.R.attr.selectableItemBackground, tv, true)) row.setBackgroundResource(tv.resourceId);
@@ -636,7 +637,7 @@ class Ui {
 
         LinearLayout teamCard = card(s(R.string.handover_teams));
         List<String> teams = HandoverList.teams();
-        teamCard.addView(text(teams.isEmpty() ? s(R.string.handover_teams_none) : String.join(", ", teams), 15, true, Style.TEXT));
+        listLines(teamCard, teams, s(R.string.handover_teams_none));
         teamCard.addView(text(s(R.string.handover_teams_note), 12, false, Style.MUTED));
         teamCard.addView(secondary(s(R.string.handover_teams_edit), () -> listDialog(s(R.string.handover_teams), s(R.string.hint_handover_teams),
                 HandoverList.teams(), HandoverList::setTeams)), margins(0, 6, 0, 0));
@@ -644,7 +645,7 @@ class Ui {
 
         LinearLayout placeCard = card(s(R.string.handover_places));
         List<String> places = HandoverList.places();
-        placeCard.addView(text(places.isEmpty() ? s(R.string.handover_places_none) : String.join(", ", places), 15, true, Style.TEXT));
+        listLines(placeCard, places, s(R.string.handover_places_none));
         placeCard.addView(text(s(R.string.handover_places_note), 12, false, Style.MUTED));
         placeCard.addView(secondary(s(R.string.handover_teams_edit), () -> listDialog(s(R.string.handover_places), s(R.string.hint_handover_places),
                 HandoverList.places(), HandoverList::setPlaces)), margins(0, 6, 0, 0));
@@ -682,6 +683,16 @@ class Ui {
         col.addView(wipe);
     }
 
+    /** A settings list shown one entry per line, in its order, each cut to one line. */
+    private void listLines(LinearLayout card, List<String> list, String none) {
+        if (list.isEmpty()) { card.addView(text(none, 15, true, Style.TEXT)); return; }
+        for (int i = 0; i < list.size(); i++) {
+            TextView t = text((i + 1) + ".  " + list.get(i), 15, true, Style.TEXT);
+            oneLine(t, list.get(i), true);
+            card.addView(t);
+        }
+    }
+
     interface ListSaver { void save(String text); }
 
     /**
@@ -714,6 +725,7 @@ class Ui {
                 TextView name = new TextView(dc);
                 name.setText((i + 1) + ".  " + items.get(i));
                 name.setTextSize(16);
+                oneLine(name, items.get(i), true);
                 r.addView(name, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
                 r.addView(listButton(dc, "▲", s(R.string.list_up), i > 0, () -> { items.add(at - 1, items.remove(at)); draw[0].run(); }));
                 r.addView(listButton(dc, "▼", s(R.string.list_down), i < items.size() - 1, () -> { items.add(at + 1, items.remove(at)); draw[0].run(); }));
@@ -755,7 +767,9 @@ class Ui {
                 .setPositiveButton(s(R.string.ok), (d, w) -> {
                     // A name typed but not added yet is kept too.
                     String pending = str(entry);
-                    if (!pending.isEmpty()) items.add(pending);
+                    boolean listed = false;
+                    for (String x : items) if (HandoverTeams.same(x, pending)) listed = true;
+                    if (!pending.isEmpty() && !listed) items.add(pending);
                     saver.save(HandoverTeams.join(items));
                     toast(s(R.string.handover_teams_saved));
                     showSettings();
@@ -1936,6 +1950,20 @@ class Ui {
     }
 
     private void toast(String s) { Toast.makeText(dialogContext(), s, Toast.LENGTH_LONG).show(); }
+
+    /**
+     * Keeps a name on one line, cut with an ellipsis when too long; when it is cut, a tap shows
+     * the whole name. Only when nothing else handles the tap.
+     */
+    private void oneLine(final TextView t, final String whole, boolean tapToShow) {
+        t.setSingleLine(true);
+        t.setEllipsize(android.text.TextUtils.TruncateAt.END);
+        if (!tapToShow) return;
+        t.setOnClickListener(v -> {
+            android.text.Layout lay = t.getLayout();
+            if (lay != null && lay.getEllipsisCount(0) > 0) toast(whole);
+        });
+    }
 
     private int px(int dps) { return Math.round(dps * dp); }
     private static String str(EditText e) { return e.getText().toString().trim(); }

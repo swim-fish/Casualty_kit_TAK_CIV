@@ -219,6 +219,7 @@
     <string name="handover_pick_recent">最近用過</string>
     <string name="handover_pick_online">線上裝置（ATAK 聯絡人）</string>
     <string name="handover_pick_none">沒有可選的單位：請直接輸入，或到設定加入交接單位。</string>
+    <string name="section_count">%1$s（%2$d）</string>
     <string name="handover_peer_stale">%1$s（未回報）</string>
     <string name="handover_teams">交接單位</string>
     <string name="handover_teams_note">交接時依這個順序列出供點選，另外也會列出最近用過的單位和線上裝置。可在「編輯清單」新增、移除或調整順序；這份清單只存在這台裝置。</string>
