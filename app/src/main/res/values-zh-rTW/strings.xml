@@ -537,4 +537,29 @@
         <item>當地時間</item>
         <item>ZULU 時間</item>
     </string-array>
+    <string name="share_title">分享設定</string>
+    <string name="share_note">把目前事故、交接清單等設定匯出成 ATAK 偏好設定檔（.pref）或資料包（.dpk）、從檔案匯入，或傳送給隊員。檔案裡的清單會整份取代本機清單。</string>
+    <string name="share_export">匯出…</string>
+    <string name="share_import">匯入…</string>
+    <string name="share_send">傳送給隊員…</string>
+    <string name="share_export_note">.pref 存到 atak/config/prefs（ATAK 設定的「載入偏好設定」也會列出）。.dpk 存到 atak/export，可用 ATAK 的 Import Manager 匯入。</string>
+    <string name="share_send_note">ATAK 會請你選擇接收者。接收端的 ATAK 會直接套用設定，不會詢問。</string>
+    <string name="share_pick_receivers">選擇接收者…</string>
+    <string name="share_as_pref">存成 .pref</string>
+    <string name="share_as_dpk">存成 .dpk</string>
+    <string name="share_saved_title">已存檔</string>
+    <string name="share_failed">無法分享設定：%1$s</string>
+    <string name="share_no_files">atak/config/prefs、atak/export 與 Download 裡沒有 .pref、.dpk 或 .zip 檔案。</string>
+    <string name="share_import_pick">選擇要匯入的檔案</string>
+    <string name="share_not_pref">%1$s 不是偏好設定檔或資料包。</string>
+    <string name="share_nothing">%1$s 裡沒有 CasualtyKit 設定。</string>
+    <string name="share_import_title">匯入 %1$s</string>
+    <string name="share_same">%1$s：%2$s（相同）</string>
+    <string name="share_change">%1$s：%2$s → %3$s</string>
+    <string name="share_no_change">沒有任何設定會改變。</string>
+    <string name="share_import_note">勾選的設定會取代本機設定。檔案裡的其他 ATAK 設定一律略過。</string>
+    <string name="share_apply">套用</string>
+    <string name="share_applied">已套用 %1$d 項設定</string>
+    <string name="share_empty">（空白）</string>
+    <string name="share_list_value">%1$d 項：%2$s</string>
 </resources>

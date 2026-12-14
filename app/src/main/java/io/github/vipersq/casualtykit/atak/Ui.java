@@ -26,12 +26,14 @@ import com.atakmap.android.maps.MapItem;
 import com.atakmap.android.maps.MapView;
 import com.atakmap.android.util.ATAKUtilities;
 
+import java.io.File;
 import java.text.SimpleDateFormat;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.Date;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 
 import io.github.vipersq.casualtykit.core.BodyMap;
 import io.github.vipersq.casualtykit.core.Burns;
@@ -40,6 +42,7 @@ import io.github.vipersq.casualtykit.core.CotCodec;
 import io.github.vipersq.casualtykit.core.Injury;
 import io.github.vipersq.casualtykit.core.Nationalities;
 import io.github.vipersq.casualtykit.core.NineLine;
+import io.github.vipersq.casualtykit.core.SettingsFile;
 import io.github.vipersq.casualtykit.core.Readout;
 import io.github.vipersq.casualtykit.core.Tccc;
 import io.github.vipersq.casualtykit.core.Treatment;
@@ -622,6 +625,169 @@ class Ui {
         return true;
     }
 
+    /** A setting's name as the settings screen shows it. */
+    private String settingName(String key) {
+        switch (key) {
+            case SettingsFile.INCIDENT: return s(R.string.incident_current);
+            case SettingsFile.TEAMS: return s(R.string.handover_teams);
+            case SettingsFile.PLACES: return s(R.string.handover_places);
+            case SettingsFile.NATIONALITY: return s(R.string.nationality_default);
+            case SettingsFile.TIME: return s(R.string.time_display);
+            default: return s(R.string.language);
+        }
+    }
+
+    /** A setting's value in one line: lists by count and first entries, empty as such. */
+    private String settingValue(String key, String v) {
+        if (SettingsFile.TEAMS.equals(key) || SettingsFile.PLACES.equals(key)) {
+            List<String> l = io.github.vipersq.casualtykit.core.crdt.HandoverTeams.parse(v);
+            if (l.isEmpty()) return s(R.string.share_empty);
+            StringBuilder sb = new StringBuilder();
+            for (int i = 0; i < l.size() && i < 3; i++) sb.append(i == 0 ? "" : s(R.string.list_sep)).append(l.get(i));
+            return s(R.string.share_list_value, l.size(), sb + (l.size() > 3 ? "…" : ""));
+        }
+        if (SettingsFile.TIME.equals(key)) return "zulu".equals(v) ? s(R.string.time_zulu) : s(R.string.time_local);
+        if (SettingsFile.LANGUAGE.equals(key)) {
+            int i = java.util.Arrays.asList(Lang.TAGS).indexOf(v);
+            String[] names = { s(R.string.language_follow), s(R.string.language_en), s(R.string.language_zh_tw) };
+            return i < 0 ? v : names[i];
+        }
+        if (SettingsFile.NATIONALITY.equals(key) && !v.isEmpty()) {
+            int i = io.github.vipersq.casualtykit.core.Nationalities.indexOfKey(v);
+            String[] labels = arr(R.array.nationality_choice_labels);
+            return i >= 0 && i < labels.length ? labels[i] : v;
+        }
+        return v.isEmpty() ? s(R.string.share_empty) : v;
+    }
+
+    /**
+     * Picks the settings to export, then writes a .pref or a data package, or sends a data package
+     * to people ATAK lets you choose. The language is left out by default: it is a personal choice.
+     */
+    private void exportDialog(final boolean send) {
+        Context dc = dialogContext();
+        LinearLayout l = new LinearLayout(dc);
+        l.setOrientation(LinearLayout.VERTICAL);
+        l.setPadding(px(16), px(8), px(16), px(8));
+        final Map<String, String> cur = PrefShare.current();
+        final List<CheckBox> boxes = new ArrayList<>();
+        // The note goes first: under the boxes the dialog buttons would hide it on a short screen.
+        TextView note = new TextView(dc);
+        note.setText(s(send ? R.string.share_send_note : R.string.share_export_note));
+        note.setTextSize(12);
+        note.setPadding(0, 0, 0, px(6));
+        l.addView(note);
+        for (String k : SettingsFile.KEYS) {
+            CheckBox b = new CheckBox(dc);
+            b.setText(settingName(k) + "：" + settingValue(k, cur.get(k)));
+            b.setChecked(!SettingsFile.LANGUAGE.equals(k));
+            b.setTag(k);
+            boxes.add(b);
+            l.addView(b);
+        }
+        ScrollView sv = new ScrollView(dc);
+        sv.addView(l);
+        AlertDialog.Builder b = new AlertDialog.Builder(dc).setTitle(s(send ? R.string.share_send : R.string.share_export)).setView(sv)
+                .setNegativeButton(s(R.string.cancel), null);
+        if (send) {
+            b.setPositiveButton(s(R.string.share_pick_receivers), (d, w) -> {
+                try { if (!PrefShare.send(MapView.getMapView().getContext(), ticked(boxes, cur))) toast(s(R.string.share_failed, "send")); }
+                catch (Exception e) { toast(s(R.string.share_failed, e.getMessage())); }
+            });
+        } else {
+            b.setPositiveButton(s(R.string.share_as_pref), (d, w) -> {
+                try { savedDialog(PrefShare.writePref(ticked(boxes, cur))); }
+                catch (Exception e) { toast(s(R.string.share_failed, e.getMessage())); }
+            });
+            b.setNeutralButton(s(R.string.share_as_dpk), (d, w) -> {
+                try { savedDialog(PrefShare.writeDpk(ticked(boxes, cur))); }
+                catch (Exception e) { toast(s(R.string.share_failed, e.getMessage())); }
+            });
+        }
+        b.show();
+    }
+
+    /** Where an export went, in full: a toast would cut the path short. */
+    private void savedDialog(File f) {
+        new AlertDialog.Builder(dialogContext()).setTitle(s(R.string.share_saved_title))
+                .setMessage(f.getAbsolutePath()).setPositiveButton(s(R.string.ok), null).show();
+    }
+
+    /** The settings whose boxes are ticked, with their values from {@code values}. */
+    private static Map<String, String> ticked(List<CheckBox> boxes, Map<String, String> values) {
+        Map<String, String> m = new java.util.LinkedHashMap<>();
+        for (CheckBox x : boxes) if (x.isEnabled() && x.isChecked()) m.put((String) x.getTag(), values.get((String) x.getTag()));
+        return m;
+    }
+
+    /** Lists the files that can be imported, newest first; choosing one shows what would change. */
+    private void importDialog() {
+        final List<File> files = PrefShare.candidates();
+        if (files.isEmpty()) {
+            new AlertDialog.Builder(dialogContext()).setTitle(s(R.string.share_import)).setMessage(s(R.string.share_no_files))
+                    .setPositiveButton(s(R.string.ok), null).show();
+            return;
+        }
+        String[] names = new String[files.size()];
+        File root = com.atakmap.coremap.filesystem.FileSystemUtils.getRoot();
+        for (int i = 0; i < files.size(); i++) {
+            File f = files.get(i);
+            String where = f.getParentFile() == null ? "" : f.getParentFile().getAbsolutePath().replace(root.getAbsolutePath() + "/", "");
+            names[i] = f.getName() + "\n" + where + "  " + shownTime(f.lastModified());
+        }
+        new AlertDialog.Builder(dialogContext()).setTitle(s(R.string.share_import_pick))
+                .setItems(names, (d, i) -> importPreview(files.get(i)))
+                .setNegativeButton(s(R.string.cancel), null).show();
+    }
+
+    /**
+     * What a file would change, setting by setting; only those ticked are applied. A list in the
+     * file replaces the whole list here.
+     */
+    private void importPreview(final File f) {
+        final Map<String, String> in;
+        try { in = PrefShare.read(f); }
+        catch (Exception e) { toast(s(R.string.share_not_pref, f.getName())); return; }
+        if (in.isEmpty()) { toast(s(R.string.share_nothing, f.getName())); return; }
+        Context dc = dialogContext();
+        LinearLayout l = new LinearLayout(dc);
+        l.setOrientation(LinearLayout.VERTICAL);
+        l.setPadding(px(16), px(8), px(16), px(8));
+        final Map<String, String> cur = PrefShare.current();
+        final List<CheckBox> boxes = new ArrayList<>();
+        int changes = 0;
+        for (Map.Entry<String, String> e : in.entrySet()) {
+            String k = e.getKey();
+            boolean same = e.getValue().equals(cur.get(k));
+            CheckBox b = new CheckBox(dc);
+            b.setText(same ? s(R.string.share_same, settingName(k), settingValue(k, e.getValue()))
+                    : s(R.string.share_change, settingName(k), settingValue(k, cur.get(k)), settingValue(k, e.getValue())));
+            b.setChecked(!same);
+            b.setEnabled(!same);
+            b.setTag(k);
+            if (!same) changes++;
+            boxes.add(b);
+            l.addView(b);
+        }
+        TextView note = new TextView(dc);
+        note.setText(changes == 0 ? s(R.string.share_no_change) : s(R.string.share_import_note));
+        note.setTextSize(12);
+        note.setPadding(0, px(6), 0, 0);
+        l.addView(note);
+        ScrollView sv = new ScrollView(dc);
+        sv.addView(l);
+        AlertDialog.Builder b = new AlertDialog.Builder(dc).setTitle(s(R.string.share_import_title, f.getName())).setView(sv)
+                .setNegativeButton(s(R.string.cancel), null);
+        if (changes > 0) b.setPositiveButton(s(R.string.share_apply), (d, w) -> {
+            Map<String, String> m = ticked(boxes, in);
+            PrefShare.apply(m);
+            if (m.containsKey(SettingsFile.LANGUAGE)) { res = Lang.resources(ctx); resTag = Lang.tag(); }
+            toast(s(R.string.share_applied, m.size()));
+            showSettings();
+        });
+        b.show();
+    }
+
     private void setIncident(String name) {
         String n = name == null ? "" : name.trim();
         if (n.equals(ListFilter.incident())) return;
@@ -772,6 +938,15 @@ class Ui {
         placeCard.addView(secondary(s(R.string.handover_teams_edit), () -> listDialog(s(R.string.handover_places), s(R.string.hint_handover_places),
                 HandoverList.places(), HandoverList::setPlaces)), margins(0, 6, 0, 0));
         col.addView(placeCard);
+
+        // Settings shared as an ATAK preference file or data package, so a team uses one set of lists.
+        LinearLayout share = card(s(R.string.share_title));
+        share.addView(text(s(R.string.share_note), 12, false, Style.MUTED));
+        share.addView(row(
+                secondary(s(R.string.share_export), () -> exportDialog(false)),
+                secondary(s(R.string.share_import), this::importDialog)), margins(0, 6, 0, 0));
+        share.addView(secondary(s(R.string.share_send), () -> exportDialog(true)), margins(0, 6, 0, 0));
+        col.addView(share);
 
         // Cards an earlier version left here, which merge only once they are updated.
         final int old = repo.oldFormatCount();

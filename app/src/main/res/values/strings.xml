@@ -572,4 +572,29 @@
         <item>local</item>
         <item>zulu</item>
     </string-array>
+    <string name="share_title">Share settings</string>
+    <string name="share_note">Export the current incident, handover lists and other settings as an ATAK preference file (.pref) or data package (.dpk), import one, or send one to team members. A list in a file replaces the whole list.</string>
+    <string name="share_export">Export…</string>
+    <string name="share_import">Import…</string>
+    <string name="share_send">Send to team members…</string>
+    <string name="share_export_note">.pref goes to atak/config/prefs (ATAK Settings › Load preferences lists it too). .dpk goes to atak/export and can be imported with ATAK Import Manager.</string>
+    <string name="share_send_note">ATAK asks who to send to. A receiving ATAK applies the settings on its own, without asking.</string>
+    <string name="share_pick_receivers">Choose receivers…</string>
+    <string name="share_as_pref">Save .pref</string>
+    <string name="share_as_dpk">Save .dpk</string>
+    <string name="share_saved_title">Saved</string>
+    <string name="share_failed">Could not share the settings: %1$s</string>
+    <string name="share_no_files">No .pref, .dpk or .zip files in atak/config/prefs, atak/export or Download.</string>
+    <string name="share_import_pick">Choose a file to import</string>
+    <string name="share_not_pref">%1$s is not a preference file or data package.</string>
+    <string name="share_nothing">%1$s has no CasualtyKit settings.</string>
+    <string name="share_import_title">Import %1$s</string>
+    <string name="share_same">%1$s: %2$s (same)</string>
+    <string name="share_change">%1$s: %2$s → %3$s</string>
+    <string name="share_no_change">Nothing would change.</string>
+    <string name="share_import_note">Ticked settings replace those here. Other ATAK settings in the file are ignored.</string>
+    <string name="share_apply">Apply</string>
+    <string name="share_applied">%1$d settings applied</string>
+    <string name="share_empty">(empty)</string>
+    <string name="share_list_value">%1$d: %2$s</string>
 </resources>
