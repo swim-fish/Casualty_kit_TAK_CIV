@@ -122,11 +122,15 @@
 
     <!-- vitals dialog -->
     <string name="vitals_title">Vital signs (leave blank if not taken)</string>
-    <string name="hint_pulse">Pulse</string>
-    <string name="hint_resp_rate">Resp rate</string>
-    <string name="hint_systolic">BP systolic</string>
-    <string name="hint_diastolic">BP diastolic</string>
-    <string name="hint_spo2">SpO2 %</string>
+    <string name="hint_pulse">Pulse HR</string>
+    <string name="hint_resp_rate">Resp rate RR</string>
+    <string name="hint_systolic">Systolic SBP</string>
+    <string name="hint_diastolic">Diastolic DBP</string>
+    <string name="hint_spo2">SpO2</string>
+    <string name="unit_per_min">/min</string>
+    <string name="unit_mmhg">mmHg</string>
+    <string name="chooser_search_hint">Search</string>
+    <string name="chooser_search_none">Nothing matches "%1$s".</string>
     <string name="hint_pain">Pain 0-10</string>
     <string name="avpu_not_assessed">AVPU: not assessed (tap to set)</string>
     <string name="avpu_value">AVPU: %1$s</string>

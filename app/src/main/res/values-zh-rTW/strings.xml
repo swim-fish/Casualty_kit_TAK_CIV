@@ -118,11 +118,15 @@
 
     <!-- vitals dialog -->
     <string name="vitals_title">生命徵象（未測量請留白）</string>
-    <string name="hint_pulse">脈搏</string>
-    <string name="hint_resp_rate">呼吸速率</string>
-    <string name="hint_systolic">收縮壓</string>
-    <string name="hint_diastolic">舒張壓</string>
-    <string name="hint_spo2">血氧飽和度 %</string>
+    <string name="hint_pulse">脈搏 HR</string>
+    <string name="hint_resp_rate">呼吸 RR</string>
+    <string name="hint_systolic">收縮壓 SBP</string>
+    <string name="hint_diastolic">舒張壓 DBP</string>
+    <string name="hint_spo2">血氧 SpO2</string>
+    <string name="unit_per_min">次／分</string>
+    <string name="unit_mmhg">mmHg</string>
+    <string name="chooser_search_hint">搜尋</string>
+    <string name="chooser_search_none">沒有符合「%1$s」的項目。</string>
     <string name="hint_pain">疼痛 0–10</string>
     <string name="avpu_not_assessed">AVPU：未評估（點選設定）</string>
     <string name="avpu_value">AVPU：%1$s</string>

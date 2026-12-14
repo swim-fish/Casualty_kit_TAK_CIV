@@ -544,49 +544,82 @@ class Ui {
 
     /**
      * A list of choices under section headings, each heading over a line; empty sections are left
-     * out. Choosing one closes the list and hands the choice back.
+     * out. Choosing one closes the list and hands the choice back. A search field above the list
+     * narrows it as it is typed; it stays in view while the list scrolls.
      */
     @SuppressWarnings("unchecked")
-    private void chooser(String title, List<Object[]> sections, String none, final Chosen chosen) {
-        Context dc = dialogContext();
-        LinearLayout l = new LinearLayout(dc);
+    private void chooser(String title, final List<Object[]> sections, final String none, final Chosen chosen) {
+        final Context dc = dialogContext();
+        LinearLayout outer = new LinearLayout(dc);
+        outer.setOrientation(LinearLayout.VERTICAL);
+        outer.setPadding(px(16), px(4), px(16), 0);
+        final LinearLayout l = new LinearLayout(dc);
         l.setOrientation(LinearLayout.VERTICAL);
-        l.setPadding(px(16), px(4), px(16), px(8));
+        l.setPadding(0, 0, 0, px(8));
         final AlertDialog[] dlg = new AlertDialog[1];
-        for (Object[] sec : sections) {
-            List<Choice> items = (List<Choice>) sec[1];
-            if (items.isEmpty()) continue;
-            TextView h = new TextView(dc);
-            h.setText(s(R.string.section_count, (String) sec[0], items.size()));
-            h.setTextSize(13);
-            h.setTypeface(null, android.graphics.Typeface.BOLD);
-            h.setTextColor(Style.BLUE);
-            h.setPadding(0, px(14), 0, px(4));
-            l.addView(h);
-            View line = new View(dc);
-            line.setBackgroundColor(Style.BLUE);
-            l.addView(line, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, px(1)));
-            for (final Choice c : items) {
-                TextView row = new TextView(dc);
-                row.setText(c.shown);
-                row.setTextSize(16);
-                oneLine(row, c.shown, false);
-                row.setPadding(px(8), px(9), px(8), px(9));
-                android.util.TypedValue tv = new android.util.TypedValue();
-                if (dc.getTheme().resolveAttribute(android.R.attr.selectableItemBackground, tv, true)) row.setBackgroundResource(tv.resourceId);
-                row.setOnClickListener(v -> { chosen.on(c); if (dlg[0] != null) dlg[0].dismiss(); });
-                l.addView(row);
+        int total = 0;
+        for (Object[] sec : sections) total += ((List<Choice>) sec[1]).size();
+        final String[] query = { "" };
+        final Runnable fill = () -> {
+            l.removeAllViews();
+            String q = query[0].trim().toLowerCase(java.util.Locale.ROOT);
+            for (Object[] sec : sections) {
+                List<Choice> items = new ArrayList<>();
+                for (Choice c : (List<Choice>) sec[1]) if (q.isEmpty() || choiceMatches(c, q)) items.add(c);
+                if (items.isEmpty()) continue;
+                TextView h = new TextView(dc);
+                h.setText(s(R.string.section_count, (String) sec[0], items.size()));
+                h.setTextSize(13);
+                h.setTypeface(null, android.graphics.Typeface.BOLD);
+                h.setTextColor(Style.BLUE);
+                h.setPadding(0, px(14), 0, px(4));
+                l.addView(h);
+                View line = new View(dc);
+                line.setBackgroundColor(Style.BLUE);
+                l.addView(line, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, px(1)));
+                for (final Choice c : items) {
+                    TextView row = new TextView(dc);
+                    row.setText(c.shown);
+                    row.setTextSize(16);
+                    oneLine(row, c.shown, false);
+                    row.setPadding(px(8), px(9), px(8), px(9));
+                    android.util.TypedValue tv = new android.util.TypedValue();
+                    if (dc.getTheme().resolveAttribute(android.R.attr.selectableItemBackground, tv, true)) row.setBackgroundResource(tv.resourceId);
+                    row.setOnClickListener(v -> { chosen.on(c); if (dlg[0] != null) dlg[0].dismiss(); });
+                    l.addView(row);
+                }
             }
+            if (l.getChildCount() == 0) {
+                TextView v = new TextView(dc);
+                v.setText(q.isEmpty() ? none : s(R.string.chooser_search_none, query[0].trim()));
+                v.setPadding(0, px(12), 0, px(12));
+                l.addView(v);
+            }
+        };
+        if (total > 0) {
+            EditText search = new EditText(dc);
+            search.setHint(s(R.string.chooser_search_hint));
+            search.setSingleLine(true);
+            search.setInputType(InputType.TYPE_CLASS_TEXT);
+            search.addTextChangedListener(new android.text.TextWatcher() {
+                @Override public void beforeTextChanged(CharSequence t, int a, int b, int n) { }
+                @Override public void onTextChanged(CharSequence t, int a, int b, int n) { }
+                @Override public void afterTextChanged(android.text.Editable t) { query[0] = t.toString(); fill.run(); }
+            });
+            outer.addView(search);
         }
-        if (l.getChildCount() == 0) {
-            TextView v = new TextView(dc);
-            v.setText(none);
-            v.setPadding(0, px(12), 0, px(12));
-            l.addView(v);
-        }
+        fill.run();
         ScrollView sv = new ScrollView(dc);
         sv.addView(l);
-        dlg[0] = new AlertDialog.Builder(dc).setTitle(title).setView(sv).setNegativeButton(s(R.string.cancel), null).show();
+        outer.addView(sv, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1));
+        dlg[0] = new AlertDialog.Builder(dc).setTitle(title).setView(outer).setNegativeButton(s(R.string.cancel), null).show();
+    }
+
+    /** Every word typed appears in what the choice shows or fills in, in any case. */
+    private static boolean choiceMatches(Choice c, String q) {
+        String hay = (c.shown + " " + c.fill).toLowerCase(java.util.Locale.ROOT);
+        for (String w : q.split("\\s+")) if (!hay.contains(w)) return false;
+        return true;
     }
 
     private void setIncident(String name) {
@@ -1862,14 +1895,23 @@ class Ui {
         l.setPadding(px(16), px(8), px(16), px(8));
         final String[] hints = { s(R.string.hint_pulse), s(R.string.hint_resp_rate), s(R.string.hint_systolic),
                 s(R.string.hint_diastolic), s(R.string.hint_spo2), s(R.string.hint_pain) };
+        // The unit sits after each field, so it still shows once a number is typed.
+        final String[] units = { s(R.string.unit_per_min), s(R.string.unit_per_min), s(R.string.unit_mmhg),
+                s(R.string.unit_mmhg), "%", "" };
         final EditText[] f = new EditText[hints.length];
         for (int i = 0; i < hints.length; i += 2) {
             LinearLayout r = new LinearLayout(dc);
             r.setOrientation(LinearLayout.HORIZONTAL);
+            r.setGravity(Gravity.CENTER_VERTICAL);
             for (int j = i; j < i + 2; j++) {
                 f[j] = new EditText(dc);
                 f[j].setHint(hints[j]); f[j].setInputType(NUM);
                 r.addView(f[j], new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1));
+                TextView u = new TextView(dc);
+                u.setText(units[j]);
+                u.setTextSize(13);
+                u.setPadding(px(2), 0, px(j == i ? 10 : 0), 0);
+                r.addView(u);
             }
             l.addView(r);
         }
