@@ -94,6 +94,10 @@ class Ui {
     private boolean requestsVisible;
     /** Updaters for the elapsed-time labels on the visible screen; run every {@link #TICK_MS}. */
     private final List<Runnable> clocks = new ArrayList<>();
+    /** What is typed in the list's search; kept while the panel is open. */
+    private String listQuery = "";
+    /** The precedence picked on the A to E board, or null for all; kept while the panel is open. */
+    private Tccc.Precedence boardPick;
     private boolean ticking;
     private final Runnable tick = new Runnable() {
         @Override public void run() {
@@ -140,19 +144,10 @@ class Ui {
         if (!all.isEmpty()) top.addView(filterButton(), new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT));
         col.addView(top);
 
-        // Count per evacuation precedence, the way a triage board is read.
-        int[] counts = new int[Tccc.Precedence.values().length];
-        for (Casualty c : all) if (isOpen(c)) counts[c.precedence.ordinal()]++;
-        LinearLayout board = new LinearLayout(ctx);
+        // Count per evacuation precedence, the way a triage board is read. It counts what the
+        // filter and the search let through, and a tap on a letter shows only that precedence.
+        final LinearLayout board = new LinearLayout(ctx);
         board.setOrientation(LinearLayout.HORIZONTAL);
-        for (Tccc.Precedence p : Tccc.Precedence.values()) {
-            TextView t = chip(p.letter + "  " + counts[p.ordinal()], counts[p.ordinal()] > 0 ? p.argb : Style.GREY);
-            t.setGravity(Gravity.CENTER);
-            t.setTextSize(15);
-            LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(0, px(40), 1);
-            lp.setMargins(px(2), 0, px(2), 0);
-            board.addView(t, lp);
-        }
         col.addView(board, margins(0, 0, 0, 10));
 
         col.addView(row(
@@ -167,33 +162,114 @@ class Ui {
             empty.addView(text(s(R.string.no_casualties), 15, true, Style.TEXT));
             empty.addView(text(s(R.string.no_casualties_hint), 13, false, Style.MUTED));
             col.addView(empty);
+            drawBoard(board, all, null);
         } else {
-            int shown = 0;
-            boolean deadHeading = false;
-            // The store sorts the dead last; they get their own heading so they are not mistaken for open casualties.
-            for (final Casualty c : all) {
-                if (!ListFilter.shows(c)) continue;
-                if (c.status.isDead() && !deadHeading) {
-                    col.addView(text(s(R.string.deceased_heading), 13, true, Style.MUTED), margins(2, 8, 0, 4));
-                    deadHeading = true;
+            // Search narrows the list as it is typed; only the rows are redrawn, so the field keeps
+            // the keyboard. The text stays while the panel is open.
+            final EditText search = edit(s(R.string.search_hint), listQuery, InputType.TYPE_CLASS_TEXT);
+            search.setSingleLine(true);
+            col.addView(search);
+            final LinearLayout rows = column();
+            col.addView(rows);
+            final Runnable fill = () -> fillList(rows, board, all);
+            search.addTextChangedListener(new android.text.TextWatcher() {
+                @Override public void beforeTextChanged(CharSequence t, int a, int b, int n) { }
+                @Override public void onTextChanged(CharSequence t, int a, int b, int n) { }
+                @Override public void afterTextChanged(android.text.Editable t) {
+                    if (t.toString().equals(listQuery)) return;
+                    listQuery = t.toString();
+                    fill.run();
                 }
-                col.addView(listRow(c));
-                shown++;
-            }
-            if (ListFilter.active() || shown < all.size()) col.addView(text(shown == 0 ? s(R.string.filter_none_match, all.size())
-                    : s(R.string.filter_showing, shown, all.size()), 13, false, Style.MUTED), margins(2, 0, 0, 6));
-            // Hidden dead are always counted on screen, and one tap shows them again.
-            int hiddenDead = 0;
-            if (ListFilter.hideDeceased())
-                for (Casualty c : all) if (c.status.isDead() && ListFilter.shows(c, false)) hiddenDead++;
-            if (hiddenDead > 0) col.addView(quick(s(R.string.deceased_hidden, hiddenDead),
-                    () -> { ListFilter.setHideDeceased(false); showList(); }), margins(0, 0, 0, 6));
+            });
+            fill.run();
         }
         col.addView(row(
                 secondary(s(R.string.overview), this::showOverview),
                 secondary(s(R.string.settings), this::showSettings)), margins(0, 6, 0, 6));
         col.addView(text(s(R.string.disclaimer), 11, false, Style.MUTED));
         startClocks();
+    }
+
+    /** The rows of the list that the filter and the search let through, with what was hidden. */
+    private void fillList(final LinearLayout rows, final LinearLayout board, final List<Casualty> all) {
+        rows.removeAllViews();
+        clocks.clear();
+        drawBoard(board, all, () -> fillList(rows, board, all));
+        int shown = 0, found = 0;
+        boolean deadHeading = false;
+        boolean searching = !listQuery.trim().isEmpty();
+        // The store sorts the dead last; they get their own heading so they are not mistaken for open casualties.
+        for (final Casualty c : all) {
+            if (!ListFilter.shows(c, !repo.handedTo(c.uid).isEmpty(), repo.handedOverByMe(c.uid))) continue;
+            if (!matches(c)) continue;
+            if (boardPick != null && (!isOpen(c) || c.precedence != boardPick)) continue;
+            found++;
+            if (c.status.isDead() && !deadHeading) {
+                rows.addView(text(s(R.string.deceased_heading), 13, true, Style.MUTED), margins(2, 8, 0, 4));
+                deadHeading = true;
+            }
+            rows.addView(listRow(c));
+            shown++;
+        }
+        if (boardPick != null) rows.addView(text(s(R.string.board_pick_showing, shown, boardPick.letter + "  " + precedenceLabel(boardPick)),
+                13, false, Style.MUTED), margins(2, 0, 0, 6));
+        else if (searching) rows.addView(text(found == 0 ? s(R.string.search_none, listQuery.trim()) : s(R.string.search_found, found),
+                13, false, Style.MUTED), margins(2, 0, 0, 6));
+        else if (ListFilter.active() || shown < all.size()) rows.addView(text(shown == 0 ? s(R.string.filter_none_match, all.size())
+                : s(R.string.filter_showing, shown, all.size()), 13, false, Style.MUTED), margins(2, 0, 0, 6));
+        // Hidden dead are always counted on screen, and one tap shows them again.
+        int hiddenDead = 0;
+        if (ListFilter.hideDeceased())
+            for (Casualty c : all) if (c.status.isDead() && matches(c) && ListFilter.shows(c, !repo.handedTo(c.uid).isEmpty(), repo.handedOverByMe(c.uid), false, true)) hiddenDead++;
+        if (hiddenDead > 0) rows.addView(quick(s(R.string.deceased_hidden, hiddenDead),
+                () -> { ListFilter.setHideDeceased(false); showList(); }), margins(0, 0, 0, 6));
+        // So are casualties hidden for being handed over: they may still need following up.
+        int hiddenHanded = 0;
+        if (ListFilter.hideHanded() || ListFilter.hideMineHanded())
+            for (Casualty c : all) {
+                boolean handed = !repo.handedTo(c.uid).isEmpty(), mine = repo.handedOverByMe(c.uid);
+                if (matches(c) && !ListFilter.shows(c, handed, mine) && ListFilter.shows(c, handed, mine, ListFilter.hideDeceased(), false)) hiddenHanded++;
+            }
+        if (hiddenHanded > 0) rows.addView(quick(s(ListFilter.hideHanded() ? R.string.handed_all_hidden : R.string.handed_hidden, hiddenHanded),
+                () -> { ListFilter.setHideHanded(false); ListFilter.setHideMineHanded(false); showList(); }), margins(0, 0, 0, 6));
+        startClocks();
+    }
+
+    /**
+     * The A to E counts of open casualties that the filter and the search let through. Tapping a
+     * letter shows only that precedence and tapping it again shows all; {@code refill} redraws
+     * the list, or is null when there is nothing to list.
+     */
+    private void drawBoard(LinearLayout board, List<Casualty> all, final Runnable refill) {
+        board.removeAllViews();
+        int[] counts = new int[Tccc.Precedence.values().length];
+        for (Casualty c : all)
+            if (isOpen(c) && ListFilter.shows(c, !repo.handedTo(c.uid).isEmpty(), repo.handedOverByMe(c.uid)) && matches(c)) counts[c.precedence.ordinal()]++;
+        for (final Tccc.Precedence p : Tccc.Precedence.values()) {
+            boolean picked = p == boardPick;
+            int n = counts[p.ordinal()];
+            TextView t = chip(p.letter + "  " + n, picked || (boardPick == null && n > 0) ? p.argb : Style.GREY);
+            t.setGravity(Gravity.CENTER);
+            t.setTextSize(15);
+            if (picked) t.setBackground(Style.round(p.argb, Style.TEXT, px(8), px(3)));
+            if (refill != null) t.setOnClickListener(v -> { boardPick = boardPick == p ? null : p; refill.run(); });
+            LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(0, px(40), 1);
+            lp.setMargins(px(2), 0, px(2), 0);
+            board.addView(t, lp);
+        }
+    }
+
+    /**
+     * Whether a casualty fits what is typed in the search: every word, in any case, has to appear
+     * in its label, name, unit, incident, the team it was handed over to, or the end of its uid.
+     */
+    private boolean matches(Casualty c) {
+        String q = listQuery.trim().toLowerCase(java.util.Locale.ROOT);
+        if (q.isEmpty()) return true;
+        String hay = (c.label() + " " + c.rosterId + " " + c.name + " " + c.unit + " " + c.incident + " "
+                + repo.handedTo(c.uid) + " " + c.uid).toLowerCase(java.util.Locale.ROOT);
+        for (String w : q.split("\\s+")) if (!hay.contains(w)) return false;
+        return true;
     }
 
     // ------------------------------------------------------------------ overview
@@ -566,9 +642,17 @@ class Ui {
         final CheckBox deadBox = new CheckBox(dc);
         deadBox.setText(s(R.string.hide_deceased));
         deadBox.setChecked(ListFilter.hideDeceased());
+        final CheckBox allHandedBox = new CheckBox(dc);
+        allHandedBox.setText(s(R.string.hide_handed));
+        allHandedBox.setChecked(ListFilter.hideHanded());
+        final CheckBox handedBox = new CheckBox(dc);
+        handedBox.setText(s(R.string.hide_mine_handed));
+        handedBox.setChecked(ListFilter.hideMineHanded());
         l.addView(req);
         l.addView(evac);
         l.addView(deadBox);
+        l.addView(allHandedBox);
+        l.addView(handedBox);
         // Scrolls so the last switch is not cut off by the buttons on a short landscape screen.
         ScrollView sv = new ScrollView(dc);
         sv.addView(l);
@@ -579,6 +663,8 @@ class Ui {
                     ListFilter.setHideRequested(false);
                     ListFilter.setHideEvacuated(false);
                     ListFilter.setHideDeceased(false);
+                    ListFilter.setHideMineHanded(false);
+                    ListFilter.setHideHanded(false);
                     ListFilter.setAllIncidents(true);
                     showList();
                 })
@@ -587,6 +673,8 @@ class Ui {
                     ListFilter.setHideRequested(req.isChecked());
                     ListFilter.setHideEvacuated(evac.isChecked());
                     ListFilter.setHideDeceased(deadBox.isChecked());
+                    ListFilter.setHideMineHanded(handedBox.isChecked());
+                    ListFilter.setHideHanded(allHandedBox.isChecked());
                     if (!cur.isEmpty()) ListFilter.setAllIncidents(inc.getCheckedRadioButtonId() == incAll.getId());
                     showList();
                 })

@@ -22,7 +22,9 @@ final class ListFilter {
             KEY_HIDE_REQUESTED = "casualtykit.filter.hideRequested",
             KEY_HIDE_EVACUATED = "casualtykit.filter.hideEvacuated",
             KEY_HIDE_DECEASED = "casualtykit.filter.hideDeceased",
-            KEY_ALL_INCIDENTS = "casualtykit.filter.allIncidents";
+            KEY_ALL_INCIDENTS = "casualtykit.filter.allIncidents",
+            KEY_HIDE_MINE_HANDED = "casualtykit.filter.hideMineHanded",
+            KEY_HIDE_HANDED = "casualtykit.filter.hideHanded";
     /** Same key as the ATAK settings page (casualtykit_preferences.xml). */
     static final String KEY_INCIDENT = "casualtykit.incident";
 
@@ -44,6 +46,14 @@ final class ListFilter {
     /** Deceased and KIA (black card). Hidden only on request: they still need recovery and accounting. */
     static boolean hideDeceased() { return prefs().getBoolean(KEY_HIDE_DECEASED, false); }
     static void setHideDeceased(boolean on) { prefs().edit().putBoolean(KEY_HIDE_DECEASED, on).apply(); }
+
+    /** Casualties this device handed over last: another team has them now. */
+    static boolean hideMineHanded() { return prefs().getBoolean(KEY_HIDE_MINE_HANDED, false); }
+    static void setHideMineHanded(boolean on) { prefs().edit().putBoolean(KEY_HIDE_MINE_HANDED, on).apply(); }
+
+    /** Every casualty handed over, by anyone. */
+    static boolean hideHanded() { return prefs().getBoolean(KEY_HIDE_HANDED, false); }
+    static void setHideHanded(boolean on) { prefs().edit().putBoolean(KEY_HIDE_HANDED, on).apply(); }
 
     /** This device's current incident; new cards take it. Empty when none is set. */
     static String incident() {
@@ -72,10 +82,18 @@ final class ListFilter {
         }
     }
 
-    static boolean shows(Casualty c) { return shows(c, hideDeceased()); }
+    /**
+     * {@code handed}: the casualty was handed over; {@code handedByMe}: the latest handover on the
+     * card was made on this device.
+     */
+    static boolean shows(Casualty c, boolean handed, boolean handedByMe) { return shows(c, handed, handedByMe, hideDeceased(), true); }
 
-    /** Whether the other filters let a casualty through; {@code hideDead} decides the deceased switch. */
-    static boolean shows(Casualty c, boolean hideDead) {
+    /**
+     * Whether the other filters let a casualty through; {@code hideDead} decides the deceased
+     * switch, and {@code handOff} whether the two handover switches count.
+     */
+    static boolean shows(Casualty c, boolean handed, boolean handedByMe, boolean hideDead, boolean handOff) {
+        if (handOff && (hideHanded() && handed || hideMineHanded() && handedByMe)) return false;
         if (!allIncidents() && otherIncident(c)) return false;
         int g = colour();
         if (g != ALL && group(c.precedence) != g) return false;
@@ -84,5 +102,5 @@ final class ListFilter {
         return !(hideEvacuated() && c.status == Tccc.Status.EVACUATED);
     }
 
-    static boolean active() { return colour() != ALL || hideRequested() || hideEvacuated() || hideDeceased(); }
+    static boolean active() { return colour() != ALL || hideRequested() || hideEvacuated() || hideDeceased() || hideMineHanded() || hideHanded(); }
 }

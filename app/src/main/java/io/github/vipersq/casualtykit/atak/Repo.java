@@ -330,6 +330,16 @@ class Repo implements CotServiceRemote.CotEventListener {
     }
 
     /**
+     * Whether the latest handover on the card was made on this device, so the casualty has gone
+     * to another team. When someone hands it over again later, it no longer counts as mine.
+     */
+    synchronized boolean handedOverByMe(String uid) {
+        Card card = cards.get(uid);
+        Entry e = card == null ? null : Card.latest(card.handovers());
+        return e != null && e.dot != null && e.dot.device.equals(device());
+    }
+
+    /**
      * Hand a casualty over to another team and tell everyone. {@code seen} is the card whose
      * handovers the screen showed; the new one replaces those, so two teams that take a casualty
      * over at the same time both stay on the card until someone hands it over again.

@@ -511,6 +511,14 @@
     <string name="recorded_with_dead">%1$d recorded (%2$d deceased)</string>
     <string name="deceased_heading">DECEASED</string>
     <string name="hide_deceased">Hide deceased (black)</string>
+    <string name="board_pick_showing">%1$d shown in %2$s. Tap the letter again to show all.</string>
+    <string name="search_hint">Search: roster no., name, unit, incident, team</string>
+    <string name="search_found">%1$d found</string>
+    <string name="search_none">Nothing matches "%1$s".</string>
+    <string name="hide_handed">Hide all handed over</string>
+    <string name="hide_mine_handed">Hide only those I handed over</string>
+    <string name="handed_all_hidden">%1$d more handed over (hidden), tap to show</string>
+    <string name="handed_hidden">%1$d more handed over by me (hidden), tap to show</string>
     <string name="deceased_hidden">%1$d deceased hidden. Show</string>
     <string name="incident_current">Current incident</string>
     <string name="hint_incident">Incident (disaster, exercise or mission)</string>
