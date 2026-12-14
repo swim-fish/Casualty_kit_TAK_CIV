@@ -1007,6 +1007,20 @@ class Ui {
         final LinearLayout col = screen();
         col.addView(secondary(s(R.string.back_discard), this::showList), margins(0, 0, 0, 8));
         col.addView(header(isNew ? s(R.string.new_casualty) : s(R.string.tccc_card, c.label()), repo.mgrs(c.lat, c.lon)));
+        // Two small buttons switch between the card and its timeline. The timeline is drawn from
+        // what the screen holds, so edits not saved yet are in it too and stay when switching back.
+        final Button[] viewBtn = { smallButton(s(R.string.view_card), () -> { }), smallButton(s(R.string.view_timeline), () -> { }) };
+        LinearLayout viewRow = new LinearLayout(ctx);
+        viewRow.setGravity(Gravity.END);
+        LinearLayout.LayoutParams firstLp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        firstLp.setMargins(0, 0, px(6), 0);
+        viewRow.addView(viewBtn[0], firstLp);
+        viewRow.addView(viewBtn[1], new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+        col.addView(viewRow, margins(0, 0, 0, 6));
+        final LinearLayout timeline = column();
+        timeline.setVisibility(View.GONE);
+        col.addView(timeline);
+        final int cardFrom = col.getChildCount();
         List<String> unsettled = conflictLines(seen);
         if (!unsettled.isEmpty()) {
             LinearLayout warn = card(s(R.string.sync_conflict_title));
@@ -1332,8 +1346,110 @@ class Ui {
                     .setPositiveButton(s(R.string.withdraw), (d, w) -> { repo.withdraw(c.uid); toast(s(R.string.deleted, c.label())); showList(); })
                     .show()), margins(0, 18, 0, 0));
         }
+        final Runnable[] showView = new Runnable[1];
+        final boolean[] onTimeline = { false };
+        showView[0] = () -> {
+            if (onTimeline[0]) { apply.run(); drawTimeline(timeline, c, seen); }
+            timeline.setVisibility(onTimeline[0] ? View.VISIBLE : View.GONE);
+            for (int i = cardFrom; i < col.getChildCount(); i++) col.getChildAt(i).setVisibility(onTimeline[0] ? View.GONE : View.VISIBLE);
+            for (int k = 0; k < 2; k++) {
+                boolean on = (k == 1) == onTimeline[0];
+                viewBtn[k].setBackground(Style.pressable(on ? Style.BLUE : Style.CARD, on ? 0 : Style.GREY, px(8), on ? 0 : px(1)));
+                viewBtn[k].setTextColor(on ? Style.on(Style.BLUE) : Style.TEXT);
+            }
+        };
+        viewBtn[0].setOnClickListener(v -> { onTimeline[0] = false; showView[0].run(); });
+        viewBtn[1].setOnClickListener(v -> { onTimeline[0] = true; showView[0].run(); });
+        showView[0].run();
         startClocks();
     }
+
+    /** One line of the timeline: when, what kind, what, and who wrote it. */
+    private static final class Event {
+        final long time; final int colour; final String kind, what, who;
+        Event(long time, int colour, String kind, String what, String who) { this.time = time; this.colour = colour; this.kind = kind; this.what = what; this.who = who; }
+    }
+
+    /**
+     * The casualty's course in time order: injury, vitals, treatments, wounds and burns as
+     * recorded, handovers, and changes of status and precedence. Records come from what the screen
+     * holds; who wrote them, handovers and assessments from the card it opened on.
+     */
+    private void drawTimeline(LinearLayout box, Casualty c, Card seen) {
+        box.removeAllViews();
+        List<Event> ev = new ArrayList<>();
+        if (c.timeOfInjury > 0) {
+            StringBuilder moi = new StringBuilder();
+            for (Tccc.Mechanism m : c.mechanisms) moi.append(moi.length() == 0 ? "" : s(R.string.list_sep)).append(label(R.array.mechanism_labels, m));
+            if (!c.mechanismOther.isEmpty()) moi.append(moi.length() == 0 ? "" : s(R.string.list_sep)).append(c.mechanismOther);
+            ev.add(new Event(c.timeOfInjury, Style.RED, s(R.string.timeline_injury), moi.toString(), ""));
+        }
+        for (Vitals v : c.vitals) {
+            Entry rec = CardBridge.entryOf(seen, v);
+            List<String> al = repo.alerts.check(v);
+            String what = v.summary() + (al.isEmpty() ? "" : "\n" + s(R.string.alert_line, join(al))) + corrected(seen, rec);
+            ev.add(new Event(v.time, Style.GREEN, s(R.string.timeline_vitals), what, author(seen, rec)));
+        }
+        for (Treatment t : c.treatments) {
+            Entry rec = CardBridge.entryOf(seen, t);
+            ev.add(new Event(t.time, Style.BLUE, s(R.string.timeline_tx), t.group + "  " + treatmentLabel(t) + corrected(seen, rec), author(seen, rec)));
+        }
+        // Wounds and burns carry no time of their own: they are placed when they were recorded.
+        for (Entry e : seen.live(Entry.WOUND)) if (e.time > 0)
+            ev.add(new Event(e.time, Style.MUTED, s(R.string.timeline_wound), injuryLabel(CardBridge.injuryOf(e)), CardBridge.author(seen, e)));
+        for (Entry e : seen.live(Entry.BURN)) if (e.time > 0)
+            ev.add(new Event(e.time, Style.MUTED, s(R.string.timeline_wound), injuryLabel(CardBridge.injuryOf(e)), CardBridge.author(seen, e)));
+        for (Entry e : seen.live(Entry.HANDOVER)) {
+            String to = e.get("at").isEmpty() ? e.get("to") : s(R.string.timeline_to_at, e.get("to"), e.get("at"));
+            ev.add(new Event(e.time, Style.AMBER, s(R.string.timeline_handover), to, CardBridge.author(seen, e)));
+        }
+        for (Entry e : seen.live(Entry.ASSESS)) {
+            String what = e.get("what"), v = e.get("v"), shown;
+            boolean auto = "1".equals(e.get("auto"));
+            if (Card.WHAT_STATUS.equals(what)) {
+                Tccc.Status st = null;
+                for (Tccc.Status x : Tccc.Status.values()) if (x.name().equals(v)) st = x;
+                if (st == null) continue;
+                shown = s(R.string.timeline_status, statusLabel(st));
+            } else if (Card.WHAT_PRECEDENCE.equals(what)) {
+                Tccc.Precedence p = null;
+                for (Tccc.Precedence x : Tccc.Precedence.values()) if (x.name().equals(v)) p = x;
+                if (p == null) continue;
+                shown = s(R.string.timeline_precedence, p.letter + "  " + precedenceLabel(p));
+            } else continue;
+            if (e.time <= 0) continue;
+            ev.add(new Event(e.time, Style.MUTED, s(R.string.timeline_assess), shown + (auto ? s(R.string.timeline_auto) : ""), CardBridge.author(seen, e)));
+        }
+        Collections.sort(ev, (a, b) -> Long.compare(a.time, b.time));
+
+        LinearLayout card = card(s(R.string.timeline_title, ev.size()));
+        card.addView(text(s(R.string.timeline_note), 12, false, Style.MUTED));
+        if (ev.isEmpty()) card.addView(text(s(R.string.timeline_empty), 13, false, Style.MUTED), margins(0, 8, 0, 0));
+        long toi = c.timeOfInjury;
+        for (Event e : ev) {
+            LinearLayout r = new LinearLayout(ctx);
+            r.setOrientation(LinearLayout.HORIZONTAL);
+            View bar = new View(ctx);
+            bar.setBackgroundColor(e.colour);
+            r.addView(bar, new LinearLayout.LayoutParams(px(4), ViewGroup.LayoutParams.MATCH_PARENT));
+            LinearLayout body = column();
+            body.setPadding(px(10), px(4), 0, px(4));
+            String when = shownTime(e.time);
+            if (toi > 0 && e.time > toi) when += "   " + s(R.string.timeline_since_injury, elapsed(toi, e.time));
+            body.addView(text(when, 12, false, Style.MUTED));
+            body.addView(text(e.kind + (e.what.isEmpty() ? "" : "  " + e.what), 14, true, Style.TEXT));
+            if (!e.who.isEmpty()) body.addView(text("· " + e.who, 11, false, Style.MUTED));
+            r.addView(body, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1));
+            card.addView(r, margins(0, 8, 0, 0));
+        }
+        box.addView(card);
+    }
+
+    /** Who first wrote a record; empty when unsaved or from an older version. */
+    private static String author(Card seen, Entry rec) { return CardBridge.author(seen, rec == null ? null : seen.original(rec)); }
+
+    /** "(time corrected)" after a record whose time was corrected. */
+    private String corrected(Card seen, Entry rec) { return rec != null && seen.correctedFrom(rec) != null ? s(R.string.timeline_corrected) : ""; }
 
     /** Who wrote a record, to put after its row; empty for a row not saved yet and for one from an older version. */
     private String by(Card seen, Entry e) {
