@@ -303,9 +303,30 @@ public final class Card {
     private Set<String> voided(Map<String, List<String>> copies) {
         Set<String> out = new TreeSet<>();
         for (Entry e : entries.values()) if (Entry.VOID.equals(e.kind)) out.add(e.get("target"));
-        for (Map.Entry<String, List<String>> c : copies.entrySet()) if (out.contains(c.getKey())) out.addAll(c.getValue());
+        // Voiding a copy voids the record it copies, unless that record is a correction of the copy:
+        // a time corrected and then put back is the same content again, and must stay.
+        for (Map.Entry<String, List<String>> c : copies.entrySet()) if (out.contains(c.getKey()))
+            for (String d : c.getValue()) if (!corrects(d, c.getKey())) out.add(d);
         return out;
     }
+
+    /** True when record {@code id} corrects record {@code earlier}, directly or through other corrections. */
+    private boolean corrects(String id, String earlier) {
+        Set<String> walked = new TreeSet<>();
+        List<String> todo = new ArrayList<>(Collections.singletonList(id));
+        while (!todo.isEmpty()) {
+            Entry e = entries.get(todo.remove(todo.size() - 1));
+            if (e == null || !isCorrectable(e) || !walked.add(e.id())) continue;
+            for (String o : e.get(Entry.OVER).split(" ")) {
+                if (o.isEmpty()) continue;
+                if (o.equals(earlier)) return true;
+                todo.add(o);
+            }
+        }
+        return false;
+    }
+
+    private static boolean isCorrectable(Entry e) { return e.kind.equals(Entry.VITALS) || e.kind.equals(Entry.TX); }
 
     /** Records of one kind that have not been voided, oldest first. */
     public List<Entry> live(String kind) {
@@ -313,8 +334,65 @@ public final class Card {
         Set<String> voided = voided(copies);
         List<Entry> out = new ArrayList<>();
         for (Entry e : entries.values()) if (e.kind.equals(kind) && !voided.contains(e.id()) && !copies.containsKey(e.id())) out.add(e);
+        if (kind.equals(Entry.VITALS) || kind.equals(Entry.TX)) out.removeAll(outdatedCorrections(out));
         Collections.sort(out, BY_TIME);
         return out;
+    }
+
+    /**
+     * Two devices that corrected the time of the same record without sight of each other leave two
+     * corrections of it. Only the one written last stays, the same on every device, so the record
+     * is not counted twice; the others are returned.
+     */
+    private List<Entry> outdatedCorrections(List<Entry> records) {
+        Map<String, Entry> kept = new TreeMap<>();
+        List<Entry> out = new ArrayList<>();
+        for (Entry e : records) {
+            if (e.get(Entry.OVER).isEmpty()) continue;
+            String root = original(e).id();
+            Entry other = kept.get(root);
+            if (other == null) { kept.put(root, e); continue; }
+            long we = writtenAt(e), wo = writtenAt(other);
+            boolean eWins = we != wo ? we > wo : e.id().compareTo(other.id()) > 0;
+            out.add(eWins ? other : e);
+            if (eWins) kept.put(root, e);
+        }
+        return out;
+    }
+
+    /** When a correction was written: the time of the void that came with it, or its own time. */
+    private long writtenAt(Entry correction) {
+        long t = Long.MIN_VALUE;
+        Set<String> over = new TreeSet<>();
+        Collections.addAll(over, correction.get(Entry.OVER).split(" "));
+        for (Entry v : entries.values())
+            if (Entry.VOID.equals(v.kind) && Entry.RETIME.equals(v.get("reason")) && over.contains(v.get("target"))
+                    && v.dot != null && correction.dot != null && v.dot.device.equals(correction.dot.device)) t = Math.max(t, v.time);
+        return t == Long.MIN_VALUE ? correction.time : t;
+    }
+
+    /** The record whose time {@code e} corrected; null when {@code e} is not a correction. */
+    public Entry correctedFrom(Entry e) {
+        if (!isCorrectable(e)) return null;
+        for (String o : e.get(Entry.OVER).split(" ")) {
+            Entry x = entries.get(o);
+            if (x != null) return x;
+        }
+        return null;
+    }
+
+    /** The first record of a chain of time corrections: {@code e} itself when it corrects nothing. */
+    public Entry original(Entry e) {
+        Set<String> walked = new TreeSet<>();
+        Entry at = e;
+        for (Entry up = correctedFrom(at); up != null && walked.add(up.id()); up = correctedFrom(at)) at = up;
+        return at;
+    }
+
+    /** True when {@code e} was withdrawn because its time was corrected, rather than removed. */
+    public boolean isRetimed(Entry e) {
+        Entry v = voidOf(e);
+        return v != null && Entry.RETIME.equals(v.get("reason"));
     }
 
     /** Every record that was voided, so a screen can show it struck through. */
@@ -337,7 +415,8 @@ public final class Card {
     /** The record that voided {@code record}, the earliest if several did; null when it is in force. */
     public Entry voidOf(Entry record) {
         Set<String> ids = new TreeSet<>(Collections.singleton(record.id()));
-        for (Map.Entry<String, List<String>> c : copies().entrySet()) if (c.getValue().contains(record.id())) ids.add(c.getKey());
+        for (Map.Entry<String, List<String>> c : copies().entrySet())
+            if (c.getValue().contains(record.id()) && !corrects(record.id(), c.getKey())) ids.add(c.getKey());
         Entry first = null;
         for (Entry e : entries.values())
             if (Entry.VOID.equals(e.kind) && ids.contains(e.get("target")) && (first == null || BY_TIME.compare(e, first) < 0)) first = e;

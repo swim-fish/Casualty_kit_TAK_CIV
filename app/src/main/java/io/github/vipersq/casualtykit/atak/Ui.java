@@ -28,6 +28,7 @@ import com.atakmap.android.util.ATAKUtilities;
 
 import java.text.SimpleDateFormat;
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.Date;
 import java.util.List;
 import java.util.Locale;
@@ -1053,7 +1054,8 @@ class Ui {
         moi.addView(row(
                 secondary(s(R.string.minus_5_min), () -> { c.timeOfInjury -= 5 * 60000L; showToi.run(); }),
                 secondary(s(R.string.now), () -> { c.timeOfInjury = System.currentTimeMillis(); showToi.run(); }),
-                secondary(s(R.string.plus_5_min), () -> { c.timeOfInjury = Math.min(System.currentTimeMillis(), c.timeOfInjury + 5 * 60000L); showToi.run(); })));
+                secondary(s(R.string.plus_5_min), () -> { c.timeOfInjury = Math.min(System.currentTimeMillis(), c.timeOfInjury + 5 * 60000L); showToi.run(); }),
+                secondary(s(R.string.time_button), () -> timeDialog(s(R.string.toi_time_title), c.timeOfInjury, t -> { c.timeOfInjury = t; showToi.run(); }))));
         LinearLayout moiRow = null;
         for (final Tccc.Mechanism m : Tccc.Mechanism.values()) {
             if (moiRow == null || moiRow.getChildCount() == 3) { moiRow = new LinearLayout(ctx); moi.addView(moiRow); }
@@ -1161,13 +1163,18 @@ class Ui {
             if (c.vitals.isEmpty()) vitBox.addView(text(s(R.string.no_vitals_dot), 13, false, Style.MUTED));
             for (final Vitals v : c.vitals) {
                 List<String> al = repo.alerts.check(v);
-                View line = removable(shownTime(v.time) + "   " + v.summary() + by(seen, CardBridge.entryOf(seen, v)), () -> { c.vitals.remove(v); drawVit[0].run(); });
+                Entry rec = CardBridge.entryOf(seen, v);
+                View line = timedRow(v.time, v.summary() + by(seen, rec),
+                        () -> timeDialog(s(R.string.edit_time_title), v.time, t -> { v.time = t; Collections.sort(c.vitals, VITALS_BY_TIME); drawVit[0].run(); }),
+                        () -> { c.vitals.remove(v); drawVit[0].run(); });
                 vitBox.addView(line);
+                addCorrection(vitBox, seen, rec);
                 if (!al.isEmpty()) vitBox.addView(text(s(R.string.alert_line, join(al)), 12, true, Style.RED));
             }
             addVoided(vitBox, seen, Entry.VITALS);
         };
         drawVit[0].run();
+        vit.addView(text(s(R.string.time_tap_hint), 12, false, Style.MUTED));
         vit.addView(primary(s(R.string.add_vitals), () -> vitalsDialog(v -> {
             c.vitals.add(v); drawVit[0].run();
             List<String> al = repo.alerts.check(v);
@@ -1184,8 +1191,11 @@ class Ui {
             if (c.treatments.isEmpty()) txBox.addView(text(s(R.string.no_treatments), 13, false, Style.MUTED));
             long now = System.currentTimeMillis();
             for (final Treatment t : c.treatments) {
-                String line = shownTime(t.time) + "   " + t.group + "  " + treatmentLabel(t) + by(seen, CardBridge.entryOf(seen, t));
-                txBox.addView(removable(line, () -> { c.treatments.remove(t); drawTx[0].run(); }));
+                Entry rec = CardBridge.entryOf(seen, t);
+                txBox.addView(timedRow(t.time, t.group + "  " + treatmentLabel(t) + by(seen, rec),
+                        () -> timeDialog(s(R.string.edit_time_title), t.time, at -> { t.time = at; Collections.sort(c.treatments, TX_BY_TIME); drawTx[0].run(); }),
+                        () -> { c.treatments.remove(t); drawTx[0].run(); }));
+                addCorrection(txBox, seen, rec);
                 if (t.isTourniquet()) txBox.addView(text(s(R.string.tq_on_for, elapsed(t.time, now)), 12, true, Style.AMBER));
             }
             addVoided(txBox, seen, Entry.TX);
@@ -1193,6 +1203,21 @@ class Ui {
             body.invalidate();
         };
         clocks.add(drawTx[0]);
+        // The time new treatments get: now, unless set here to enter ones given earlier.
+        nextTxTime = 0;
+        final TextView txAt = text("", 13, false, Style.TEXT);
+        final Runnable showTxAt = () -> txAt.setText(s(R.string.tx_entry_time, nextTxTime == 0 ? s(R.string.now) : shownTime(nextTxTime) + "（" + ago(nextTxTime) + "）"));
+        showTxAt.run();
+        LinearLayout txAtRow = new LinearLayout(ctx);
+        txAtRow.setGravity(Gravity.CENTER_VERTICAL);
+        txAtRow.addView(txAt, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1));
+        txAtRow.addView(smallButton(s(R.string.time_button), () -> timeDialog(s(R.string.tx_time_title),
+                nextTxTime == 0 ? System.currentTimeMillis() : nextTxTime, t -> {
+                    // A time within the last minute counts as now, so later treatments keep following the clock.
+                    nextTxTime = System.currentTimeMillis() - t < 60000L ? 0 : t;
+                    showTxAt.run();
+                })));
+        tx.addView(txAtRow);
         tx.addView(text(s(R.string.quick_add), 12, false, Style.MUTED));
         tx.addView(row(
                 quick(s(R.string.quick_tourniquet), () -> choose(s(R.string.tq_site), arr(R.array.tq_site_labels), k -> {
@@ -1312,7 +1337,8 @@ class Ui {
 
     /** Who wrote a record, to put after its row; empty for a row not saved yet and for one from an older version. */
     private String by(Card seen, Entry e) {
-        String who = CardBridge.author(seen, e);
+        // A record whose time was corrected is still by whoever first wrote it.
+        String who = CardBridge.author(seen, e == null ? null : seen.original(e));
         return who.isEmpty() ? "" : "   \u00b7 " + who;
     }
 
@@ -1322,6 +1348,8 @@ class Ui {
      */
     private void addVoided(LinearLayout box, Card seen, String kind) {
         for (Entry e : seen.voided(kind)) {
+            // A record withdrawn only because its time was corrected shows under its correction.
+            if (seen.isRetimed(e)) continue;
             String what;
             if (kind.equals(Entry.VITALS)) what = shownTime(e.time) + "   " + CardBridge.vitalsOf(e).summary();
             else if (kind.equals(Entry.TX)) { Treatment t = CardBridge.treatmentOf(e); what = shownTime(t.time) + "   " + t.group + "  " + treatmentLabel(t); }
@@ -1335,8 +1363,174 @@ class Ui {
     }
 
     private void addTx(Casualty c, Tccc.March group, String code, String detail, Runnable redraw) {
-        c.treatments.add(new Treatment(System.currentTimeMillis(), group, code, detail));
+        c.treatments.add(new Treatment(nextTxTime == 0 ? System.currentTimeMillis() : nextTxTime, group, code, detail));
+        Collections.sort(c.treatments, TX_BY_TIME);
         redraw.run();
+    }
+
+    /** Time of the next treatment added on the edit screen; 0 for the time it is added. */
+    private long nextTxTime;
+
+    private static final java.util.Comparator<Vitals> VITALS_BY_TIME = (a, b) -> Long.compare(a.time, b.time);
+    private static final java.util.Comparator<Treatment> TX_BY_TIME = (a, b) -> Long.compare(a.time, b.time);
+
+    /** "35 min ago", or "just now" within the minute. */
+    private String ago(long t) {
+        long now = System.currentTimeMillis();
+        return now - t < 60000L ? s(R.string.time_just_now) : s(R.string.time_ago, elapsed(t, now));
+    }
+
+    /**
+     * A record row: its time, which opens the time dialog when tapped, what it says and who wrote
+     * it, and the button that removes it.
+     */
+    private View timedRow(long time, String rest, Runnable onTime, Runnable onRemove) {
+        LinearLayout l = new LinearLayout(ctx);
+        l.setOrientation(LinearLayout.HORIZONTAL);
+        l.setGravity(Gravity.CENTER_VERTICAL);
+        TextView tm = text(shownTime(time), 14, true, Style.BLUE);
+        tm.setPaintFlags(tm.getPaintFlags() | Paint.UNDERLINE_TEXT_FLAG);
+        tm.setContentDescription(s(R.string.edit_time_title) + " " + shownTime(time));
+        tm.setPadding(px(2), px(8), px(10), px(8));
+        tm.setOnClickListener(v -> onTime.run());
+        l.addView(tm);
+        l.addView(text(rest, 14, false, Style.TEXT), new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1));
+        Button x = button("X", Style.CARD, Style.GREY, Style.MUTED, onRemove);
+        x.setMinHeight(px(38)); x.setMinimumHeight(px(38)); x.setMinWidth(0); x.setMinimumWidth(0);
+        l.addView(x, new LinearLayout.LayoutParams(px(44), px(38)));
+        return l;
+    }
+
+    /** Under a record whose time was corrected: its first time and who corrected it. */
+    private void addCorrection(LinearLayout box, Card seen, Entry rec) {
+        if (rec == null || seen.correctedFrom(rec) == null) return;
+        box.addView(text(s(R.string.time_corrected, shownTime(seen.original(rec).time), CardBridge.author(seen, rec)), 11, false, Style.MUTED), margins(2, 0, 0, 2));
+    }
+
+    private Button smallButton(String label, Runnable r) {
+        Button b = secondary(label, r);
+        b.setMinHeight(px(36)); b.setMinimumHeight(px(36)); b.setMinWidth(0); b.setMinimumWidth(px(64));
+        b.setPadding(px(10), 0, px(10), 0);
+        return b;
+    }
+
+    interface TimeCb { void on(long t); }
+
+    /**
+     * A date and time, no later than now, in the time zone the screens show (local, or UTC when
+     * Zulu time is chosen). The seconds of {@code initial} are kept, so a record moved by some
+     * minutes stays apart from others written at the same minute. Shows how long ago it is.
+     */
+    private void timeDialog(String title, long initial, final TimeCb cb) {
+        final Context dc = dialogContext();
+        final java.util.TimeZone tz = TimeDisplay.zulu() ? java.util.TimeZone.getTimeZone("UTC") : java.util.TimeZone.getDefault();
+        final long now = System.currentTimeMillis();
+        final long start = initial <= 0 ? now : Math.min(initial, now);
+        final java.util.Calendar today = java.util.Calendar.getInstance(tz);
+        today.setTimeInMillis(now);
+        today.set(java.util.Calendar.HOUR_OF_DAY, 0); today.set(java.util.Calendar.MINUTE, 0);
+        today.set(java.util.Calendar.SECOND, 0); today.set(java.util.Calendar.MILLISECOND, 0);
+        final java.util.Calendar init = java.util.Calendar.getInstance(tz);
+        init.setTimeInMillis(start);
+        // The last week, and back to the day of the record when it is older.
+        int back = 0;
+        java.util.Calendar probe = (java.util.Calendar) today.clone();
+        while (probe.getTimeInMillis() > start && back < 400) { probe.add(java.util.Calendar.DAY_OF_YEAR, -1); back++; }
+        back = Math.max(7, back);
+        final int days = back + 1;
+        final java.util.Calendar[] day = new java.util.Calendar[days];
+        final String[] dayNames = new String[days];
+        Locale loc = res.getConfiguration().locale;
+        SimpleDateFormat df = new SimpleDateFormat(android.text.format.DateFormat.getBestDateTimePattern(loc, "MMMdEEE"), loc);
+        df.setTimeZone(tz);
+        int initDay = days - 1;
+        for (int i = 0; i < days; i++) {
+            int off = days - 1 - i;
+            day[i] = (java.util.Calendar) today.clone();
+            day[i].add(java.util.Calendar.DAY_OF_YEAR, -off);
+            String d = df.format(day[i].getTime());
+            dayNames[i] = off == 0 ? s(R.string.time_today) + "  " + d : off == 1 ? s(R.string.time_yesterday) + "  " + d : d;
+            if (day[i].get(java.util.Calendar.YEAR) == init.get(java.util.Calendar.YEAR)
+                    && day[i].get(java.util.Calendar.DAY_OF_YEAR) == init.get(java.util.Calendar.DAY_OF_YEAR)) initDay = i;
+        }
+        final android.widget.NumberPicker dp = new android.widget.NumberPicker(dc), hp = new android.widget.NumberPicker(dc), mp = new android.widget.NumberPicker(dc);
+        dp.setMinValue(0); dp.setMaxValue(days - 1); dp.setDisplayedValues(dayNames); dp.setValue(initDay); dp.setWrapSelectorWheel(false);
+        hp.setMinValue(0); hp.setMaxValue(23); hp.setValue(init.get(java.util.Calendar.HOUR_OF_DAY));
+        mp.setMinValue(0); mp.setMaxValue(59); mp.setValue(init.get(java.util.Calendar.MINUTE));
+        android.widget.NumberPicker.Formatter two = v -> String.format(Locale.US, "%02d", v);
+        hp.setFormatter(two); mp.setFormatter(two);
+        for (android.widget.NumberPicker p : new android.widget.NumberPicker[] { dp, hp, mp }) p.setDescendantFocusability(ViewGroup.FOCUS_BLOCK_DESCENDANTS);
+        final int[] keep = { init.get(java.util.Calendar.SECOND), init.get(java.util.Calendar.MILLISECOND) };
+
+        LinearLayout l = new LinearLayout(dc);
+        l.setOrientation(LinearLayout.VERTICAL);
+        l.setPadding(px(16), px(8), px(16), px(4));
+        // The chosen time and how long ago it is, with the button for now beside them: one row, so
+        // the pickers fit under it on a landscape screen.
+        LinearLayout head = new LinearLayout(dc);
+        head.setOrientation(LinearLayout.HORIZONTAL);
+        head.setGravity(Gravity.CENTER_VERTICAL);
+        LinearLayout headText = new LinearLayout(dc);
+        headText.setOrientation(LinearLayout.VERTICAL);
+        final TextView shown = new TextView(dc);
+        shown.setTextSize(18);
+        shown.setTypeface(null, Typeface.BOLD);
+        final TextView rel = new TextView(dc);
+        rel.setTextSize(14);
+        headText.addView(shown);
+        headText.addView(rel);
+        head.addView(headText, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1));
+        l.addView(head);
+        LinearLayout pickers = new LinearLayout(dc);
+        pickers.setOrientation(LinearLayout.HORIZONTAL);
+        pickers.setGravity(Gravity.CENTER);
+        pickers.addView(dp, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 2.2f));
+        pickers.addView(hp, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+        TextView colon = new TextView(dc);
+        colon.setText(":");
+        colon.setTextSize(20);
+        pickers.addView(colon);
+        pickers.addView(mp, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+        l.addView(pickers, margins(0, 0, 0, 0));
+        if (TimeDisplay.zulu()) l.addView(text(s(R.string.time_zulu_note), 12, false, Style.MUTED));
+
+        final long[] chosen = { start };
+        final AlertDialog[] dlg = new AlertDialog[1];
+        final Runnable update = () -> {
+            java.util.Calendar c = (java.util.Calendar) day[dp.getValue()].clone();
+            c.set(java.util.Calendar.HOUR_OF_DAY, hp.getValue());
+            c.set(java.util.Calendar.MINUTE, mp.getValue());
+            c.set(java.util.Calendar.SECOND, keep[0]);
+            c.set(java.util.Calendar.MILLISECOND, keep[1]);
+            chosen[0] = c.getTimeInMillis();
+            long nowNow = System.currentTimeMillis();
+            boolean future = chosen[0] > nowNow;
+            shown.setText(shownTime(chosen[0]));
+            rel.setText(future ? s(R.string.time_future) : ago(chosen[0]));
+            rel.setTextColor(future ? Style.RED : Style.AMBER);
+            if (dlg[0] != null) dlg[0].getButton(AlertDialog.BUTTON_POSITIVE).setEnabled(!future);
+        };
+        android.widget.NumberPicker.OnValueChangeListener changed = (p, o, n) -> update.run();
+        dp.setOnValueChangedListener(changed); hp.setOnValueChangedListener(changed); mp.setOnValueChangedListener(changed);
+        Button nowBtn = new Button(dc);
+        nowBtn.setText(s(R.string.now));
+        nowBtn.setAllCaps(false);
+        nowBtn.setOnClickListener(v -> {
+            java.util.Calendar n = java.util.Calendar.getInstance(tz);
+            n.setTimeInMillis(System.currentTimeMillis());
+            dp.setValue(days - 1); hp.setValue(n.get(java.util.Calendar.HOUR_OF_DAY)); mp.setValue(n.get(java.util.Calendar.MINUTE));
+            keep[0] = n.get(java.util.Calendar.SECOND); keep[1] = n.get(java.util.Calendar.MILLISECOND);
+            update.run();
+        });
+        head.addView(nowBtn);
+        update.run();
+        ScrollView sv = new ScrollView(dc);
+        sv.addView(l);
+        dlg[0] = new AlertDialog.Builder(dc).setTitle(title).setView(sv)
+                .setNegativeButton(s(R.string.cancel), null)
+                .setPositiveButton(s(R.string.ok), (d, w) -> cb.on(Math.min(chosen[0], System.currentTimeMillis())))
+                .show();
+        update.run();
     }
 
     private static String[] codesFor(Tccc.March g) {
@@ -1475,6 +1669,24 @@ class Ui {
             }
             l.addView(r);
         }
+        // When the vitals were taken: now, unless set to an earlier time.
+        final long[] at = { 0 };
+        LinearLayout atRow = new LinearLayout(dc);
+        atRow.setGravity(Gravity.CENTER_VERTICAL);
+        final TextView atLabel = new TextView(dc);
+        atLabel.setTextSize(15);
+        final Runnable showAt = () -> atLabel.setText(s(R.string.vitals_entry_time, at[0] == 0 ? s(R.string.now) : shownTime(at[0]) + "（" + ago(at[0]) + "）"));
+        showAt.run();
+        atRow.addView(atLabel, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1));
+        Button atBtn = new Button(dc);
+        atBtn.setText(s(R.string.time_button));
+        atBtn.setAllCaps(false);
+        atBtn.setOnClickListener(v -> timeDialog(s(R.string.vitals_time_title), at[0] == 0 ? System.currentTimeMillis() : at[0], t -> {
+            at[0] = System.currentTimeMillis() - t < 60000L ? 0 : t;
+            showAt.run();
+        }));
+        atRow.addView(atBtn);
+        l.addView(atRow, 0);
         final Tccc.Avpu[] avpu = { null };
         final Button avpuBtn = new Button(dc);
         avpuBtn.setText(s(R.string.avpu_not_assessed));
@@ -1489,7 +1701,7 @@ class Ui {
         new AlertDialog.Builder(dc).setTitle(s(R.string.vitals_title)).setView(sv)
                 .setNegativeButton(s(R.string.cancel), null)
                 .setPositiveButton(s(R.string.add), (d, w) -> {
-                    Vitals v = new Vitals(System.currentTimeMillis());
+                    Vitals v = new Vitals(at[0] == 0 ? System.currentTimeMillis() : at[0]);
                     v.pulse = num(str(f[0]), 0, 300); v.respRate = num(str(f[1]), 0, 99);
                     v.systolic = num(str(f[2]), 0, 300); v.diastolic = num(str(f[3]), 0, 250);
                     v.spo2 = num(str(f[4]), 0, 100); v.pain = num(str(f[5]), 0, 10);

@@ -24,6 +24,11 @@ public final class Entry {
     public static final String OVER = "over";
     /** On a handover: the uid of the receiving device, when the team was picked from the contacts. */
     public static final String TO_UID = "touid";
+    /**
+     * Reason of the void that withdraws a vitals or treatment record whose time was corrected. The
+     * record with the corrected time names the withdrawn one in {@link #OVER}.
+     */
+    public static final String RETIME = "retime";
 
     /** Null for an observation from a device without the plugin. */
     public final Dot dot;

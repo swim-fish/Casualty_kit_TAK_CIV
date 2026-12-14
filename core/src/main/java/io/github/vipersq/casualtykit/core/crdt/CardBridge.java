@@ -187,15 +187,34 @@ public final class CardBridge {
     public static void applyEdit(Card card, Card seen, Casualty after, String device, String callsign, long now) {
         Casualty before = project(seen);
         Map<String, Entry> was = keyed(recordsOf(before)), is = keyed(recordsOf(after));
-        for (Map.Entry<String, Entry> x : is.entrySet()) {
-            if (was.containsKey(x.getKey())) continue;
-            Entry e = x.getValue();
-            if (e.kind.equals(Entry.BURN)) card.burn(device, now, e.attrs, seen);
+        List<Entry> added = new ArrayList<>(), removed = new ArrayList<>();
+        for (Map.Entry<String, Entry> x : is.entrySet()) if (!was.containsKey(x.getKey())) added.add(x.getValue());
+        for (Map.Entry<String, Entry> x : was.entrySet()) if (!is.containsKey(x.getKey())) removed.add(x.getValue());
+        // A vitals or treatment row of which only the time changed had its time corrected: the old
+        // record is withdrawn as retimed and the new one names it, so screens can say so.
+        Map<Entry, Entry> retimed = new LinkedHashMap<>();
+        for (Entry a : added) {
+            if (!a.kind.equals(Entry.VITALS) && !a.kind.equals(Entry.TX)) continue;
+            for (Entry r : removed) if (!retimed.containsValue(r) && r.kind.equals(a.kind) && r.attrs.equals(a.attrs)) { retimed.put(a, r); break; }
+        }
+        for (Entry e : added) {
+            Entry old = retimed.get(e);
+            if (old != null) {
+                // The records the screen showed for that row, and any still in force on the card. A
+                // correction made elsewhere meanwhile corrects the same records, so the two are
+                // seen as corrections of one record and only one of them counts.
+                java.util.Set<String> over = new java.util.TreeSet<>();
+                for (Entry s : seen.live(e.kind)) if (key(s).equals(key(old))) over.add(s.id());
+                for (Entry live : card.live(e.kind)) if (key(live).equals(key(old))) over.add(live.id());
+                for (String id : over) card.voidEntry(device, now, id, Entry.RETIME);
+                Map<String, String> a = new LinkedHashMap<>(e.attrs);
+                if (!over.isEmpty()) a.put(Entry.OVER, Card.join(over));
+                card.add(device, e.time, e.kind, a);
+            } else if (e.kind.equals(Entry.BURN)) card.burn(device, now, e.attrs, seen);
             else card.add(device, e.kind.equals(Entry.WOUND) ? now : e.time, e.kind, e.attrs);
         }
-        for (Map.Entry<String, Entry> x : was.entrySet()) {
-            if (is.containsKey(x.getKey())) continue;
-            Entry e = x.getValue();
+        for (Entry e : removed) {
+            if (retimed.containsValue(e)) continue;
             if (e.kind.equals(Entry.BURN)) {
                 boolean reassessed = false;
                 for (Entry a : is.values()) if (a.kind.equals(Entry.BURN) && a.get("loc").equals(e.get("loc"))) reassessed = true;
@@ -204,7 +223,7 @@ public final class CardBridge {
                 // or voiding the one in force would bring back the one it replaced.
                 for (Entry h : seen.live(Entry.BURN)) if (h.get("loc").equals(e.get("loc"))) card.voidEntry(device, now, h.id(), "removed");
             } else {
-                for (Entry live : card.live(e.kind)) if (key(live).equals(x.getKey())) card.voidEntry(device, now, live.id(), "removed");
+                for (Entry live : card.live(e.kind)) if (key(live).equals(key(e))) card.voidEntry(device, now, live.id(), "removed");
             }
         }
         Map<String, String> fb = fieldsOf(before), fa = fieldsOf(after);
