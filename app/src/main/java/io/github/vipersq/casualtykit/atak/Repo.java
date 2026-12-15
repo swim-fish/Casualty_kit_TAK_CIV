@@ -731,6 +731,13 @@ class Repo implements CotServiceRemote.CotEventListener {
             synchronized (this) {
                 card = cards.get(c.uid);
                 if (card == null) { accept(c); return; }
+                // An earlier version's copy of a card withdrawn here: ATAK has just put its marker
+                // back on the map from that copy. Take it off again; the card stays withdrawn.
+                if (card.isVoided()) {
+                    removeMarker(c.uid);
+                    Log.d(TAG, "old copy of withdrawn " + c.uid + ": marker removed");
+                    return;
+                }
                 if (!CardBridge.project(card).isSupersededBy(c) || !CardBridge.absorb(card, c)) return;
             }
             arrived(card, true);
