@@ -93,6 +93,14 @@ class Repo implements CotServiceRemote.CotEventListener {
     /** Per uid, the pending read of a marker that moved. */
     private final Map<String, Runnable> pendingMoves = new HashMap<>();
     /**
+     * A marker is taken off the map this long after the last request, so an import ATAK is still
+     * running has finished: ATAK looks the item up again right after adding it and fails on a
+     * missing one, which can leave a dot on the map that no lookup finds.
+     */
+    private static final long REMOVE_SETTLE_MS = 1000;
+    /** Per uid, the pending removal of a marker. */
+    private final Map<String, Runnable> pendingRemovals = new HashMap<>();
+    /**
      * ATAK moves a marker without an ITEM_REFRESH when an event changes only its point, so a move
      * made on a device without the plugin never reaches {@link #iconListener}. Read the marker once
      * its point has settled; {@link #receive} records the move if the card is otherwise ours.
@@ -148,10 +156,17 @@ class Repo implements CotServiceRemote.CotEventListener {
                     mv.removeCallbacks(requestsChanged);
                     mv.postDelayed(requestsChanged, 300);
                 } else {
+                    boolean removed = MapEvent.ITEM_REMOVED.equals(event.getType());
+                    if (isCasualtyUid(item.getUID())) {
+                        Log.d(TAG, "map event " + event.getType() + " " + item.getUID() + " item "
+                                + System.identityHashCode(item) + (item.getGroup() == null ? " (in no group)" : ""));
+                    }
+                    // An item already taken off the map: nothing to read or watch.
+                    if (!removed && item.getGroup() == null) return;
                     // ATAK imports card events as spot markers itself and then skips the CoT
                     // listeners, so a card from another device only shows up here.
-                    if (!MapEvent.ITEM_REMOVED.equals(event.getType())) acceptFromMarker(item);
-                    watch(item, !MapEvent.ITEM_REMOVED.equals(event.getType()));
+                    if (!removed) acceptFromMarker(item);
+                    watch(item, !removed);
                     applyIcon(item, false);
                 }
             } catch (Exception e) {
@@ -229,6 +244,10 @@ class Repo implements CotServiceRemote.CotEventListener {
         synchronized (pendingMoves) {
             for (Runnable r : pendingMoves.values()) MapView.getMapView().removeCallbacks(r);
             pendingMoves.clear();
+        }
+        synchronized (pendingRemovals) {
+            for (Runnable r : pendingRemovals.values()) MapView.getMapView().removeCallbacks(r);
+            pendingRemovals.clear();
         }
     }
 
@@ -560,14 +579,21 @@ class Repo implements CotServiceRemote.CotEventListener {
         changed();
     }
 
+    /** Take a card's marker off the map once ATAK is done with it; see {@link #REMOVE_SETTLE_MS}. */
     private void removeMarker(final String uid) {
         final MapView mv = MapView.getMapView();
-        mv.post(new Runnable() {
+        Runnable r = new Runnable() {
             @Override public void run() {
+                synchronized (pendingRemovals) { if (pendingRemovals.get(uid) == this) pendingRemovals.remove(uid); else return; }
                 MapItem mi = mv.getRootGroup().deepFindUID(uid);
+                Log.d(TAG, "removing marker " + uid + ": " + (mi == null ? "not on the map" : "item " + System.identityHashCode(mi)));
                 if (mi != null) mi.removeFromGroup();
             }
-        });
+        };
+        Runnable old;
+        synchronized (pendingRemovals) { old = pendingRemovals.put(uid, r); }
+        if (old != null) mv.removeCallbacks(old);
+        mv.postDelayed(r, REMOVE_SETTLE_MS);
     }
 
     /**
@@ -597,6 +623,10 @@ class Repo implements CotServiceRemote.CotEventListener {
         } catch (Exception e) {
             Log.e(TAG, "could not delete saved card", e);
         }
+        // Removed now; a removal still waiting could take a later copy's marker.
+        Runnable pending;
+        synchronized (pendingRemovals) { pending = pendingRemovals.remove(uid); }
+        if (pending != null) MapView.getMapView().removeCallbacks(pending);
         MapItem mi = MapView.getMapView().getRootGroup().deepFindUID(uid);
         if (mi != null) mi.removeFromGroup();
     }
@@ -735,7 +765,7 @@ class Repo implements CotServiceRemote.CotEventListener {
                 // back on the map from that copy. Take it off again; the card stays withdrawn.
                 if (card.isVoided()) {
                     removeMarker(c.uid);
-                    Log.d(TAG, "old copy of withdrawn " + c.uid + ": marker removed");
+                    Log.d(TAG, "old copy of withdrawn " + c.uid + ": removing its marker shortly");
                     return;
                 }
                 if (!CardBridge.project(card).isSupersededBy(c) || !CardBridge.absorb(card, c)) return;
