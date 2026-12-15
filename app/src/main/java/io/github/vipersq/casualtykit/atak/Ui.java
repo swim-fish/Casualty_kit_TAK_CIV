@@ -1235,7 +1235,8 @@ class Ui {
         body.addView(chips, margins(0, 4, 0, 0));
         Runnable clock = () -> {
             long now = System.currentTimeMillis();
-            age.setText(s(R.string.injured_ago, elapsed(c.timeOfInjury, now)));
+            // Without a time of injury there is no age to show; counting from 1970 gave 499240 h.
+            age.setText(c.timeOfInjury > 0 ? s(R.string.injured_ago, elapsed(c.timeOfInjury, now)) : s(R.string.injured_unknown));
             if (tqChip != null) tqChip.setText(s(R.string.tq_on_chip, elapsed(tq.time, now)));
         };
         clock.run();
@@ -1396,15 +1397,15 @@ class Ui {
         // --- mechanism
         LinearLayout moi = card(s(R.string.section_moi));
         final TextView toi = text("", 14, true, Style.TEXT);
-        final Runnable showToi = () -> toi.setText(s(R.string.time_of_injury, shownTime(c.timeOfInjury),
-                elapsed(c.timeOfInjury, System.currentTimeMillis())));
+        final Runnable showToi = () -> toi.setText(c.timeOfInjury <= 0 ? s(R.string.time_of_injury_unknown)
+                : s(R.string.time_of_injury, shownTime(c.timeOfInjury), elapsed(c.timeOfInjury, System.currentTimeMillis())));
         showToi.run();
         clocks.add(showToi);
         moi.addView(toi);
         moi.addView(row(
-                secondary(s(R.string.minus_5_min), () -> { c.timeOfInjury -= 5 * 60000L; showToi.run(); }),
+                secondary(s(R.string.minus_5_min), () -> { c.timeOfInjury = (c.timeOfInjury > 0 ? c.timeOfInjury : System.currentTimeMillis()) - 5 * 60000L; showToi.run(); }),
                 secondary(s(R.string.now), () -> { c.timeOfInjury = System.currentTimeMillis(); showToi.run(); }),
-                secondary(s(R.string.plus_5_min), () -> { c.timeOfInjury = Math.min(System.currentTimeMillis(), c.timeOfInjury + 5 * 60000L); showToi.run(); }),
+                secondary(s(R.string.plus_5_min), () -> { long now = System.currentTimeMillis(); c.timeOfInjury = c.timeOfInjury > 0 ? Math.min(now, c.timeOfInjury + 5 * 60000L) : now; showToi.run(); }),
                 secondary(s(R.string.time_button), () -> timeDialog(s(R.string.toi_time_title), c.timeOfInjury, t -> { c.timeOfInjury = t; showToi.run(); }))));
         LinearLayout moiRow = null;
         for (final Tccc.Mechanism m : Tccc.Mechanism.values()) {

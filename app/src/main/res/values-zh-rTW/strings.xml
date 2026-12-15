@@ -48,6 +48,7 @@
         <item quantity="other">%1$d 處傷勢</item>
     </plurals>
     <string name="injured_ago">受傷已 %1$s</string>
+    <string name="injured_unknown">受傷時間不明</string>
     <string name="tq_on_chip">止血帶 %1$s</string>
 
     <!-- card -->
@@ -67,6 +68,7 @@
     <string name="label_status">狀態</string>
     <string name="section_moi">受傷機轉</string>
     <string name="time_of_injury">受傷時間  %1$s（%2$s前）</string>
+    <string name="time_of_injury_unknown">受傷時間  不明</string>
     <string name="minus_5_min">−5 分鐘</string>
     <string name="now">現在</string>
     <string name="plus_5_min">+5 分鐘</string>

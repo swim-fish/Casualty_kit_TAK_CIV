@@ -51,6 +51,7 @@
         <item quantity="other">%1$d injuries</item>
     </plurals>
     <string name="injured_ago">Injured %1$s ago</string>
+    <string name="injured_unknown">Time of injury unknown</string>
     <string name="tq_on_chip">TQ on %1$s</string>
 
     <!-- card -->
@@ -70,6 +71,7 @@
     <string name="label_status">Status</string>
     <string name="section_moi">MECHANISM OF INJURY</string>
     <string name="time_of_injury">Time of injury  %1$s   (%2$s ago)</string>
+    <string name="time_of_injury_unknown">Time of injury  UNK</string>
     <string name="minus_5_min">-5 MIN</string>
     <string name="now">NOW</string>
     <string name="plus_5_min">+5 MIN</string>
