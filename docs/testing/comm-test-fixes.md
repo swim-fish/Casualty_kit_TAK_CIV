@@ -169,6 +169,50 @@ after (hash check), test rows removed from the server.
 - Note: the removal was made with the debug `forget` command, and `delete()`
   only calls `changed()`. Check first whether removing a card from the UI shows
   the same ghost before treating this as a user-facing bug.
+- Checked (2026-12-15, run F6, `build/e2e/f6/`): the withdraw button on the
+  card screen leaves no ghost; it redraws the list itself. The ghost after a
+  debug withdraw + forget is a list that was not redrawn: store, file and
+  marker were gone, and closing the pane or restarting ATAK cleared it.
+  `changed()` only updates the toolbar icon; the list redraws on
+  `onRemoteChange` or `showList()`, and the search reuses the list read
+  when the screen opened.
+- Side findings:
+  - After a forget, an old copy from any device brings the card back
+    (expected: forget drops the tombstone).
+  - An old-format (v1) copy of a withdrawn card puts its marker back on the
+    map; the legacy branch of `receive()` returns early without
+    `removeMarker` and does not answer with the void.
+  - After a forget, a new edit of the same card from an old-format copy
+    reused a dot (`device:1`) the device had used before. Different values
+    under one dot would make devices diverge. Not seen with real edits.
+- Fix candidates: redraw the list on any change; on a legacy event for a
+  voided card, remove the marker (and maybe answer with the void); keep a
+  per-device dot counter that survives a forget.
+- Fixed (not committed yet; APK `0.7-23abddaf`, sha256 `7d49d523…`):
+  - `Repo.changed()` also posts `onCardsChange`; the UI redraws the list or
+    overview 300 ms later and keeps the search text and scroll position.
+  - In the legacy branch of `receive()`, a v1 copy of a voided card removes
+    the marker it brought back and is not answered.
+  - Not done: answering with the void, and the dot counter.
+- Verified (2026-12-15, run F6b, `build/e2e/f6b/`; hashes and prefs identical
+  throughout; cleanup 926 rows):
+  - List redraw: debug withdraw of a legacy (H01) and a crdt (H02) card with
+    the list open and search `E2E-H` removed the row and lowered the count at
+    once; the search text was kept. Forget left the list unchanged. A network
+    edit (H03) still updated its row. Closing and reopening the pane showed
+    the same list. PASS.
+  - v1 copy of a withdrawn card (H04 twice, H05 once): the card stayed voided,
+    the list stayed unchanged, A sent nothing. Each copy is imported three
+    times by ATAK; each import re-adds the marker and the plugin removes it.
+    The third import throws an NPE inside ATAK (`MapItemImporter.importData`,
+    also seen in run F6 with the old build).
+  - Open: after H04's first copy a plain red dot stayed at its place until
+    ATAK restarted, and forget did not remove it. H05 left no dot. Guess: the
+    item from the failing third import is not reachable through
+    `deepFindUID` when the posted removal runs.
+  - Cosmetic: a local redraw shows one frame at scroll 0 before the scroll is
+    restored; a network edit (the old `onRemoteChange` path) returns the list
+    to the top.
 
 ### F7. Settings pane does not refresh after an external change (A10)
 
