@@ -4,6 +4,8 @@ import android.app.AlertDialog;
 import android.content.ClipData;
 import android.content.ClipboardManager;
 import android.content.Context;
+import android.content.SharedPreferences;
+import android.preference.PreferenceManager;
 import android.content.res.Resources;
 import android.graphics.Paint;
 import android.graphics.Typeface;
@@ -110,6 +112,42 @@ class Ui {
         }
     };
 
+    /** One redraw for several keys changed together. */
+    private final Runnable redrawForSettings = new Runnable() {
+        @Override public void run() {
+            if (!root.isAttachedToWindow()) return;
+            // Keep the place the user scrolled to: the screen is built again from the top.
+            final int y = root.getChildCount() > 0 && root.getChildAt(0) instanceof ScrollView ? root.getChildAt(0).getScrollY() : 0;
+            if (settingsVisible) showSettings();
+            else if (listVisible) showList();
+            else if (overviewVisible) showOverview();
+            else return;
+            if (y > 0 && root.getChildCount() > 0 && root.getChildAt(0) instanceof ScrollView) {
+                final View sv = root.getChildAt(0);
+                sv.post(() -> sv.scrollTo(0, y));
+            }
+        }
+    };
+
+    /**
+     * Redraws the visible screen when a CasualtyKit setting changes from outside it: received from
+     * a team member, imported, or changed under ATAK Settings. Held here because Android keeps
+     * only a weak reference to it.
+     */
+    private final SharedPreferences.OnSharedPreferenceChangeListener prefListener = new SharedPreferences.OnSharedPreferenceChangeListener() {
+        @Override public void onSharedPreferenceChanged(SharedPreferences p, String key) {
+            if (key == null || !key.startsWith("casualtykit.")) return;
+            root.removeCallbacks(redrawForSettings);
+            root.postDelayed(redrawForSettings, 300);
+        }
+    };
+
+    /** Stop following the settings; the pane is going away. */
+    void dispose() {
+        PreferenceManager.getDefaultSharedPreferences(MapView.getMapView().getContext())
+                .unregisterOnSharedPreferenceChangeListener(prefListener);
+    }
+
     Ui(Context pluginContext, FrameLayout root, Repo repo) {
         this.ctx = pluginContext;
         this.root = root;
@@ -123,6 +161,8 @@ class Ui {
             else if (settingsVisible) showSettings();
         };
         repo.onRequestsChange = () -> { if (requestsVisible) showRequests(); else if (listVisible) showList(); };
+        PreferenceManager.getDefaultSharedPreferences(MapView.getMapView().getContext())
+                .registerOnSharedPreferenceChangeListener(prefListener);
     }
 
     // ------------------------------------------------------------------ triage board
