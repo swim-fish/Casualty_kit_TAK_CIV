@@ -123,9 +123,15 @@ public final class CotCodec {
             Element p = first(k, "patient");
             if (p != null) {
                 c.rosterId = p.getAttribute("roster"); c.name = p.getAttribute("name"); c.unit = p.getAttribute("unit");
-                c.nationality = en(Tccc.Nationality.class, p.getAttribute("nationality"), Tccc.Nationality.US_MILITARY);
-                c.country = Nationalities.country(c.nationality, p.getAttribute("country"));
+                if (p.getAttribute("nationality").isEmpty()) {
+                    Nationalities.applyMissing(c);
+                } else {
+                    c.nationality = en(Tccc.Nationality.class, p.getAttribute("nationality"), Tccc.Nationality.US_MILITARY);
+                    c.country = Nationalities.country(c.nationality, p.getAttribute("country"));
+                }
                 c.allergies = p.getAttribute("allergies"); c.bloodType = p.getAttribute("blood");
+            } else {
+                Nationalities.applyMissing(c);
             }
             Element inj = first(k, "injury");
             if (inj != null) {

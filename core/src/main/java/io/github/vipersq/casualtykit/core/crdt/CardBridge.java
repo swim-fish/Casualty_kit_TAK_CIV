@@ -9,6 +9,7 @@ import java.util.Map;
 import io.github.vipersq.casualtykit.core.Burns;
 import io.github.vipersq.casualtykit.core.Casualty;
 import io.github.vipersq.casualtykit.core.Injury;
+import io.github.vipersq.casualtykit.core.Nationalities;
 import io.github.vipersq.casualtykit.core.Tccc;
 import io.github.vipersq.casualtykit.core.Treatment;
 import io.github.vipersq.casualtykit.core.Vitals;
@@ -146,6 +147,8 @@ public final class CardBridge {
             String[] nat = card.field(NATIONALITY).split("\\|", 2);
             c.nationality = Card.en(Tccc.Nationality.class, nat[0], c.nationality);
             c.country = nat.length > 1 ? nat[1] : "";
+        } else {
+            Nationalities.applyMissing(c);
         }
         if (card.has(PATIENT_TYPE)) c.patientType = Card.en(Tccc.PatientType.class, card.field(PATIENT_TYPE), c.patientType);
         c.timeOfInjury = lng(card.field(TIME_OF_INJURY));

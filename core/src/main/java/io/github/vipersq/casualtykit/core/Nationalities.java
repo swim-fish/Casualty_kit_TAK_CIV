@@ -56,6 +56,17 @@ public final class Nationalities {
         return plain(Tccc.Nationality.US_MILITARY);
     }
 
+    /** The choice shown for a card that gives no nationality; set by the app from its settings. */
+    private static volatile int missing = plain(Tccc.Nationality.US_MILITARY);
+
+    /** Use this choice for cards that give no nationality, e.g. the device's default nationality. */
+    public static void setMissing(int index) {
+        if (index >= 0 && index < CHOICES.size()) missing = index;
+    }
+
+    /** Give a card that carries no nationality the one set by {@link #setMissing}. */
+    public static void applyMissing(Casualty c) { apply(c, missing); }
+
     public static void apply(Casualty c, int index) {
         Choice ch = CHOICES.get(index);
         c.nationality = ch.category;

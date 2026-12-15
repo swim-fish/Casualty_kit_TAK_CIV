@@ -8,6 +8,7 @@ import io.github.vipersq.casualtykit.core.Burns;
 import io.github.vipersq.casualtykit.core.Casualty;
 import io.github.vipersq.casualtykit.core.CotCodec;
 import io.github.vipersq.casualtykit.core.Injury;
+import io.github.vipersq.casualtykit.core.Nationalities;
 import io.github.vipersq.casualtykit.core.Tccc;
 import io.github.vipersq.casualtykit.core.Treatment;
 import io.github.vipersq.casualtykit.core.Vitals;
@@ -61,6 +62,30 @@ class CardBridgeTest {
         Card out = stored.copy();
         CardBridge.applyEdit(out, seen, c, dev, dev + "-CS", now, java.util.Collections.singletonMap(what, value));
         return out;
+    }
+
+    @Test void aCardWithoutNationalityShowsTheDefaultSet() {
+        Card card = new Card("CASKIT-NAT");
+        card.set(A, T, CardBridge.NAME, "NONAT");
+        try {
+            assertEquals(Tccc.Nationality.US_MILITARY, CardBridge.project(card).nationality);
+            Nationalities.setMissing(1);
+            Casualty c = CardBridge.project(card);
+            assertEquals(Tccc.Nationality.NONUS_CIVILIAN, c.nationality);
+            assertEquals("TW", c.country);
+            // Showing the default writes nothing: a save of the unchanged screen adds no nationality.
+            Card edited = card.copy();
+            CardBridge.applyEdit(edited, card, c, B, "B", T + 1000);
+            assertFalse(edited.has(CardBridge.NATIONALITY));
+            // A nationality on the card wins over the default.
+            card.set(A, T + 2000, CardBridge.NATIONALITY, "US_CIVILIAN|");
+            assertEquals(Tccc.Nationality.US_CIVILIAN, CardBridge.project(card).nationality);
+            // An older version's event without one gets the default too.
+            String xml = CotCodec.toCot(legacy(), T, STALE).replaceAll(" nationality=\"[A-Z_]+\"", "").replaceAll(" country=\"[A-Z]*\"", "");
+            assertEquals(Tccc.Nationality.NONUS_CIVILIAN, CotCodec.casualtyFromCot(xml).nationality);
+        } finally {
+            Nationalities.setMissing(Nationalities.plain(Tccc.Nationality.US_MILITARY));
+        }
     }
 
     @Test void aCasualtyFromAnOlderVersionIsTakenOverWhole() {

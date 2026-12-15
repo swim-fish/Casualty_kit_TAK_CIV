@@ -42,6 +42,7 @@ import java.util.Map;
 import io.github.vipersq.casualtykit.core.Casualty;
 import io.github.vipersq.casualtykit.core.CasualtyStore;
 import io.github.vipersq.casualtykit.core.CotCodec;
+import io.github.vipersq.casualtykit.core.Nationalities;
 import io.github.vipersq.casualtykit.core.NineLine;
 import io.github.vipersq.casualtykit.core.SendLog;
 import io.github.vipersq.casualtykit.core.Vitals;
@@ -214,6 +215,25 @@ class Repo implements CotServiceRemote.CotEventListener {
         for (Casualty c : store.sorted()) refreshIcon(c.uid);
         if (BuildConfig.DEBUG) { debug = new DebugCommands(this); debug.register(); }
         changed();
+    }
+
+    /**
+     * Show cards that give no nationality with this choice, the device's default nationality.
+     * Cards already loaded are shown again with it. An earlier version's card was stored with the
+     * default in force when it arrived and keeps it.
+     */
+    void setMissingNationality(int index) {
+        Nationalities.setMissing(index);
+        if (!started) return;
+        List<Card> all;
+        synchronized (this) { all = new ArrayList<>(cards.values()); }
+        boolean any = false;
+        for (Card card : all) {
+            if (card.isVoided() || card.has(CardBridge.NATIONALITY)) continue;
+            store.putLocal(CardBridge.project(card));
+            any = true;
+        }
+        if (any) changed();
     }
 
     /** Run {@link #onAnyChange} and {@link #onCardsChange} on the UI thread. */
