@@ -264,6 +264,33 @@ after (hash check), test rows removed from the server.
   its callsign (for example "· LAMPO"), but card fields do not.
 - Decide: whether to show "last edited by" on the card.
 
+### F9 and F10: decided and implemented (2026-12-15, not committed)
+
+- Decisions: a card without nationality shows the device's default
+  nationality setting; the card screen shows "last edited by".
+- F9: `Nationalities.setMissing` holds the default; `CardBridge.project` and
+  `CotCodec` use it when a card gives no nationality. The plugin sets it at
+  start and when the nationality or language setting changes, then shows
+  crdt cards without `nat` again. Showing the default writes nothing.
+- F10: a muted line under the card header, "最後修改：<callsign>・<time>", from
+  `Card.lastEditor()`/`lastEditTime()` or the v1 `editor`/`updated`.
+- Verified on A (run F9F10 part 1, `build/e2e/f9f10/`): K01 (crdt, no nat)
+  and K02 (v1, no nationality) showed 平民 (the default); an unchanged save of
+  K01 sent no `nat` record; K03 (nat US_MILITARY) showed 美軍; the last-edited
+  line matched the sim callsign and time on K01 and K03, and the v1
+  editor/updated on K02.
+- Verified on A (part 3, without `adb root`; hashes and prefs identical
+  before and after): with the default set to 美國平民, K01 showed 美國平民
+  and K03 still 美軍; the setting was restored. After an edit on A, K01
+  showed "最後修改：LAMPO・12月15日 23:25" and the sent event had no `nat`
+  record. The new-card screen shows no last-edited line. Parts 1 and 2 were
+  cut short by A freezing (once 4 s after `adb root`).
+- Note: a v1 event without nationality is stored by A with the default in
+  force when it arrived, so later setting changes do not re-show it (K02).
+- Note: the v1 part A writes for a crdt card without `nat` carries the
+  default (before: US_MILITARY), so an older plugin reads it as the card's
+  nationality.
+
 ## Test method changes for the next run
 
 These are not plugin bugs; they affected this run.
