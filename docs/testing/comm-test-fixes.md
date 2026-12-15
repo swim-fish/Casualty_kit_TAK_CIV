@@ -1,0 +1,158 @@
+# Communication test 1: items to fix
+
+Run: 2026-12-14 23:54 to 2026-12-15 02:06, plugin `e4195d7c`, ATAK 5.8.0.12.
+Two emulators (A, B), three PyTAK users (SIM-ALPHA, SIM-BRAVO, SIM-CHARLIE)
+through a local TAK Server. Plan: [comm-test-plan.md](comm-test-plan.md).
+Evidence: `build/e2e/comm1/` (not in git), step log in `build/e2e/comm1/notes.md`.
+
+Each item says what was seen (fact) and, separately, what may cause it (guess).
+A guess has not been checked in the code.
+
+## P1: sync and data correctness
+
+### F1. Edits made while offline are not sent after reconnect (S9)
+
+- Fact: B made edits on C01 and C02 while its server link was down. B reconnected
+  and was left alone for 95 s; the PyTAK users received nothing.
+- Fact: an edit reaches the others only when the same card is sent again. C01
+  went out with B's next edit on C01. C02 went out only after SAVE + SEND with
+  no change. An edit to one card does not carry another card.
+- Fact: the same happens with A (S3): an edit saved while A's link was down was
+  not sent when A reconnected.
+- Fix (done; verified on emulator A on 2026-12-15, evidence `build/e2e/f1/`): `core/SendLog` records when this device
+  last sent each card. A `CotStreamListener` in `Repo` notes when a server link
+  goes down. When a link comes back, every card this device sent from 10 minutes
+  before the drop until then is sent again. The 10 minutes cover a link that
+  still looks connected after it died (about 9 minutes in S3). The log is kept in
+  `tools/casualtykit/sendlog.txt`, so an outage survives an ATAK restart; at
+  start the plugin counts as just reconnected. Cards received from others are
+  never sent on because of it, and a resend or a reply does not renew a card's
+  time, so a card is not resent after every later outage.
+- Verified: reconnect (resent 3 s after the link came back), ATAK restart while
+  offline (resent after start), and a "save only" card was not resent. None of
+  the 21 cards already on A was sent. Not tested: a send into a link that looked
+  up but was dead. The build tested still logged resends as sends; the final
+  build does not (code change only, not re-run on the device).
+- Note: every configured stream feeds one log. A stream that never connects
+  reports "down" at each start, which only adds a resend at the next reconnect.
+- Open: whether a "save only" edit should also be sent after reconnect. It is
+  not, for now.
+
+### F2. A second handover does not replace a handover that arrived while the card was open (S6)
+
+- Fact: B and SIM-BRAVO each added a handover while apart; both stayed live, as
+  expected. B then added another handover. Its `over` listed
+  `5b0000b2b2:4 ed25f45c3d:4`, not BRAVO's live `5b0000b2b2:5`. Result: 2 live
+  handovers instead of 1.
+- Fact: B's card had been open since round 1, before `5b:5` arrived.
+- Code: by design, a new handover replaces only the handovers the screen showed
+  (`Repo.handOver(..., seen)`, `Card.handOver` sets `over` from `seen`), so a
+  handover the user never saw is not replaced without them knowing.
+- Guess: B's card screen showed BRAVO's later handover, but `seen` was still the
+  snapshot from when the screen opened.
+- Fix: when a card changes while its screen is open, refresh both what is shown
+  and `seen`, so "replace" covers exactly what the user sees. Not "replace
+  whatever is stored".
+
+### F3. Any save on a card in conflict resolves the conflict with the form value (S3)
+
+- Fact: C02 had blood `[AB+, B-]` in conflict. A changed only the unit field and
+  saved; blood became `AB+` (the value shown in the form) on every device. The
+  user never chose a blood value.
+- Fact: an incoming merge while the edit form is open does not update the form;
+  the form keeps the values from when it was opened.
+- Code: by design. `CardBridge.applyEdit` writes every field listed in
+  `seen.conflictingFields()` on any save, so saving a card in conflict settles
+  it with the values on screen, and the screen says so.
+- Decide: should a save that did not touch a conflicting field leave the
+  conflict open? This is part of the open "concurrent-correction rule" question.
+- Separate fix either way: when a merge arrives while the form is open, refresh
+  the fields the user has not touched, or warn.
+- Related: the conflict screen text says "你儲存的值會覆蓋其他人的修改"; that is
+  true for every field, not only the ones the user changed.
+
+### F4. A position-only update is ignored (S11)
+
+- Fact: SIM-BRAVO sent C02 with only `<point>` moved about 50 m (event
+  `time`/`start`/`stale` unchanged). A and B recorded no `fobs` and did not move
+  the marker. No merged reply was sent either.
+- Guess: the plugin drops an event whose time or crdt equals what it holds.
+  A real ATAK without the plugin would also change `time` when the marker moves,
+  so this may not happen in the field.
+- Next: retest with `time`/`start`/`stale` advanced before deciding on a fix.
+
+## P2: traffic and behaviour
+
+### F5. Every plugin that knows more replies with a merged card (S3, S8, S10)
+
+- Fact: when a device sends an older card, A and B each send back a merged card,
+  so the others receive the same card twice.
+- Fact: the same reply also sends out a "save only" edit as soon as any message
+  on that card arrives (S3: A's save-only blood edit left A one second after
+  SIM-BRAVO's edit arrived).
+- Good side: the reply repaired stale copies (S8, S10).
+- Fix: in `receive()`, cancel a pending reply when a copy equal to ours arrives
+  meanwhile, and add a random delay so one device usually answers first. Decide whether "save only" edits may leave the
+  device through a reply.
+
+### F6. A withdrawn and forgotten legacy card stays in A's list (cleanup)
+
+- Fact: C03 (v1 card, no crdt) was withdrawn and then removed with the debug
+  `forget` command. Its file is gone, but A's list still showed
+  "A1234 DOE, J" and counted 22.
+- Not checked: whether the ghost survives an ATAK restart (A crashed during
+  that restart).
+- Note: the removal was made with the debug `forget` command, and `delete()`
+  only calls `changed()`. Check first whether removing a card from the UI shows
+  the same ghost before treating this as a user-facing bug.
+
+### F7. Settings pane does not refresh after an external change (A10)
+
+- Fact: B received incident, teams and places from A without a prompt. B's
+  header kept showing the old incident ("Set incident", later "B-LOCAL") while
+  B's prefs held `E2E-SEND`.
+- Fix: listen for preference changes and redraw the pane.
+- Also seen: receiving or setting an incident sets
+  `casualtykit.filter.allIncidents=false`, so the list starts filtering by the
+  new incident. Same open question as "why setting an incident resets the list
+  filter".
+
+## P3: display
+
+### F8. A card without time of injury shows "受傷已 499240 小時"
+
+- Fact: C02 had no `toi`. The list shows "受傷已 499240 小時 06 分鐘" and the
+  card shows "受傷時間 UNK（499240 小時 07 分鐘前）". The age is counted from
+  epoch 0.
+- Fix: when `toi` is missing, show "受傷時間不明" and no age.
+
+### F9. A card without nationality shows "美軍"
+
+- Fact: C02 had no `nat`; A showed "美軍".
+- Check: whether showing the device's default nationality for a missing value is
+  intended, or whether it should show "未知".
+
+### F10. The card does not show who last edited it
+
+- Fact: no screen shows the editor of the card. Each record in the timeline shows
+  its callsign (for example "· LAMPO"), but card fields do not.
+- Decide: whether to show "last edited by" on the card.
+
+## Test method changes for the next run
+
+These are not plugin bugs; they affected this run.
+
+- `adb reverse --remove` does not drop an established connection; the server kept
+  A's subscription for about 9 minutes. To take a device offline, force-stop
+  ATAK or turn off the emulator's network.
+- A and B share the emulator Wi-Fi (10.0.2.16, 10.0.2.17) and reach each other
+  directly, outside TAK Server. Only the PyTAK users are valid observers for
+  offline tests unless the direct path is blocked.
+- TAK Server re-serialises the XML, so crdt byte compare never matches across
+  the network. Compare with attributes sorted.
+- A card created in the plugin cannot get a chosen uid; find it by name.
+- A's adb connection dropped and reconnected about 6 times, which clears
+  `adb reverse`; a watchdog re-added it.
+- Not done, to retest: resolving the S3 conflict on B, S6 rounds 1 and 2 (not
+  truly concurrent), S13 (skipped), the C03 ghost after restart, and the final
+  hash and prefs check on A.
