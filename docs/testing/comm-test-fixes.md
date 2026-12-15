@@ -80,6 +80,35 @@ A guess has not been checked in the code.
   A real ATAK without the plugin would also change `time` when the marker moves,
   so this may not happen in the field.
 - Next: retest with `time`/`start`/`stale` advanced before deciding on a fix.
+- Retest (2026-12-15, run F4b, evidence `build/e2e/f4b/`): reproduced. A
+  point-only update with the old time, with a fresh time, and with a remarks
+  change all failed: A did not rewrite its card or answer. Card edits sent at
+  the same time (controls) reached the plugin within about 1 s. So it is not
+  a time rule.
+- Cause (inferred): ATAK imports the event and sets the point, but fires no
+  ITEM_ADDED/ITEM_REFRESH when only the point changes (in the 5.5.1.10 source,
+  refresh follows only a detail CRC or marker field change). The plugin
+  listens only to those MapEvents, so `receive()` never runs. Not checked in
+  the ATAK 5.8 source.
+- Fix candidates (not implemented): a `PointMapItem.OnPointChangedListener`
+  on each casualty marker routed to `acceptFromMarker`, or a `CommsLogger`
+  (`CommsMapComponent.registerCommsLogger`) whose `logReceive` sees every
+  received event. ITEM_PERSIST alone is not enough (needs `archive` meta).
+  Tests must cover a card edit that also moves the point (no move recorded)
+  and a marker dragged on the device. Add a debug log line in `receive()`.
+- Fix (2026-12-15): each casualty marker gets a `PointMapItem`
+  point-change listener; 500 ms after the last change the marker is read
+  through `acceptFromMarker`. A read pending when another card arrives is
+  dropped, since the marker then shows the sender's place, not a move.
+  Debug log lines in `watch`, the listener and `receive()`.
+- Verified on A (run F4c, `build/e2e/f4c/`): point-only moves with the old
+  and a fresh time were recorded and sent once; a stale sender did not move
+  A back; a card edit with another point recorded no move; a drag on A alone
+  records the move and sends it (no save needed). A's 21 cards unchanged.
+- Open: in two of five answers A's copy reached the server about 8 s after
+  A stamped it (others 0.1-1.6 s); cause unknown, possibly emulator load.
+  After such a card edit, the marker shows the sender's point while the card
+  keeps its position until the next move or refresh.
 
 ## Decisions (2026-12-15)
 
