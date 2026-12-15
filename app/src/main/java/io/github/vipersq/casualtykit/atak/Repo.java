@@ -74,6 +74,12 @@ class Repo implements CotServiceRemote.CotEventListener {
     /** Cards waiting to be sent again because this device holds more than the copy it received. */
     private final Map<String, Runnable> resends = new HashMap<>();
     private static final long RESEND_DELAY_MS = 800;
+    /**
+     * Up to this much is added to {@link #RESEND_DELAY_MS}, so that of several devices holding more
+     * than a sender, one usually answers first and the others see its copy and stay silent.
+     */
+    private static final int RESEND_JITTER_MS = 1500;
+    private final java.util.Random jitter = new java.util.Random();
     /** Cards this device sent lately, sent again when the server link comes back. Kept in {@link #SEND_LOG}. */
     private SendLog sendLog = new SendLog();
     private static final String SEND_LOG = "sendlog.txt";
@@ -673,6 +679,8 @@ class Repo implements CotServiceRemote.CotEventListener {
             behind = !merged.equals(in);
             cards.put(in.uid, merged);
         }
+        // Someone else holds all we hold, e.g. another device answered first: our answer is not needed.
+        if (!behind) cancelResend(merged.uid);
         if (news || merged.isVoided()) arrived(merged, behind);
         else if (behind) resend(merged.uid);
     }
@@ -705,6 +713,8 @@ class Repo implements CotServiceRemote.CotEventListener {
     /**
      * Send our card again shortly, once, however many copies arrive meanwhile. Devices that hold
      * the same card find nothing new in it and stay silent, so this does not go back and forth.
+     * The wait varies by device, and a copy that already holds all we hold cancels it
+     * ({@link #cancelResend}), so several devices rarely answer the same sender.
      */
     private void resend(final String uid) {
         final MapView mv = MapView.getMapView();
@@ -713,20 +723,36 @@ class Repo implements CotServiceRemote.CotEventListener {
             Runnable r = new Runnable() {
                 @Override public void run() {
                     synchronized (resends) { resends.remove(uid); }
-                    if (!started) return;
-                    Card card;
-                    synchronized (Repo.this) { card = cards.get(uid); }
-                    if (card == null) return;
-                    String xml = CardCot.toCot(card, System.currentTimeMillis(), STALE_MS);
-                    // Not logged as sent: only this device's own edits are sent again after an
-                    // outage, and a card resent then keeps the time of the edit, so it is not
-                    // resent after every later outage.
-                    if (card.isVoided()) { publishExternal(xml, true); removeMarker(uid); }
-                    else { publish(xml, true); refreshIcon(uid); }
+                    sendAgain(uid);
                 }
             };
             resends.put(uid, r);
-            mv.postDelayed(r, RESEND_DELAY_MS);
+            mv.postDelayed(r, RESEND_DELAY_MS + jitter.nextInt(RESEND_JITTER_MS));
+        }
+    }
+
+    /**
+     * Send our card as it is now. Not logged as sent: only this device's own edits are sent again
+     * after an outage, and a card resent then keeps the time of the edit, so it is not resent after
+     * every later outage.
+     */
+    private void sendAgain(String uid) {
+        if (!started) return;
+        Card card;
+        synchronized (this) { card = cards.get(uid); }
+        if (card == null) return;
+        String xml = CardCot.toCot(card, System.currentTimeMillis(), STALE_MS);
+        if (card.isVoided()) { publishExternal(xml, true); removeMarker(uid); }
+        else { publish(xml, true); refreshIcon(uid); }
+    }
+
+    /** Drop a pending {@link #resend} of this card, if any. */
+    private void cancelResend(String uid) {
+        Runnable r;
+        synchronized (resends) { r = resends.remove(uid); }
+        if (r != null) {
+            MapView.getMapView().removeCallbacks(r);
+            Log.d(TAG, "answer for " + uid + " not needed: a copy with everything we hold arrived");
         }
     }
 
@@ -760,11 +786,9 @@ class Repo implements CotServiceRemote.CotEventListener {
             saveSendLog();
             if (again.isEmpty()) return;
             Log.i(TAG, "server link back: sending " + again.size() + " card(s) again");
-            for (String uid : again) {
-                boolean known;
-                synchronized (Repo.this) { known = cards.containsKey(uid); }
-                if (known) resend(uid);
-            }
+            // Sent at once rather than through resend(): our own marker holds the same card, and
+            // a refresh of it would cancel a pending answer.
+            for (String uid : again) sendAgain(uid);
         }
     };
 
