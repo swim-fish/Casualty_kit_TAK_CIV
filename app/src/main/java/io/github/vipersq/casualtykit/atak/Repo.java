@@ -35,6 +35,7 @@ import java.util.ArrayList;
 import java.util.Collections;
 import java.util.Comparator;
 import java.util.HashMap;
+import java.util.IdentityHashMap;
 import java.util.List;
 import java.util.Map;
 
@@ -85,6 +86,36 @@ class Repo implements CotServiceRemote.CotEventListener {
     private static final String SEND_LOG = "sendlog.txt";
     /** Wait after a link comes up before sending, so ATAK has finished its own start on the link. */
     private static final long FLUSH_DELAY_MS = 3000;
+    /** A marker's point settles this long before it is read, so a drag or an import is read once. */
+    private static final long MOVE_SETTLE_MS = 500;
+    /** Casualty markers whose point is watched; see {@link #moveListener}. */
+    private final Map<PointMapItem, Boolean> watched = new IdentityHashMap<>();
+    /** Per uid, the pending read of a marker that moved. */
+    private final Map<String, Runnable> pendingMoves = new HashMap<>();
+    /**
+     * ATAK moves a marker without an ITEM_REFRESH when an event changes only its point, so a move
+     * made on a device without the plugin never reaches {@link #iconListener}. Read the marker once
+     * its point has settled; {@link #receive} records the move if the card is otherwise ours.
+     */
+    private final PointMapItem.OnPointChangedListener moveListener = new PointMapItem.OnPointChangedListener() {
+        @Override public void onPointChanged(final PointMapItem item) {
+            final String uid = item.getUID();
+            if (!isCasualtyUid(uid)) return;
+            Log.d(TAG, "marker moved: " + uid + ", reading it shortly");
+            final MapView mv = MapView.getMapView();
+            Runnable r = new Runnable() {
+                @Override public void run() {
+                    synchronized (pendingMoves) { if (pendingMoves.get(uid) == this) pendingMoves.remove(uid); else return; }
+                    Log.d(TAG, "reading moved marker " + uid);
+                    if (started) acceptFromMarker(item);
+                }
+            };
+            Runnable old;
+            synchronized (pendingMoves) { old = pendingMoves.put(uid, r); }
+            if (old != null) mv.removeCallbacks(old);
+            mv.postDelayed(r, MOVE_SETTLE_MS);
+        }
+    };
     /** Tells us when a TAK Server link goes down or comes back. */
     private ServerLink link;
     final VitalsAlerts alerts = new VitalsAlerts();
@@ -118,6 +149,7 @@ class Repo implements CotServiceRemote.CotEventListener {
                     // ATAK imports card events as spot markers itself and then skips the CoT
                     // listeners, so a card from another device only shows up here.
                     if (!MapEvent.ITEM_REMOVED.equals(event.getType())) acceptFromMarker(item);
+                    watch(item, !MapEvent.ITEM_REMOVED.equals(event.getType()));
                     applyIcon(item, false);
                 }
             } catch (Exception e) {
@@ -187,6 +219,42 @@ class Repo implements CotServiceRemote.CotEventListener {
         MapView.getMapView().removeCallbacks(flush);
         if (link != null) { link.dispose(); link = null; }
         if (debug != null) { debug.unregister(); debug = null; }
+        synchronized (watched) {
+            for (PointMapItem p : watched.keySet()) p.removeOnPointChangedListener(moveListener);
+            watched.clear();
+        }
+        synchronized (pendingMoves) {
+            for (Runnable r : pendingMoves.values()) MapView.getMapView().removeCallbacks(r);
+            pendingMoves.clear();
+        }
+    }
+
+    /**
+     * Drop a pending read of a moved marker: the marker is taking in another card, and its place
+     * then is where that card's sender had it, not a move (see {@link #receive}).
+     */
+    private void cancelMove(String uid) {
+        Runnable r;
+        synchronized (pendingMoves) { r = pendingMoves.remove(uid); }
+        if (r != null) {
+            MapView.getMapView().removeCallbacks(r);
+            Log.d(TAG, "move of " + uid + " not read: another card arrived with it");
+        }
+    }
+
+    /** Start or stop watching where a casualty marker is; see {@link #moveListener}. */
+    private void watch(MapItem item, boolean on) {
+        if (!(item instanceof PointMapItem) || !isCasualtyUid(item.getUID())) return;
+        PointMapItem p = (PointMapItem) item;
+        synchronized (watched) {
+            if (on && watched.put(p, Boolean.TRUE) == null) {
+                p.addOnPointChangedListener(moveListener);
+                Log.d(TAG, "watching marker " + p.getUID());
+            } else if (!on && watched.remove(p) != null) {
+                p.removeOnPointChangedListener(moveListener);
+                Log.d(TAG, "no longer watching marker " + p.getUID());
+            }
+        }
     }
 
     /** Casualty markers carry our UID prefix; 9-line markers keep the stock CASEVAC icon. */
@@ -218,7 +286,7 @@ class Repo implements CotServiceRemote.CotEventListener {
             @Override public void run() {
                 try {
                     MapItem mi = mv.getRootGroup().deepFindUID(uid);
-                    if (mi != null) applyIcon(mi, true);
+                    if (mi != null) { watch(mi, true); applyIcon(mi, true); }
                 } catch (Exception e) {
                     Log.e(TAG, "could not refresh marker icon", e);
                 }
@@ -628,7 +696,10 @@ class Repo implements CotServiceRemote.CotEventListener {
         try {
             CotEvent ev = CotEventFactory.createCotEvent(item);
             if (ev == null || ev.getDetail() == null
-                    || ev.getDetail().getFirstChildByName(0, CotCodec.DETAIL_CASUALTY) == null) return;
+                    || ev.getDetail().getFirstChildByName(0, CotCodec.DETAIL_CASUALTY) == null) {
+                Log.d(TAG, "marker " + item.getUID() + " carries no casualty detail");
+                return;
+            }
             receive(ev.toString());
         } catch (Exception e) {
             Log.e(TAG, "could not read casualty " + item.getUID(), e);
@@ -663,9 +734,10 @@ class Repo implements CotServiceRemote.CotEventListener {
             return;
         }
         Card merged;
-        boolean news, behind;
+        boolean news, behind, moved, other;
         synchronized (this) {
             Card mine = cards.get(in.uid);
+            other = mine == null || !in.equals(mine);
             Casualty old = store.get(in.uid);
             Card base = mine != null ? mine : old != null ? CardBridge.fromLegacy(old) : null;
             merged = base == null ? in : Card.merge(base, in);
@@ -673,7 +745,7 @@ class Repo implements CotServiceRemote.CotEventListener {
             // marker, here by dragging it or on a device without the plugin. Only then; an event
             // with another card is still being applied to the marker and its place means nothing.
             double[] at = mine != null && in.equals(mine) ? CardCot.point(xml) : null;
-            if (at != null) CardBridge.observeMove(merged, at[0], at[1]);
+            moved = at != null && CardBridge.observeMove(merged, at[0], at[1]);
             // An earlier version that edits a card sends only its own element, and ATAK may keep
             // the card element the marker had. The old element then says more than the card.
             Casualty beside = CotCodec.casualtyFromCot(xml);
@@ -685,6 +757,8 @@ class Repo implements CotServiceRemote.CotEventListener {
             behind = !merged.equals(in);
             cards.put(in.uid, merged);
         }
+        Log.d(TAG, "received " + in.uid + ": news=" + news + " behind=" + behind + " moved=" + moved);
+        if (other) cancelMove(in.uid);
         // Someone else holds all we hold, e.g. another device answered first: our answer is not needed.
         if (!behind) cancelResend(merged.uid);
         if (news || merged.isVoided()) arrived(merged, behind);
