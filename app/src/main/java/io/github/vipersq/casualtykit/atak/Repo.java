@@ -392,7 +392,13 @@ class Repo implements CotServiceRemote.CotEventListener {
      * screen opened on, from {@link #snapshot}. The changes are applied to the card as it is now,
      * so what arrived while the screen was open is kept. Returns false if sending failed.
      */
-    boolean save(Casualty c, Card seen, boolean send) {
+    boolean save(Casualty c, Card seen, boolean send) { return save(c, seen, send, java.util.Collections.<String, String>emptyMap()); }
+
+    /**
+     * As {@link #save(Casualty, Card, boolean)}, also settling the conflicts the user settled on the
+     * screen by picking one of the values ({@link CardBridge#applyEdit} with picks).
+     */
+    boolean save(Casualty c, Card seen, boolean send, Map<String, String> picks) {
         Card card;
         synchronized (this) {
             card = current(c.uid);
@@ -407,7 +413,7 @@ class Repo implements CotServiceRemote.CotEventListener {
                 if (!dragged) { c.lat = shown.lat; c.lon = shown.lon; }
                 c.hae = shown.hae;
             }
-            CardBridge.applyEdit(card, seen, c, device(), callsign(), System.currentTimeMillis());
+            CardBridge.applyEdit(card, seen, c, device(), callsign(), System.currentTimeMillis(), picks);
             cards.put(card.uid, card);
         }
         return commit(card, send);

@@ -182,9 +182,21 @@ public final class CardBridge {
      * Apply to {@code card}, as it is stored now, what a screen changed. {@code seen} is the card the
      * screen opened on (an empty card for a new casualty) and {@code after} what it held when saved.
      * What arrived in between is kept: a field or assessment that was written on both sides becomes
-     * a conflict, and saving a card settles the conflicts its screen showed.
+     * a conflict. A save settles a conflict only where the user changed the value on the screen;
+     * one they did not touch stays open (see the overload with {@code picks}).
      */
     public static void applyEdit(Card card, Card seen, Casualty after, String device, String callsign, long now) {
+        applyEdit(card, seen, after, device, callsign, now, java.util.Collections.<String, String>emptyMap());
+    }
+
+    /**
+     * As {@link #applyEdit(Card, Card, Casualty, String, String, long)}, also settling the conflicts
+     * the user settled by picking one of the values: field name, {@link Card#WHAT_STATUS} or
+     * {@link Card#WHAT_PRECEDENCE}, to the stored value picked. A value typed on the screen wins
+     * over a pick of the same field. A pick for something the screen showed no conflict on is ignored.
+     */
+    public static void applyEdit(Card card, Card seen, Casualty after, String device, String callsign, long now,
+                                 Map<String, String> picks) {
         Casualty before = project(seen);
         Map<String, Entry> was = keyed(recordsOf(before)), is = keyed(recordsOf(after));
         List<Entry> added = new ArrayList<>(), removed = new ArrayList<>();
@@ -228,15 +240,27 @@ public final class CardBridge {
         }
         Map<String, String> fb = fieldsOf(before), fa = fieldsOf(after);
         List<String> unsettled = seen.conflictingFields();
+        java.util.Set<String> written = new java.util.HashSet<>();
         for (Map.Entry<String, String> f : fa.entrySet())
-            if (!f.getValue().equals(fb.get(f.getKey())) || unsettled.contains(f.getKey()))
+            if (!f.getValue().equals(fb.get(f.getKey()))) {
                 card.set(device, now, f.getKey(), f.getValue(), seen);
-        if (after.status != before.status || seen.conflict(Card.WHAT_STATUS))
-            card.assess(device, now, Card.WHAT_STATUS, after.status.name(), seen);
-        if (after.precedence != before.precedence || seen.conflict(Card.WHAT_PRECEDENCE))
-            card.assess(device, now, Card.WHAT_PRECEDENCE, after.precedence.name(), seen);
+                written.add(f.getKey());
+            }
+        for (Map.Entry<String, String> p : picks.entrySet())
+            if (unsettled.contains(p.getKey()) && !written.contains(p.getKey()) && seen.fieldValues(p.getKey()).contains(p.getValue()))
+                card.set(device, now, p.getKey(), p.getValue(), seen);
+        if (after.status != before.status) card.assess(device, now, Card.WHAT_STATUS, after.status.name(), seen);
+        else if (picked(seen, picks, Card.WHAT_STATUS)) card.assess(device, now, Card.WHAT_STATUS, picks.get(Card.WHAT_STATUS), seen);
+        if (after.precedence != before.precedence) card.assess(device, now, Card.WHAT_PRECEDENCE, after.precedence.name(), seen);
+        else if (picked(seen, picks, Card.WHAT_PRECEDENCE)) card.assess(device, now, Card.WHAT_PRECEDENCE, picks.get(Card.WHAT_PRECEDENCE), seen);
         if (!tbsa(after).equals(tbsa(before))) card.assess(device, now, Card.WHAT_TBSA, tbsa(after), seen);
         card.callsign(device, callsign);
+    }
+
+    /** The user picked one of the values of an assessment the screen showed in conflict. */
+    private static boolean picked(Card seen, Map<String, String> picks, String what) {
+        String v = picks.get(what);
+        return v != null && seen.conflict(what) && seen.conflicting(what).contains(v);
     }
 
     private static String tbsa(Casualty c) { return c.tbsaEstimate < 0 ? "" : Burns.fmt(Math.min(100, c.tbsaEstimate)); }

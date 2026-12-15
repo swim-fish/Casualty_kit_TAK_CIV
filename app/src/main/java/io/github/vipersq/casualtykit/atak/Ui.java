@@ -17,6 +17,7 @@ import android.widget.Button;
 import android.widget.CheckBox;
 import android.widget.EditText;
 import android.widget.FrameLayout;
+import android.widget.HorizontalScrollView;
 import android.widget.LinearLayout;
 import android.widget.RadioButton;
 import android.widget.RadioGroup;
@@ -33,6 +34,7 @@ import java.text.SimpleDateFormat;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.Date;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
@@ -1297,6 +1299,47 @@ class Ui {
         return out;
     }
 
+    /**
+     * One conflicting field: its name, then one button per value. Tapping a value picks it to settle
+     * the conflict on the next save, and puts it in the field when the field is a text field.
+     */
+    private void addPickRow(LinearLayout box, String label, final String what, List<String> values, List<String> labels,
+                            final Map<String, String> picks, final Map<String, EditText> fieldEdits) {
+        box.addView(text(s(R.string.sync_conflict_line, label, join(labels, "  /  ")), 14, true, Style.AMBER), margins(0, 6, 0, 2));
+        final TextView chosen = text("", 12, false, Style.TEXT);
+        LinearLayout buttons = new LinearLayout(ctx);
+        buttons.setOrientation(LinearLayout.HORIZONTAL);
+        for (int i = 0; i < values.size(); i++) {
+            final String v = values.get(i), shown = labels.get(i);
+            LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+            lp.setMargins(0, 0, px(6), 0);
+            buttons.addView(smallButton(shown, () -> {
+                picks.put(what, v);
+                EditText e = fieldEdits.get(what);
+                if (e != null) e.setText(v);
+                chosen.setText(s(R.string.sync_conflict_picked, shown));
+            }), lp);
+        }
+        HorizontalScrollView scroll = new HorizontalScrollView(ctx);
+        scroll.addView(buttons);
+        box.addView(scroll);
+        box.addView(chosen, margins(2, 2, 0, 4));
+    }
+
+    /** As {@link #addPickRow} for the status or the precedence, when the screen shows them in conflict. */
+    private void addAssessmentPicks(LinearLayout box, Card seen, String what, String label, String[] names, Map<String, String> picks) {
+        List<String> values = seen.conflicting(what), labels = new ArrayList<>();
+        if (values.isEmpty()) return;
+        for (String v : values) {
+            String shown = v;
+            try {
+                shown = names[what.equals(Card.WHAT_STATUS) ? Tccc.Status.valueOf(v).ordinal() : Tccc.Precedence.valueOf(v).ordinal()];
+            } catch (RuntimeException e) { /* shown as stored */ }
+            labels.add(shown);
+        }
+        addPickRow(box, label, what, values, labels, picks, java.util.Collections.<String, EditText>emptyMap());
+    }
+
     private String conflictLabel(String field) {
         switch (field) {
             case CardBridge.ROSTER: return s(R.string.sync_f_roster);
@@ -1340,7 +1383,14 @@ class Ui {
 
     void showCard(final Casualty c, final boolean isNew) {
         // The card this screen opens on. A save replaces what it showed and keeps what arrived since.
-        final Card seen = isNew ? new Card(c.uid) : repo.snapshot(c.uid);
+        showCard(c, isNew, isNew ? new Card(c.uid) : repo.snapshot(c.uid), new HashMap<String, String>());
+    }
+
+    /**
+     * The card screen for {@code c} as the form, opened on {@code seen}. {@code picks} are conflict
+     * values already picked, kept when the screen is reloaded.
+     */
+    private void showCard(final Casualty c, final boolean isNew, final Card seen, final Map<String, String> picks) {
         final LinearLayout col = screen();
         col.addView(secondary(s(R.string.back_discard), this::showList), margins(0, 0, 0, 8));
         col.addView(header(isNew ? s(R.string.new_casualty) : s(R.string.tccc_card, c.label()), repo.mgrs(c.lat, c.lon)));
@@ -1358,12 +1408,26 @@ class Ui {
         timeline.setVisibility(View.GONE);
         col.addView(timeline);
         final int cardFrom = col.getChildCount();
-        List<String> unsettled = conflictLines(seen);
-        if (!unsettled.isEmpty()) {
+        // Values the user picked to settle a conflict (the picks map); a save settles only those and what was typed.
+        // The text fields by card field, so a pick also shows in the field.
+        final Map<String, EditText> fieldEdits = new HashMap<>();
+        if (!conflictLines(seen).isEmpty()) {
             LinearLayout warn = card(s(R.string.sync_conflict_title));
-            for (String line : unsettled) warn.addView(text(line, 14, true, Style.AMBER));
+            for (String f : seen.conflictingFields()) {
+                List<String> values = seen.fieldValues(f), labels = new ArrayList<>();
+                for (String v : values) labels.add(conflictValue(f, v));
+                addPickRow(warn, conflictLabel(f), f, values, labels, picks, fieldEdits);
+            }
+            addAssessmentPicks(warn, seen, Card.WHAT_STATUS, s(R.string.sync_f_status), arr(R.array.status_labels), picks);
+            addAssessmentPicks(warn, seen, Card.WHAT_PRECEDENCE, s(R.string.sync_f_precedence), arr(R.array.precedence_labels), picks);
+            List<Entry> taken = seen.handovers();
+            if (taken.size() > 1) {
+                List<String> teams = new ArrayList<>();
+                for (Entry e : taken) teams.add(e.get("to"));
+                warn.addView(text(s(R.string.sync_conflict_line, s(R.string.sync_f_handover), join(teams, "  /  ")), 14, true, Style.AMBER));
+            }
             warn.addView(text(s(R.string.sync_conflict_hint), 12, false, Style.MUTED));
-            if (seen.handovers().size() > 1) warn.addView(text(s(R.string.handover_conflict_hint), 12, false, Style.MUTED));
+            if (taken.size() > 1) warn.addView(text(s(R.string.handover_conflict_hint), 12, false, Style.MUTED));
             col.addView(warn);
         }
 
@@ -1375,6 +1439,8 @@ class Ui {
         final EditText allergies = edit(s(R.string.hint_allergies), c.allergies, TEXT);
         final EditText blood = edit(s(R.string.hint_blood), c.bloodType, CAPS);
         id.addView(roster); id.addView(row(name, unit)); id.addView(row(allergies, blood));
+        fieldEdits.put(CardBridge.ROSTER, roster); fieldEdits.put(CardBridge.NAME, name); fieldEdits.put(CardBridge.UNIT, unit);
+        fieldEdits.put(CardBridge.ALLERGIES, allergies); fieldEdits.put(CardBridge.BLOOD, blood);
         // The incident is chosen when the card is created and is fixed afterwards.
         final EditText incident = isNew ? edit(s(R.string.hint_incident), c.incident, TEXT) : null;
         if (incident != null) id.addView(incident);
@@ -1647,6 +1713,7 @@ class Ui {
         notes.setGravity(Gravity.TOP | Gravity.START);
         final EditText responder = edit(s(R.string.hint_first_responder), c.firstResponder, TEXT);
         nt.addView(notes); nt.addView(responder);
+        fieldEdits.put(CardBridge.NOTES, notes); fieldEdits.put(CardBridge.RESPONDER, responder);
         col.addView(nt);
 
         final Runnable apply = () -> {
@@ -1657,14 +1724,14 @@ class Ui {
         col.addView(row(
                 primary(s(R.string.save_send), () -> {
                     apply.run();
-                    toast(repo.save(c, seen, true) ? s(R.string.saved_sent, c.label()) : s(R.string.saved_rejected));
+                    toast(repo.save(c, seen, true, picks) ? s(R.string.saved_sent, c.label()) : s(R.string.saved_rejected));
                     remindStillListed(c, inRequests);
                     warnOfConflicts(c);
                     showList();
                 }),
                 secondary(s(R.string.save_only), () -> {
                     apply.run();
-                    repo.save(c, seen, false); toast(s(R.string.saved_local, c.label()));
+                    repo.save(c, seen, false, picks); toast(s(R.string.saved_local, c.label()));
                     remindStillListed(c, inRequests);
                     warnOfConflicts(c);
                     showList();

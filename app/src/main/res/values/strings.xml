@@ -198,7 +198,10 @@
     <string name="reload">RELOAD</string>
     <string name="sync_conflict_title">To confirm: these fields were changed at the same time</string>
     <string name="sync_conflict_line">%1$s: %2$s</string>
-    <string name="sync_conflict_hint">Check them and save. What you save replaces the others\' edits.</string>
+    <string name="sync_conflict_hint">Tap the value to keep, or change the field; saving settles it. A field you neither pick nor change stays to confirm.</string>
+    <string name="card_updated">This card was updated.</string>
+    <string name="card_reload">Reload (keeps your unsaved changes)</string>
+    <string name="sync_conflict_picked">Kept on save: %1$s</string>
     <string name="sync_conflict_chip">TO CONFIRM: fields changed at the same time</string>
     <string name="sync_saved_conflict">%1$s has values to confirm. Open the card to check them.</string>
     <string name="sync_f_roster">Roster no.</string>

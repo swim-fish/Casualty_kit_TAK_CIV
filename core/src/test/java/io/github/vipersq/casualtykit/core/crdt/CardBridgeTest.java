@@ -54,6 +54,15 @@ class CardBridgeTest {
         return out;
     }
 
+    /** As {@link #edit}, with the user having picked {@code value} for {@code what} on the screen. */
+    static Card pick(Card stored, Card seen, String dev, long now, String what, String value, Change change) {
+        Casualty c = copy(CardBridge.project(seen));
+        change.to(c);
+        Card out = stored.copy();
+        CardBridge.applyEdit(out, seen, c, dev, dev + "-CS", now, java.util.Collections.singletonMap(what, value));
+        return out;
+    }
+
     @Test void aCasualtyFromAnOlderVersionIsTakenOverWhole() {
         Casualty old = legacy();
         Card card = CardBridge.fromLegacy(old);
@@ -102,11 +111,45 @@ class CardBridgeTest {
         Card saved = edit(stored, opened, A, T + 90_000, c -> c.bloodType = "B+");
         assertEquals(java.util.Arrays.asList("B+", "A+"), saved.fieldValues(CardBridge.BLOOD));
         assertEquals(java.util.Collections.singletonList(CardBridge.BLOOD), saved.conflictingFields());
-        // A opens the card again, sees both, and saves: the value on the screen settles it.
-        Card settled = edit(saved, saved, A, T + 120_000, c -> { });
+        // A opens the card again, sees both, and saves something else: the conflict stays open.
+        Card other = edit(saved, saved, A, T + 120_000, c -> c.unit = "U3");
+        assertEquals(java.util.Collections.singletonList(CardBridge.BLOOD), other.conflictingFields());
+        assertEquals("U3", CardBridge.project(other).unit);
+        // A picks one of the values: that settles it.
+        Card settled = pick(saved, saved, A, T + 130_000, CardBridge.BLOOD, "A+", c -> { });
         assertTrue(settled.conflictingFields().isEmpty());
-        assertEquals("B+", CardBridge.project(settled).bloodType);
+        assertEquals("A+", CardBridge.project(settled).bloodType);
         assertEquals(settled, Card.merge(settled, stored), "the older state does not bring the other value back");
+    }
+
+    @Test void aValueTypedOnTheScreenSettlesAConflict() {
+        Card opened = CardBridge.fromLegacy(legacy());
+        Card stored = edit(opened, opened, B, T + 60_000, c -> c.bloodType = "A+");
+        Card saved = edit(stored, opened, A, T + 90_000, c -> c.bloodType = "B+");
+        Card typed = pick(saved, saved, A, T + 120_000, CardBridge.BLOOD, "A+", c -> c.bloodType = "O-");
+        assertTrue(typed.conflictingFields().isEmpty());
+        assertEquals("O-", CardBridge.project(typed).bloodType, "what was typed wins over a pick");
+    }
+
+    @Test void aPickOfAValueTheScreenDidNotShowIsIgnored() {
+        Card opened = CardBridge.fromLegacy(legacy());
+        Card stored = edit(opened, opened, B, T + 60_000, c -> c.bloodType = "A+");
+        Card saved = edit(stored, opened, A, T + 90_000, c -> c.bloodType = "B+");
+        Card odd = pick(saved, saved, A, T + 120_000, CardBridge.BLOOD, "AB-", c -> { });
+        assertEquals(java.util.Collections.singletonList(CardBridge.BLOOD), odd.conflictingFields());
+        Card noConflict = pick(opened, opened, A, T + 120_000, CardBridge.UNIT, "X", c -> { });
+        assertEquals(CardBridge.project(opened).unit, CardBridge.project(noConflict).unit);
+    }
+
+    @Test void aStatusConflictIsSettledByAPickOnly() {
+        Card opened = CardBridge.fromLegacy(legacy());
+        Card stored = edit(opened, opened, B, T + 60_000, c -> c.status = Tccc.Status.EVACUATED);
+        Card saved = edit(stored, opened, A, T + 50_000, c -> c.status = Tccc.Status.RETURNED_TO_DUTY);
+        Card untouched = edit(saved, saved, A, T + 120_000, c -> c.unit = "U3");
+        assertTrue(untouched.conflict(Card.WHAT_STATUS));
+        Card settled = pick(saved, saved, A, T + 130_000, Card.WHAT_STATUS, Tccc.Status.RETURNED_TO_DUTY.name(), c -> { });
+        assertFalse(settled.conflict(Card.WHAT_STATUS));
+        assertEquals(Tccc.Status.RETURNED_TO_DUTY, settled.status());
     }
 
     @Test void statusChangedOnBothSidesIsAConflict() {

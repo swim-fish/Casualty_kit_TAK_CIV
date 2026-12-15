@@ -193,7 +193,10 @@
     <string name="reload">重新載入</string>
     <string name="sync_conflict_title">待確認：這些欄位被同時修改</string>
     <string name="sync_conflict_line">%1$s：%2$s</string>
-    <string name="sync_conflict_hint">核對後儲存。你儲存的值會覆蓋其他人的修改。</string>
+    <string name="sync_conflict_hint">點選要保留的值，或直接修改欄位，存檔後才會解決。沒有點選也沒有修改的欄位，會維持待確認。</string>
+    <string name="card_updated">這張卡有新的更新。</string>
+    <string name="card_reload">重新載入（保留你還沒存的修改）</string>
+    <string name="sync_conflict_picked">存檔時保留：%1$s</string>
     <string name="sync_conflict_chip">待確認：有欄位被同時修改</string>
     <string name="sync_saved_conflict">%1$s 有待確認的值，請開啟傷患卡核對。</string>
     <string name="sync_f_roster">編號</string>
