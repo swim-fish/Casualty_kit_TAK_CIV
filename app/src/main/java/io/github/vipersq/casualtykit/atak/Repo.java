@@ -15,6 +15,8 @@ import com.atakmap.android.maps.Marker;
 import com.atakmap.android.maps.PointMapItem;
 import com.atakmap.comms.CommsMapComponent;
 import com.atakmap.comms.CotServiceRemote;
+import com.atakmap.comms.CotStreamListener;
+import com.atakmap.comms.TAKServer;
 import com.atakmap.coremap.conversions.CoordinateFormat;
 import com.atakmap.coremap.conversions.CoordinateFormatUtilities;
 import com.atakmap.coremap.cot.event.CotEvent;
@@ -40,6 +42,7 @@ import io.github.vipersq.casualtykit.core.Casualty;
 import io.github.vipersq.casualtykit.core.CasualtyStore;
 import io.github.vipersq.casualtykit.core.CotCodec;
 import io.github.vipersq.casualtykit.core.NineLine;
+import io.github.vipersq.casualtykit.core.SendLog;
 import io.github.vipersq.casualtykit.core.Vitals;
 import io.github.vipersq.casualtykit.core.VitalsAlerts;
 import io.github.vipersq.casualtykit.core.Tccc;
@@ -71,6 +74,13 @@ class Repo implements CotServiceRemote.CotEventListener {
     /** Cards waiting to be sent again because this device holds more than the copy it received. */
     private final Map<String, Runnable> resends = new HashMap<>();
     private static final long RESEND_DELAY_MS = 800;
+    /** Cards this device sent lately, sent again when the server link comes back. Kept in {@link #SEND_LOG}. */
+    private SendLog sendLog = new SendLog();
+    private static final String SEND_LOG = "sendlog.txt";
+    /** Wait after a link comes up before sending, so ATAK has finished its own start on the link. */
+    private static final long FLUSH_DELAY_MS = 3000;
+    /** Tells us when a TAK Server link goes down or comes back. */
+    private ServerLink link;
     final VitalsAlerts alerts = new VitalsAlerts();
     /** Resolved in {@link #start()} so the class can be constructed without a running ATAK. */
     private File dir;
@@ -137,7 +147,11 @@ class Repo implements CotServiceRemote.CotEventListener {
         } catch (Exception e) {
             Log.e(TAG, "could not load saved casualties", e);
         }
+        loadSendLog();
         CommsMapComponent.getInstance().addOnCotEventListener(this);
+        link = new ServerLink();
+        // A link already up does not report itself; look once ATAK has had time to connect.
+        MapView.getMapView().postDelayed(flushIfConnected, 2 * FLUSH_DELAY_MS);
         MapEventDispatcher med = MapView.getMapView().getMapEventDispatcher();
         med.addMapEventListener(MapEvent.ITEM_ADDED, iconListener);
         med.addMapEventListener(MapEvent.ITEM_REFRESH, iconListener);
@@ -163,6 +177,9 @@ class Repo implements CotServiceRemote.CotEventListener {
         med.removeMapEventListener(MapEvent.ITEM_REMOVED, iconListener);
         // Nothing posted earlier may reach the UI of a stopped plugin.
         MapView.getMapView().removeCallbacks(requestsChanged);
+        MapView.getMapView().removeCallbacks(flushIfConnected);
+        MapView.getMapView().removeCallbacks(flush);
+        if (link != null) { link.dispose(); link = null; }
         if (debug != null) { debug.unregister(); debug = null; }
     }
 
@@ -404,6 +421,7 @@ class Repo implements CotServiceRemote.CotEventListener {
             ok = publish(xml, send);
             refreshIcon(card.uid);
         }
+        if (ok && send) logSent(card.uid);
         changed();
         return ok;
     }
@@ -487,6 +505,8 @@ class Repo implements CotServiceRemote.CotEventListener {
 
     private void forget(String uid) {
         synchronized (this) { cards.remove(uid); }
+        sendLog.forget(uid);
+        saveSendLog();
         store.remove(uid);
         try {
             File f = new File(dir, safe(uid) + ".cot");
@@ -698,6 +718,9 @@ class Repo implements CotServiceRemote.CotEventListener {
                     synchronized (Repo.this) { card = cards.get(uid); }
                     if (card == null) return;
                     String xml = CardCot.toCot(card, System.currentTimeMillis(), STALE_MS);
+                    // Not logged as sent: only this device's own edits are sent again after an
+                    // outage, and a card resent then keeps the time of the edit, so it is not
+                    // resent after every later outage.
                     if (card.isVoided()) { publishExternal(xml, true); removeMarker(uid); }
                     else { publish(xml, true); refreshIcon(uid); }
                 }
@@ -705,6 +728,77 @@ class Repo implements CotServiceRemote.CotEventListener {
             resends.put(uid, r);
             mv.postDelayed(r, RESEND_DELAY_MS);
         }
+    }
+
+    // ------------------------------------------------------------------ server link
+
+    /**
+     * Follows the TAK Server links. A link going down is noted; when one comes back, the cards
+     * this device sent while it was away, or shortly before, are sent again (see {@link SendLog}).
+     */
+    private final class ServerLink extends CotStreamListener {
+        ServerLink() { super(MapView.getMapView().getContext(), TAG, null); }
+
+        @Override protected void connected(TAKServer server, boolean up) {
+            if (up) {
+                Log.i(TAG, "server link up: " + server.getConnectString());
+                MapView mv = MapView.getMapView();
+                mv.removeCallbacks(flush);
+                mv.postDelayed(flush, FLUSH_DELAY_MS);
+            } else {
+                Log.i(TAG, "server link down: " + server.getConnectString());
+                sendLog.down(System.currentTimeMillis());
+                saveSendLog();
+            }
+        }
+    }
+
+    private final Runnable flush = new Runnable() {
+        @Override public void run() {
+            if (!started) return;
+            List<String> again = sendLog.up(System.currentTimeMillis());
+            saveSendLog();
+            if (again.isEmpty()) return;
+            Log.i(TAG, "server link back: sending " + again.size() + " card(s) again");
+            for (String uid : again) {
+                boolean known;
+                synchronized (Repo.this) { known = cards.containsKey(uid); }
+                if (known) resend(uid);
+            }
+        }
+    };
+
+    private final Runnable flushIfConnected = new Runnable() {
+        @Override public void run() {
+            ServerLink l = link;
+            if (started && l != null && l.isConnected()) flush.run();
+        }
+    };
+
+    private void logSent(String uid) {
+        sendLog.sent(uid, System.currentTimeMillis());
+        saveSendLog();
+    }
+
+    /**
+     * Read the log kept by the last run. A run that ended with the link up may have sent into a
+     * dead link just before, so it counts as an outage from now: when the link is seen up, the
+     * cards sent in the last {@link SendLog#GRACE_MS} are sent again.
+     */
+    private void loadSendLog() {
+        File f = new File(dir, SEND_LOG);
+        try {
+            sendLog = IOProviderFactory.exists(f) ? SendLog.read(read(f)) : new SendLog();
+        } catch (Exception e) {
+            Log.e(TAG, "could not read the send log", e);
+            sendLog = new SendLog();
+        }
+        sendLog.down(System.currentTimeMillis());
+        saveSendLog();
+    }
+
+    private void saveSendLog() {
+        if (dir != null) write(new File(dir, SEND_LOG), sendLog.write());
     }
 
     /** A casualty from a version that replaces whole cards: store it if it supersedes ours, and tell the UI. */
