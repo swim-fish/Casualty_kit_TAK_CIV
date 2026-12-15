@@ -81,6 +81,41 @@ A guess has not been checked in the code.
   so this may not happen in the field.
 - Next: retest with `time`/`start`/`stale` advanced before deciding on a fix.
 
+## Decisions (2026-12-15)
+
+- F2: when the handover dialog opens, take the card as stored now, list the
+  handovers in force in the dialog, and have the new handover replace those.
+- F3: a save settles only the conflicting fields the user changed on the
+  screen; untouched conflicts stay open.
+- Both: while a card screen is open and the card changes, show a "this card
+  was updated" bar with a reload button. Reloading keeps unsaved edits and
+  updates only the untouched fields.
+- F3 also: each conflicting field shows one button per value; the value
+  tapped is kept on save, as is a value typed into the field.
+
+## Verified on emulator A (2026-12-15, run V2)
+
+Evidence in `build/e2e/v2/` (not in git). A's 21 cards unchanged before and
+after (hash check), test rows removed from the server.
+
+- F2: the dialog listed the handover that arrived while the card was open;
+  after the new handover every device had one handover in force, naming the
+  replaced one in `over`.
+- F3: a save that changed only the unit kept a blood conflict open on every
+  device; picking B+ and saving settled it everywhere. Picking the value
+  already in the field also settled it.
+- Update bar: appeared about 6 s after a team member's handover; reload kept
+  a typed but unsaved unit and showed the handover.
+- F5: answers came 1-2 s after a stale copy. A current copy from another
+  device cancelled the answer in 7 of 8 trials; in the eighth (copies 6 ms
+  apart) A answered anyway. A second answer is harmless (merge is
+  idempotent), so this is left as is.
+- F7: the open settings page redrew about 1-1.5 s after an outside change.
+- F8: list and card show "time of injury unknown"; -5 min counts from now.
+- Not re-run after the run: the handover list marks which handover is in
+  force, and the settings page keeps its scroll position on redraw (both
+  small UI changes made after V2; built, not tested on the device).
+
 ## P2: traffic and behaviour
 
 ### F5. Every plugin that knows more replies with a merged card (S3, S8, S10)
