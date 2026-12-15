@@ -573,11 +573,25 @@ public final class Card {
 
     /** Callsign of the device that wrote the latest thing on the card; empty when nothing has a dot. */
     public String lastEditor() {
+        Dot best = lastEditDot();
+        return best == null ? "" : callsignOf(best.device);
+    }
+
+    /** Time of the newest edit made on a device, as {@link #lastEditor} picks it; 0 when none. */
+    public long lastEditTime() {
+        Dot best = lastEditDot();
+        if (best == null) return 0;
+        for (Entry e : entries.values()) if (best.equals(e.dot)) return e.time;
+        for (TreeMap<Dot, FieldValue> m : fields.values()) { FieldValue v = m.get(best); if (v != null) return v.time; }
+        return 0;
+    }
+
+    private Dot lastEditDot() {
         long t = Long.MIN_VALUE; Dot best = null;
         for (Entry e : entries.values()) if (e.dot != null && (e.time > t || (e.time == t && e.dot.compareTo(best) > 0))) { t = e.time; best = e.dot; }
         for (TreeMap<Dot, FieldValue> m : fields.values()) for (FieldValue v : m.values())
             if (v.time > t || (v.time == t && (best == null || v.dot.compareTo(best) > 0))) { t = v.time; best = v.dot; }
-        return best == null ? "" : callsignOf(best.device);
+        return best;
     }
 
     /** Callsign of a device, or the device id when it gave none. */

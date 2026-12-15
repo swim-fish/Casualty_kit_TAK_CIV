@@ -1429,6 +1429,14 @@ class Ui {
         final LinearLayout col = screen();
         col.addView(secondary(s(R.string.back_discard), this::showList), margins(0, 0, 0, 8));
         col.addView(header(isNew ? s(R.string.new_casualty) : s(R.string.tccc_card, c.label()), repo.mgrs(c.lat, c.lon)));
+        if (!isNew) {
+            // Who made the newest edit, from the card's records; an earlier version's card names its last saver.
+            String editor = seen != null ? seen.lastEditor() : "";
+            long when = seen != null ? seen.lastEditTime() : 0;
+            if (editor.isEmpty()) { editor = c.editor; when = c.updated; }
+            if (!editor.isEmpty())
+                col.addView(text(s(R.string.last_edited, editor, shownTime(when)), 13, false, Style.MUTED), margins(2, 0, 0, 8));
+        }
         // Shown when the card changes while this screen is open, e.g. a team member's edit arrives.
         final LinearLayout updated = new LinearLayout(ctx);
         updated.setOrientation(LinearLayout.VERTICAL);

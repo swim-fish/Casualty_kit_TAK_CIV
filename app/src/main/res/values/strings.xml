@@ -537,6 +537,7 @@
     <string name="incident_note">New cards take this incident, and the list shows it by default. It is only a label: other devices still receive every card.</string>
     <string name="incident_saved">Incident saved</string>
     <string name="incident_line">Incident: %1$s</string>
+    <string name="last_edited">Last edited by %1$s · %2$s</string>
     <string name="incident_none">No incident</string>
     <string name="incident_button_unset">Set incident</string>
     <string name="incident_button_all">%1$s · all</string>

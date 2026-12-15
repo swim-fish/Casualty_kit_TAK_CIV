@@ -88,6 +88,17 @@ class CardBridgeTest {
         }
     }
 
+    @Test void theLastEditIsTheNewestDeviceRecord() {
+        Card card = new Card("CASKIT-EDIT");
+        card.set(A, T, CardBridge.NAME, "X");
+        card.set(B, T + 5000, CardBridge.UNIT, "Y");
+        card.callsign(A, "ALPHA"); card.callsign(B, "BRAVO");
+        card.observeField(CardBridge.NOTES, T + 9000, "seen");
+        assertEquals("BRAVO", card.lastEditor());
+        assertEquals(T + 5000, card.lastEditTime());
+        assertEquals(0, new Card("CASKIT-EMPTY").lastEditTime());
+    }
+
     @Test void aCasualtyFromAnOlderVersionIsTakenOverWhole() {
         Casualty old = legacy();
         Card card = CardBridge.fromLegacy(old);

@@ -508,6 +508,7 @@
     <string name="incident_note">新傷患卡會套用這個事故，清單預設只顯示它。事故只是標籤，其他裝置仍會收到全部傷患卡。</string>
     <string name="incident_saved">已儲存事故</string>
     <string name="incident_line">事故：%1$s</string>
+    <string name="last_edited">最後修改：%1$s・%2$s</string>
     <string name="incident_none">未指定事故</string>
     <string name="incident_button_unset">設定事故</string>
     <string name="incident_button_all">%1$s · 全部</string>
