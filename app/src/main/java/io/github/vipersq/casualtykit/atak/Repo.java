@@ -125,6 +125,8 @@ class Repo implements CotServiceRemote.CotEventListener {
     Runnable onRemoteChange;
     /** Set by the plugin; called on the UI thread whenever the set of cards changes, e.g. to recolour the tool icon. */
     Runnable onAnyChange;
+    /** Set by the UI; called on the UI thread whenever the set of cards changes, also by this device. */
+    Runnable onCardsChange;
     /** Set by the UI; called on the UI thread when a 9-line request appears, changes or goes away on the map. */
     Runnable onRequestsChange;
     private final Runnable requestsChanged = new Runnable() {
@@ -199,10 +201,11 @@ class Repo implements CotServiceRemote.CotEventListener {
         changed();
     }
 
-    /** Run {@link #onAnyChange} on the UI thread. */
+    /** Run {@link #onAnyChange} and {@link #onCardsChange} on the UI thread. */
     private void changed() {
-        final Runnable r = onAnyChange;
+        final Runnable r = onAnyChange, l = onCardsChange;
         if (r != null) MapView.getMapView().post(r);
+        if (l != null) MapView.getMapView().post(l);
     }
 
     void stop() {

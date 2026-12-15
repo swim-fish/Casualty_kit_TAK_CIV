@@ -116,6 +116,21 @@ class Ui {
         }
     };
 
+    /** Redraws the list or the overview once after cards changed on this device, e.g. a removal. */
+    private final Runnable redrawForCards = new Runnable() {
+        @Override public void run() {
+            if (!root.isAttachedToWindow()) return;
+            final int y = root.getChildCount() > 0 && root.getChildAt(0) instanceof ScrollView ? root.getChildAt(0).getScrollY() : 0;
+            if (listVisible) showList();
+            else if (overviewVisible) showOverview();
+            else return;
+            if (y > 0 && root.getChildCount() > 0 && root.getChildAt(0) instanceof ScrollView) {
+                final View sv = root.getChildAt(0);
+                sv.post(() -> sv.scrollTo(0, y));
+            }
+        }
+    };
+
     /** One redraw for several keys changed together. */
     private final Runnable redrawForSettings = new Runnable() {
         @Override public void run() {
@@ -150,6 +165,8 @@ class Ui {
     void dispose() {
         PreferenceManager.getDefaultSharedPreferences(MapView.getMapView().getContext())
                 .unregisterOnSharedPreferenceChangeListener(prefListener);
+        repo.onCardsChange = null;
+        root.removeCallbacks(redrawForCards);
     }
 
     Ui(Context pluginContext, FrameLayout root, Repo repo) {
@@ -166,6 +183,7 @@ class Ui {
             else if (cardChanged != null) cardChanged.run();
         };
         repo.onRequestsChange = () -> { if (requestsVisible) showRequests(); else if (listVisible) showList(); };
+        repo.onCardsChange = () -> { root.removeCallbacks(redrawForCards); root.postDelayed(redrawForCards, 300); };
         PreferenceManager.getDefaultSharedPreferences(MapView.getMapView().getContext())
                 .registerOnSharedPreferenceChangeListener(prefListener);
     }
