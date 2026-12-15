@@ -212,6 +212,8 @@
     <string name="section_handover">交接</string>
     <string name="sync_f_handover">交接對象</string>
     <string name="handover_none">尚未交接。</string>
+    <string name="handover_in_force">［目前有效］</string>
+    <string name="handover_replaced">（已取代）</string>
     <string name="handover_to">已交接給 %1$s</string>
     <string name="handover_to_at">已交接給 %1$s（%2$s）</string>
     <string name="handover_by">%1$s，%2$s</string>
@@ -223,6 +225,8 @@
     <string name="handover_sent">%1$s 已交接給 %2$s</string>
     <string name="handover_note">會立即送給所有安裝這一版的裝置。舊版與未安裝外掛套件的裝置看不到。</string>
     <string name="handover_conflict">兩個單位同時接手了這名傷患。</string>
+    <string name="handover_replaces">目前由：%1$s
+送出後由新的交接取代。</string>
     <string name="handover_conflict_hint">交接對象請到下方「交接」重新交接一次。</string>
     <string name="handover_pick_list">設定的交接單位</string>
     <string name="handover_pick_recent">最近用過</string>

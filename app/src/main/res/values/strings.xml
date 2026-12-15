@@ -217,6 +217,8 @@
     <string name="section_handover">HANDOVER</string>
     <string name="sync_f_handover">Handed over to</string>
     <string name="handover_none">Not handed over.</string>
+    <string name="handover_in_force">[in force]</string>
+    <string name="handover_replaced">(replaced)</string>
     <string name="handover_to">Handed over to %1$s</string>
     <string name="handover_to_at">Handed over to %1$s (%2$s)</string>
     <string name="handover_by">%1$s, %2$s</string>
@@ -228,6 +230,7 @@
     <string name="handover_sent">%1$s handed over to %2$s</string>
     <string name="handover_note">Sent at once to every device with this version. Earlier versions and devices without the plugin do not see it.</string>
     <string name="handover_conflict">Two teams took this casualty over at the same time.</string>
+    <string name="handover_replaces">Now with: %1$s\nThe new handover replaces this.</string>
     <string name="handover_conflict_hint">For the handover, hand the casualty over again under HANDOVER.</string>
     <string name="handover_pick_list">Teams from the settings</string>
     <string name="handover_pick_recent">Used recently</string>

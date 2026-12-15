@@ -95,6 +95,8 @@ class Ui {
     private boolean overviewVisible;
     /** Settings shows card counts on its delete buttons, so it is redrawn when cards arrive. */
     private boolean settingsVisible;
+    /** Set while a saved card is on screen: shows the "card updated" bar when the card changes. */
+    private Runnable cardChanged;
     /** Injury diagram shows burns only; kept while the pane is open so it survives redraws. */
     private boolean burnMode;
     /** True while the 9-line request list is on screen, so it can follow changes on the map. */
@@ -161,6 +163,7 @@ class Ui {
             if (listVisible) showList();
             else if (overviewVisible) showOverview();
             else if (settingsVisible) showSettings();
+            else if (cardChanged != null) cardChanged.run();
         };
         repo.onRequestsChange = () -> { if (requestsVisible) showRequests(); else if (listVisible) showList(); };
         PreferenceManager.getDefaultSharedPreferences(MapView.getMapView().getContext())
@@ -505,11 +508,25 @@ class Ui {
      * and, for the team, the devices online; the choice fills that field and can still be edited.
      * The device is named only while the field still holds its callsign.
      */
-    private void handoverDialog(String label, final HandoverChoice cb) {
+    private void handoverDialog(String label, final HandoverChoice cb) { handoverDialog(label, null, cb); }
+
+    /**
+     * As {@link #handoverDialog(String, HandoverChoice)}; {@code replaces} lists the handovers in
+     * force that the new one replaces, shown above the fields, or is null.
+     */
+    private void handoverDialog(String label, List<Entry> replaces, final HandoverChoice cb) {
         final Context dc = dialogContext();
         LinearLayout l = new LinearLayout(dc);
         l.setOrientation(LinearLayout.VERTICAL);
         l.setPadding(px(16), px(8), px(16), px(8));
+        if (replaces != null && !replaces.isEmpty()) {
+            List<String> teams = new ArrayList<>();
+            for (Entry e : replaces) teams.add(e.get("at").isEmpty() ? e.get("to") : e.get("to") + " @ " + e.get("at"));
+            TextView now = new TextView(dc);
+            now.setText(s(R.string.handover_replaces, join(teams, "  /  ")));
+            now.setPadding(0, 0, 0, px(6));
+            l.addView(now);
+        }
         final EditText team = new EditText(dc);
         team.setHint(s(R.string.hint_handover_to));
         team.setSingleLine(true);
@@ -1394,6 +1411,20 @@ class Ui {
         final LinearLayout col = screen();
         col.addView(secondary(s(R.string.back_discard), this::showList), margins(0, 0, 0, 8));
         col.addView(header(isNew ? s(R.string.new_casualty) : s(R.string.tccc_card, c.label()), repo.mgrs(c.lat, c.lon)));
+        // Shown when the card changes while this screen is open, e.g. a team member's edit arrives.
+        final LinearLayout updated = new LinearLayout(ctx);
+        updated.setOrientation(LinearLayout.VERTICAL);
+        updated.setVisibility(View.GONE);
+        updated.setBackgroundColor(Style.AMBER);
+        updated.setPadding(px(10), px(6), px(10), px(6));
+        updated.addView(text(s(R.string.card_updated), 14, true, Style.BG));
+        final Runnable[] reload = new Runnable[1];
+        updated.addView(smallButton(s(R.string.card_reload), () -> reload[0].run()), margins(0, 4, 0, 0));
+        col.addView(updated, margins(0, 0, 0, 8));
+        if (!isNew) cardChanged = () -> {
+            Card now = repo.snapshot(c.uid);
+            if (!now.equals(seen)) updated.setVisibility(View.VISIBLE);
+        };
         // Two small buttons switch between the card and its timeline. The timeline is drawn from
         // what the screen holds, so edits not saved yet are in it too and stay when switching back.
         final Button[] viewBtn = { smallButton(s(R.string.view_card), () -> { }), smallButton(s(R.string.view_timeline), () -> { }) };
@@ -1690,18 +1721,25 @@ class Ui {
                 for (Entry e : shown[0].live(Entry.HANDOVER)) {
                     boolean now = inForce.contains(e);
                     String to = e.get("at").isEmpty() ? s(R.string.handover_to, e.get("to")) : s(R.string.handover_to_at, e.get("to"), e.get("at"));
+                    to += "  " + s(now ? R.string.handover_in_force : R.string.handover_replaced);
                     hoBox.addView(text(to, now ? 14 : 12, now, now ? Style.TEXT : Style.MUTED), margins(2, 4, 0, 0));
                     hoBox.addView(text(s(R.string.handover_by, CardBridge.author(shown[0], e), shownTime(e.time)), 11, false, Style.MUTED), margins(2, 0, 0, 2));
                 }
             };
             drawHo[0].run();
-            ho.addView(secondary(s(R.string.handover_button), () -> handoverDialog(c.label(), (team, at, toUid) -> {
-                        if (team.isEmpty()) { toast(s(R.string.handover_need_team)); return; }
-                        boolean ok = repo.handOver(c.uid, team, at, toUid, shown[0]);
-                        shown[0] = repo.snapshot(c.uid);
-                        drawHo[0].run();
-                        toast(ok ? s(R.string.handover_sent, c.label(), team) : s(R.string.saved_rejected));
-                    })), margins(0, 8, 0, 0));
+            ho.addView(secondary(s(R.string.handover_button), () -> {
+                // Take the card as it is now, so a handover that arrived while the screen was open is
+                // shown and listed in the dialog, and the new one replaces it too.
+                shown[0] = repo.snapshot(c.uid);
+                drawHo[0].run();
+                handoverDialog(c.label(), shown[0].handovers(), (team, at, toUid) -> {
+                    if (team.isEmpty()) { toast(s(R.string.handover_need_team)); return; }
+                    boolean ok = repo.handOver(c.uid, team, at, toUid, shown[0]);
+                    shown[0] = repo.snapshot(c.uid);
+                    drawHo[0].run();
+                    toast(ok ? s(R.string.handover_sent, c.label(), team) : s(R.string.saved_rejected));
+                });
+            }), margins(0, 8, 0, 0));
             ho.addView(text(s(R.string.handover_note), 12, false, Style.MUTED));
             col.addView(ho);
         }
@@ -1720,6 +1758,19 @@ class Ui {
             c.rosterId = str(roster); c.name = str(name); c.unit = str(unit); c.allergies = str(allergies); c.bloodType = str(blood);
             c.mechanismOther = str(moiOther); c.notes = str(notes); c.firstResponder = str(responder);
             if (incident != null) c.incident = str(incident);
+        };
+        // Open the screen again on the card as it is now, with what was changed here and not saved
+        // applied on top: what arrived shows in the fields the user did not touch, and their edits stay.
+        reload[0] = () -> {
+            apply.run();
+            Card fresh = repo.snapshot(c.uid);
+            Card draft = fresh.copy();
+            CardBridge.applyEdit(draft, seen, c, "draft", "", System.currentTimeMillis(), picks);
+            Casualty form = CardBridge.project(draft);
+            Map<String, String> kept = new HashMap<>();
+            for (Map.Entry<String, String> p : picks.entrySet())
+                if (fresh.conflictingFields().contains(p.getKey()) || fresh.conflict(p.getKey())) kept.put(p.getKey(), p.getValue());
+            showCard(form, false, fresh, kept);
         };
         col.addView(row(
                 primary(s(R.string.save_send), () -> {
@@ -2478,6 +2529,7 @@ class Ui {
         requestsVisible = false;
         overviewVisible = false;
         settingsVisible = false;
+        cardChanged = null;
         clocks.clear();
         root.removeAllViews();
         ScrollView sv = new ScrollView(ctx);
