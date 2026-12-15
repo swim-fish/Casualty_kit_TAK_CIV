@@ -202,14 +202,32 @@ after (hash check), test rows removed from the server.
     edit (H03) still updated its row. Closing and reopening the pane showed
     the same list. PASS.
   - v1 copy of a withdrawn card (H04 twice, H05 once): the card stayed voided,
-    the list stayed unchanged, A sent nothing. Each copy is imported three
-    times by ATAK; each import re-adds the marker and the plugin removes it.
-    The third import throws an NPE inside ATAK (`MapItemImporter.importData`,
-    also seen in run F6 with the old build).
+    the list stayed unchanged, A sent nothing. Each copy logged three removal
+    requests and an NPE in ATAK's `MapItemImporter.importData` (also seen in
+    run F6 with the old build, after a crdt void).
   - Open: after H04's first copy a plain red dot stayed at its place until
-    ATAK restarted, and forget did not remove it. H05 left no dot. Guess: the
-    item from the failing third import is not reachable through
-    `deepFindUID` when the posted removal runs.
+    ATAK restarted, and forget did not remove it. H05 left no dot.
+- Cause (from the 5.8.0.12 SDK bytecode): `importData` adds the item, then
+  looks it up again with `findItem` and calls `hasMetaValue` on it (line 134).
+  The ITEM_ADDED listener had posted the removal, which ran on the UI thread
+  between the two steps, so the lookup found nothing and the import aborted.
+  The NPE is caused by the plugin's removal, not by ATAK alone.
+- Fix (not committed yet; APK `0.7-0c4a9212`): every removal of a withdrawn
+  card's marker waits 1 s after the last request for that uid, so the import
+  has finished; `forget()` cancels a waiting removal; map events for an item
+  in no group are ignored. Map events and removals now log the item's
+  identity.
+- Verified (2026-12-15, run F6c, `build/e2e/f6c/`; hashes and prefs identical
+  throughout; cleanup 297 rows):
+  - Six imported v1 copies of five withdrawn legacy cards (J01–J05; resends
+    31 s to 3 min after the withdraw, one card twice 6 s apart): no NPE and
+    no "already processed" (F6b's log has three of each); each import gave
+    two removal requests and one removal 1 s later, of the same item that
+    was watched; cards stayed voided, A sent nothing, the list stayed
+    unchanged, and no dot was left on the map. PASS.
+  - A debug withdraw of a crdt card (J06) removed its marker about 1 s later;
+    a network edit (J07) still updated its row. PASS.
+  - Not exercised: two separate imports of one card within the same 1 s.
   - Cosmetic: a local redraw shows one frame at scroll 0 before the scroll is
     restored; a network edit (the old `onRemoteChange` path) returns the list
     to the top.
