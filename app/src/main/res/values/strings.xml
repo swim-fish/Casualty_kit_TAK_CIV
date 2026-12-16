@@ -42,6 +42,7 @@
     <string name="nine_line_request">9-LINE MEDEVAC REQUEST</string>
     <string name="no_casualties">No casualties recorded.</string>
     <string name="no_casualties_hint">Add the first one with the buttons above. It appears on the map and is shared with the team when you send it.</string>
+    <string name="loading_cards">Loading stored casualties…</string>
     <string name="disclaimer">Unvalidated software. Not a medical device.</string>
     <string name="badge_kia">KIA</string>
     <string name="badge_deceased">DEC</string>

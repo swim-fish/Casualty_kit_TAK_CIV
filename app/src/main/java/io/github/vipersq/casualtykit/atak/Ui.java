@@ -11,15 +11,18 @@ import android.graphics.Paint;
 import android.graphics.Typeface;
 import android.os.SystemClock;
 import android.text.InputType;
+import android.util.Log;
 import android.view.Gravity;
 import android.view.View;
 import android.view.ViewGroup;
+import android.widget.BaseAdapter;
 import android.widget.Button;
 import android.widget.CheckBox;
 import android.widget.EditText;
 import android.widget.FrameLayout;
 import android.widget.HorizontalScrollView;
 import android.widget.LinearLayout;
+import android.widget.ListView;
 import android.widget.RadioButton;
 import android.widget.RadioGroup;
 import android.widget.ScrollView;
@@ -59,6 +62,7 @@ import io.github.vipersq.casualtykit.core.crdt.HandoverTeams;
 
 /** All screens of the pane, built in code: triage board, TCCC card editor and 9-line form. */
 class Ui {
+    private static final String TAG = "CasualtyKit";
     interface Pick { void on(int index); }
     interface Form { void on(String[] values); }
 
@@ -142,13 +146,14 @@ class Ui {
             if (!root.isAttachedToWindow()) return;
             final int y = root.getChildCount() > 0 && root.getChildAt(0) instanceof ScrollView ? root.getChildAt(0).getScrollY() : 0;
             long start = SystemClock.uptimeMillis();
-            if (listVisible) showList();
+            // The list keeps its place and its search field: only its contents are redrawn.
+            if (listVisible) refreshList();
             else if (overviewVisible) showOverview();
             else if (settingsVisible) showSettings();
             else return;
             long end = SystemClock.uptimeMillis();
             nextCardRedraw = end + 2 * (end - start);
-            android.util.Log.d("CasualtyKit", "redrew for cards in " + (end - start) + " ms");
+            if (BuildConfig.DEBUG) Log.d(TAG, "redrew for cards in " + (end - start) + " ms");
             if (y > 0 && root.getChildCount() > 0 && root.getChildAt(0) instanceof ScrollView) {
                 final View sv = root.getChildAt(0);
                 sv.post(() -> sv.scrollTo(0, y));
@@ -163,7 +168,14 @@ class Ui {
             // Keep the place the user scrolled to: the screen is built again from the top.
             final int y = root.getChildCount() > 0 && root.getChildAt(0) instanceof ScrollView ? root.getChildAt(0).getScrollY() : 0;
             if (settingsVisible) showSettings();
-            else if (listVisible) showList();
+            else if (listVisible) {
+                // A setting can change how every row looks: build the list again in the same place.
+                int first = listView == null ? 0 : listView.getFirstVisiblePosition();
+                int top = listView == null || listView.getChildCount() == 0 ? 0 : listView.getChildAt(0).getTop();
+                showList();
+                listView.setSelectionFromTop(first, top);
+                return;
+            }
             else if (overviewVisible) showOverview();
             else return;
             if (y > 0 && root.getChildCount() > 0 && root.getChildAt(0) instanceof ScrollView) {
@@ -206,7 +218,7 @@ class Ui {
             if (listVisible || overviewVisible || settingsVisible) cardsChanged();
             else if (cardChanged != null) cardChanged.run();
         };
-        repo.onRequestsChange = () -> { if (requestsVisible) showRequests(); else if (listVisible) showList(); };
+        repo.onRequestsChange = () -> { if (requestsVisible) showRequests(); else if (listVisible) refreshList(); };
         repo.onCardsChange = this::cardsChanged;
         PreferenceManager.getDefaultSharedPreferences(MapView.getMapView().getContext())
                 .registerOnSharedPreferenceChangeListener(prefListener);
@@ -214,115 +226,256 @@ class Ui {
 
     // ------------------------------------------------------------------ triage board
 
-    void showList() {
-        LinearLayout col = screen();
-        listVisible = true;
-        List<Casualty> all = repo.store.sorted();
+    /** The list screen while it is shown: a recycled list with the board and search above it. */
+    private ListView listView;
+    private ListAdapter listAdapter;
+    /** Holds the title and the counts above the board; redrawn on every refresh. */
+    private LinearLayout listTop;
+    private LinearLayout listBoard;
+    private Button listRequests;
+    /** Holds the status lines below the rows; redrawn on every refresh. */
+    private LinearLayout listFoot;
+    /** Where the list was scrolled to when a card was opened from it; the list opens there again. */
+    private int[] listPlace;
 
+    private void rememberListPlace() {
+        if (listView == null) return;
+        int top = listView.getChildCount() == 0 ? 0 : listView.getChildAt(0).getTop();
+        listPlace = new int[] { listView.getFirstVisiblePosition(), top };
+    }
+
+    /** Whether the list was empty when its screen was built: the search shows only when it is not. */
+    private boolean listWasEmpty;
+    /** Whether the cards were still loading when the list screen was built: it shows a line saying so. */
+    private boolean listWasLoading;
+
+    void showList() {
+        long start = SystemClock.uptimeMillis();
+        listScreen();
+        listVisible = true;
+        listWasLoading = !repo.loaded();
+        // While the stored cards load, counts and rows would be partial: none are shown until then.
+        List<Casualty> all = listWasLoading ? new ArrayList<Casualty>() : repo.store.sorted();
+        listWasEmpty = all.isEmpty();
+
+        LinearLayout head = column();
+        head.setPadding(px(10), px(10), px(10), 0);
         // Title on the left, the list filter at the far right.
-        LinearLayout top = new LinearLayout(ctx);
-        top.setGravity(Gravity.CENTER_VERTICAL);
-        int dead = 0;
-        for (Casualty c : all) if (c.status.isDead()) dead++;
-        String sub = dead == 0 ? s(R.string.recorded, all.size()) : s(R.string.recorded_with_dead, all.size(), dead);
-        top.addView(header(s(R.string.casualties), sub),
-                new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1));
-        // The current incident sits beside the filter and is changed with one tap.
-        LinearLayout.LayoutParams incLp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-        incLp.setMargins(0, 0, px(6), 0);
-        top.addView(incidentButton(), incLp);
-        if (!all.isEmpty()) top.addView(filterButton(), new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT));
-        col.addView(top);
+        listTop = new LinearLayout(ctx);
+        listTop.setGravity(Gravity.CENTER_VERTICAL);
+        head.addView(listTop);
 
         // Count per evacuation precedence, the way a triage board is read. It counts what the
         // filter and the search let through, and a tap on a letter shows only that precedence.
-        final LinearLayout board = new LinearLayout(ctx);
-        board.setOrientation(LinearLayout.HORIZONTAL);
-        col.addView(board, margins(0, 0, 0, 10));
+        listBoard = new LinearLayout(ctx);
+        listBoard.setOrientation(LinearLayout.HORIZONTAL);
+        head.addView(listBoard, margins(0, 0, 0, 10));
 
-        col.addView(row(
+        head.addView(row(
                 primary(s(R.string.add_at_my_position), () -> newCasualty(true)),
                 secondary(s(R.string.add_at_map_centre), () -> newCasualty(false))));
-        col.addView(row(
-                secondary(s(R.string.nine_line_request), () -> showNineLine(null)),
-                secondary(s(R.string.requests_button, repo.requestCount()), this::showRequests)), margins(0, 6, 0, 10));
+        listRequests = secondary(s(R.string.requests_button, repo.requestCount()), this::showRequests);
+        head.addView(row(secondary(s(R.string.nine_line_request), () -> showNineLine(null)), listRequests), margins(0, 6, 0, 10));
 
-        if (all.isEmpty()) {
+        if (listWasLoading) head.addView(text(s(R.string.loading_cards), 15, true, Style.TEXT), margins(2, 0, 0, 8));
+        if (listWasLoading) {
+            // Nothing to say yet: the list is built again once the cards are loaded.
+        } else if (all.isEmpty()) {
             LinearLayout empty = card();
             empty.addView(text(s(R.string.no_casualties), 15, true, Style.TEXT));
             empty.addView(text(s(R.string.no_casualties_hint), 13, false, Style.MUTED));
-            col.addView(empty);
-            drawBoard(board, all, null);
+            head.addView(empty);
         } else {
-            // Search narrows the list as it is typed; only the rows are redrawn, so the field keeps
-            // the keyboard. The text stays while the panel is open.
+            // Search narrows the list as it is typed. Only the rows and the counts are redrawn,
+            // so the field keeps the keyboard. The text stays while the panel is open.
             final EditText search = edit(s(R.string.search_hint), listQuery, InputType.TYPE_CLASS_TEXT);
             search.setSingleLine(true);
-            col.addView(search);
-            final LinearLayout rows = column();
-            col.addView(rows);
-            final Runnable fill = () -> fillList(rows, board, all);
+            head.addView(search);
             search.addTextChangedListener(new android.text.TextWatcher() {
                 @Override public void beforeTextChanged(CharSequence t, int a, int b, int n) { }
                 @Override public void onTextChanged(CharSequence t, int a, int b, int n) { }
                 @Override public void afterTextChanged(android.text.Editable t) {
                     if (t.toString().equals(listQuery)) return;
                     listQuery = t.toString();
-                    fill.run();
+                    refreshList();
                 }
             });
-            fill.run();
         }
-        col.addView(row(
+        listView.addHeaderView(head, null, false);
+
+        LinearLayout foot = column();
+        foot.setPadding(px(10), 0, px(10), px(28));
+        listFoot = column();
+        foot.addView(listFoot);
+        foot.addView(row(
                 secondary(s(R.string.overview), this::showOverview),
                 secondary(s(R.string.settings), this::showSettings)), margins(0, 6, 0, 6));
-        col.addView(text(s(R.string.disclaimer), 11, false, Style.MUTED));
+        foot.addView(text(s(R.string.disclaimer), 11, false, Style.MUTED));
+        listView.addFooterView(foot, null, false);
+
+        listAdapter = new ListAdapter();
+        listView.setAdapter(listAdapter);
+        fillList(all);
+        if (listPlace != null) { listView.setSelectionFromTop(listPlace[0], listPlace[1]); listPlace = null; }
+        // The visible rows' clocks; rows scrolled away are not ticked.
+        clocks.add(() -> {
+            if (listView == null) return;
+            for (int i = 0; i < listView.getChildCount(); i++) {
+                Object tag = listView.getChildAt(i).getTag();
+                if (tag instanceof Runnable) ((Runnable) tag).run();
+            }
+        });
         startClocks();
+        if (BuildConfig.DEBUG) Log.d(TAG, "list built in " + (SystemClock.uptimeMillis() - start) + " ms for " + all.size() + " cards");
     }
 
-    /** The rows of the list that the filter and the search let through, with what was hidden. */
-    private void fillList(final LinearLayout rows, final LinearLayout board, final List<Casualty> all) {
-        rows.removeAllViews();
-        clocks.clear();
-        drawBoard(board, all, () -> fillList(rows, board, all));
+    /**
+     * The list screen: a {@link ListView} filling the pane, so only the rows on screen are built.
+     * Other screens are a column in a scroll view ({@link #screen()}).
+     */
+    private void listScreen() {
+        screen();
+        root.removeAllViews();
+        listView = new ListView(ctx);
+        listView.setBackgroundColor(Style.BG);
+        listView.setDivider(null);
+        listView.setItemsCanFocus(true);
+        listView.setDescendantFocusability(ViewGroup.FOCUS_AFTER_DESCENDANTS);
+        root.addView(listView, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+    }
+
+    /**
+     * Shows the cards as they are now on the list screen without building it again, so the place
+     * it is scrolled to and the search field stay. Builds it again when it changes between empty
+     * and not empty.
+     */
+    private void refreshList() {
+        if (listView == null || !listVisible) return;
+        if (listWasLoading) { if (repo.loaded()) showList(); return; }
+        List<Casualty> all = repo.store.sorted();
+        if (all.isEmpty() != listWasEmpty) { showList(); return; }
+        long start = SystemClock.uptimeMillis();
+        listRequests.setText(s(R.string.requests_button, repo.requestCount()));
+        fillList(all);
+        if (BuildConfig.DEBUG) Log.d(TAG, "list refreshed in " + (SystemClock.uptimeMillis() - start) + " ms for " + all.size() + " cards");
+    }
+
+    /** One card as the list sees it: whether the filter and the search let it through. */
+    private static final class ListEntry {
+        final Casualty c;
+        final boolean handed, mine, match;
+        ListEntry(Casualty c, boolean handed, boolean mine, boolean match) { this.c = c; this.handed = handed; this.mine = mine; this.match = match; }
+    }
+
+    /**
+     * What the list needs to know of each casualty beyond the casualty itself: its handover and the
+     * text the search looks in. A changed card is a new {@link Casualty}, so this is kept per object
+     * and worked out again only for the ones that changed.
+     */
+    private static final class ListFacts {
+        final boolean handed, mine;
+        final String hay;
+        ListFacts(boolean handed, boolean mine, String hay) { this.handed = handed; this.mine = mine; this.hay = hay; }
+    }
+    private java.util.IdentityHashMap<Casualty, ListFacts> listFacts = new java.util.IdentityHashMap<>();
+
+    /** The title, the board, the rows that the filter and the search let through, and what was hidden. */
+    private void fillList(List<Casualty> all) {
+        long start = SystemClock.uptimeMillis();
+        List<ListEntry> entries = new ArrayList<>(all.size());
+        String[] words = searchWords();
+        java.util.IdentityHashMap<Casualty, ListFacts> facts = new java.util.IdentityHashMap<>();
+        for (Casualty c : all) {
+            ListFacts f = listFacts.get(c);
+            if (f == null) {
+                String handedTo = repo.handedTo(c.uid);
+                f = new ListFacts(!handedTo.isEmpty(), repo.handedOverByMe(c.uid), haystack(c, handedTo));
+            }
+            facts.put(c, f);
+            entries.add(new ListEntry(c, f.handed, f.mine, matches(f.hay, words)));
+        }
+        listFacts = facts;
+        long scanned = SystemClock.uptimeMillis();
+
+        listTop.removeAllViews();
+        int dead = 0;
+        for (Casualty c : all) if (c.status.isDead()) dead++;
+        String sub = listWasLoading ? "" : dead == 0 ? s(R.string.recorded, all.size()) : s(R.string.recorded_with_dead, all.size(), dead);
+        listTop.addView(header(s(R.string.casualties), sub),
+                new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1));
+        // The current incident sits beside the filter and is changed with one tap.
+        LinearLayout.LayoutParams incLp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        incLp.setMargins(0, 0, px(6), 0);
+        listTop.addView(incidentButton(), incLp);
+        if (!all.isEmpty()) listTop.addView(filterButton(), new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+
+        if (listWasLoading) listBoard.removeAllViews();
+        else drawBoard(listBoard, entries, all.isEmpty() ? null : this::refreshList);
+
+        List<Object> items = new ArrayList<>();
         int shown = 0, found = 0;
         boolean deadHeading = false;
-        boolean searching = !listQuery.trim().isEmpty();
+        boolean searching = words.length > 0;
         // The store sorts the dead last; they get their own heading so they are not mistaken for open casualties.
-        for (final Casualty c : all) {
-            if (!ListFilter.shows(c, !repo.handedTo(c.uid).isEmpty(), repo.handedOverByMe(c.uid))) continue;
-            if (!matches(c)) continue;
+        for (ListEntry e : entries) {
+            Casualty c = e.c;
+            if (!ListFilter.shows(c, e.handed, e.mine)) continue;
+            if (!e.match) continue;
             if (boardPick != null && (!isOpen(c) || c.precedence != boardPick)) continue;
             found++;
             if (c.status.isDead() && !deadHeading) {
-                rows.addView(text(s(R.string.deceased_heading), 13, true, Style.MUTED), margins(2, 8, 0, 4));
+                items.add(s(R.string.deceased_heading));
                 deadHeading = true;
             }
-            rows.addView(listRow(c));
+            items.add(c);
             shown++;
         }
-        if (boardPick != null) rows.addView(text(s(R.string.board_pick_showing, shown, boardPick.letter + "  " + precedenceLabel(boardPick)),
+        listAdapter.set(items);
+        if (BuildConfig.DEBUG) Log.d(TAG, "list scan " + (scanned - start) + " ms, rows and board " + (SystemClock.uptimeMillis() - scanned) + " ms");
+
+        listFoot.removeAllViews();
+        if (all.isEmpty()) return;
+        if (boardPick != null) listFoot.addView(text(s(R.string.board_pick_showing, shown, boardPick.letter + "  " + precedenceLabel(boardPick)),
                 13, false, Style.MUTED), margins(2, 0, 0, 6));
-        else if (searching) rows.addView(text(found == 0 ? s(R.string.search_none, listQuery.trim()) : s(R.string.search_found, found),
+        else if (searching) listFoot.addView(text(found == 0 ? s(R.string.search_none, listQuery.trim()) : s(R.string.search_found, found),
                 13, false, Style.MUTED), margins(2, 0, 0, 6));
-        else if (ListFilter.active() || shown < all.size()) rows.addView(text(shown == 0 ? s(R.string.filter_none_match, all.size())
+        else if (ListFilter.active() || shown < all.size()) listFoot.addView(text(shown == 0 ? s(R.string.filter_none_match, all.size())
                 : s(R.string.filter_showing, shown, all.size()), 13, false, Style.MUTED), margins(2, 0, 0, 6));
         // Hidden dead are always counted on screen, and one tap shows them again.
         int hiddenDead = 0;
         if (ListFilter.hideDeceased())
-            for (Casualty c : all) if (c.status.isDead() && matches(c) && ListFilter.shows(c, !repo.handedTo(c.uid).isEmpty(), repo.handedOverByMe(c.uid), false, true)) hiddenDead++;
-        if (hiddenDead > 0) rows.addView(quick(s(R.string.deceased_hidden, hiddenDead),
+            for (ListEntry e : entries) if (e.c.status.isDead() && e.match && ListFilter.shows(e.c, e.handed, e.mine, false, true)) hiddenDead++;
+        if (hiddenDead > 0) listFoot.addView(quick(s(R.string.deceased_hidden, hiddenDead),
                 () -> { ListFilter.setHideDeceased(false); showList(); }), margins(0, 0, 0, 6));
         // So are casualties hidden for being handed over: they may still need following up.
         int hiddenHanded = 0;
         if (ListFilter.hideHanded() || ListFilter.hideMineHanded())
-            for (Casualty c : all) {
-                boolean handed = !repo.handedTo(c.uid).isEmpty(), mine = repo.handedOverByMe(c.uid);
-                if (matches(c) && !ListFilter.shows(c, handed, mine) && ListFilter.shows(c, handed, mine, ListFilter.hideDeceased(), false)) hiddenHanded++;
-            }
-        if (hiddenHanded > 0) rows.addView(quick(s(ListFilter.hideHanded() ? R.string.handed_all_hidden : R.string.handed_hidden, hiddenHanded),
+            for (ListEntry e : entries)
+                if (e.match && !ListFilter.shows(e.c, e.handed, e.mine) && ListFilter.shows(e.c, e.handed, e.mine, ListFilter.hideDeceased(), false)) hiddenHanded++;
+        if (hiddenHanded > 0) listFoot.addView(quick(s(ListFilter.hideHanded() ? R.string.handed_all_hidden : R.string.handed_hidden, hiddenHanded),
                 () -> { ListFilter.setHideHanded(false); ListFilter.setHideMineHanded(false); showList(); }), margins(0, 0, 0, 6));
-        startClocks();
+    }
+
+    /** Rows of the list: a casualty, or the heading above the dead. Rows are built when they come on screen. */
+    private final class ListAdapter extends BaseAdapter {
+        private List<Object> items = new ArrayList<>();
+
+        void set(List<Object> items) { this.items = items; notifyDataSetChanged(); }
+
+        @Override public int getCount() { return items.size(); }
+        @Override public Object getItem(int position) { return items.get(position); }
+        @Override public long getItemId(int position) { return position; }
+        @Override public int getViewTypeCount() { return 2; }
+        @Override public int getItemViewType(int position) { return items.get(position) instanceof Casualty ? 0 : 1; }
+        @Override public boolean isEnabled(int position) { return false; }
+
+        @Override public View getView(int position, View convertView, ViewGroup parent) {
+            Object item = items.get(position);
+            if (item instanceof Casualty) return listRow((Casualty) item);
+            TextView t = text((String) item, 13, true, Style.MUTED);
+            t.setPadding(px(12), px(8), px(10), px(4));
+            return t;
+        }
     }
 
     /**
@@ -330,11 +483,11 @@ class Ui {
      * letter shows only that precedence and tapping it again shows all; {@code refill} redraws
      * the list, or is null when there is nothing to list.
      */
-    private void drawBoard(LinearLayout board, List<Casualty> all, final Runnable refill) {
+    private void drawBoard(LinearLayout board, List<ListEntry> entries, final Runnable refill) {
         board.removeAllViews();
         int[] counts = new int[Tccc.Precedence.values().length];
-        for (Casualty c : all)
-            if (isOpen(c) && ListFilter.shows(c, !repo.handedTo(c.uid).isEmpty(), repo.handedOverByMe(c.uid)) && matches(c)) counts[c.precedence.ordinal()]++;
+        for (ListEntry e : entries)
+            if (isOpen(e.c) && ListFilter.shows(e.c, e.handed, e.mine) && e.match) counts[e.c.precedence.ordinal()]++;
         for (final Tccc.Precedence p : Tccc.Precedence.values()) {
             boolean picked = p == boardPick;
             int n = counts[p.ordinal()];
@@ -349,18 +502,27 @@ class Ui {
         }
     }
 
+    /** The words typed in the search, lower case; none when nothing is typed. */
+    private String[] searchWords() {
+        String q = listQuery.trim().toLowerCase(java.util.Locale.ROOT);
+        return q.isEmpty() ? new String[0] : q.split("\\s+");
+    }
+
     /**
      * Whether a casualty fits what is typed in the search: every word, in any case, has to appear
      * in its label, name, unit, incident, the team it was handed over to, or the end of its uid.
      */
-    private boolean matches(Casualty c) {
-        String q = listQuery.trim().toLowerCase(java.util.Locale.ROOT);
-        if (q.isEmpty()) return true;
-        String hay = (c.label() + " " + c.rosterId + " " + c.name + " " + c.unit + " " + c.incident + " "
-                + repo.handedTo(c.uid) + " " + c.uid).toLowerCase(java.util.Locale.ROOT);
-        for (String w : q.split("\\s+")) if (!hay.contains(w)) return false;
+    private static boolean matches(String hay, String[] words) {
+        for (String w : words) if (!hay.contains(w)) return false;
         return true;
     }
+
+    /** The text the search looks in, lower case. */
+    private static String haystack(Casualty c, String handedTo) {
+        return (c.label() + " " + c.rosterId + " " + c.name + " " + c.unit + " " + c.incident + " "
+                + handedTo + " " + c.uid).toLowerCase(java.util.Locale.ROOT);
+    }
+
 
     // ------------------------------------------------------------------ overview
 
@@ -1264,7 +1426,7 @@ class Ui {
         row.setOrientation(LinearLayout.HORIZONTAL);
         row.setBaselineAligned(false);
         row.setBackground(Style.pressable(Style.CARD, Style.STROKE, px(10), px(1)));
-        row.setOnClickListener(v -> showCard(copy(c), false));
+        row.setOnClickListener(v -> { rememberListPlace(); showCard(copy(c), false); });
 
         TextView badge = dead ? text(s(c.status == Tccc.Status.KIA ? R.string.badge_kia : R.string.badge_deceased), 13, true, 0xFFFFFFFF)
                 : text(String.valueOf(c.precedence.letter), 22, true, Style.on(colour));
@@ -1289,10 +1451,11 @@ class Ui {
         final Treatment tq = c.earliestTourniquet();
         final TextView tqChip = tq == null ? null : chip("", Style.AMBER);
         if (tqChip != null) chips.addView(tqChip, chipParams());
+        // The injury count before the incident: when the row is too narrow, the last chip is cut short.
+        if (!c.injuries.isEmpty()) chips.addView(chip(res.getQuantityString(R.plurals.injury_count, c.injuries.size(), c.injuries.size()), Style.BLUE), chipParams());
         String cur = ListFilter.incident();
         if (!c.incident.isEmpty() && !c.incident.equals(cur)) chips.addView(chip(c.incident, Style.GREY), chipParams());
         else if (c.incident.isEmpty() && !cur.isEmpty()) chips.addView(chip(s(R.string.incident_none), Style.GREY), chipParams());
-        if (!c.injuries.isEmpty()) chips.addView(chip(res.getQuantityString(R.plurals.injury_count, c.injuries.size(), c.injuries.size()), Style.BLUE), chipParams());
         body.addView(chips, margins(0, 4, 0, 0));
         Runnable clock = () -> {
             long now = System.currentTimeMillis();
@@ -1301,7 +1464,6 @@ class Ui {
             if (tqChip != null) tqChip.setText(s(R.string.tq_on_chip, elapsed(tq.time, now)));
         };
         clock.run();
-        clocks.add(clock);
 
         List<String> al = repo.alerts.check(v);
         if (!al.isEmpty() && isOpen(c)) body.addView(text(s(R.string.alert_line, join(al)), 13, true, Style.RED));
@@ -1312,7 +1474,9 @@ class Ui {
 
         FrameLayout wrap = new FrameLayout(ctx);
         wrap.addView(row);
-        wrap.setPadding(0, 0, 0, px(8));
+        wrap.setPadding(px(10), 0, px(10), px(8));
+        // The list ticks the clocks of the rows on screen; see showList.
+        wrap.setTag(clock);
         return wrap;
     }
 
@@ -1442,7 +1606,9 @@ class Ui {
 
     void showCard(final Casualty c, final boolean isNew) {
         // The card this screen opens on. A save replaces what it showed and keeps what arrived since.
+        long start = SystemClock.uptimeMillis();
         showCard(c, isNew, isNew ? new Card(c.uid) : repo.snapshot(c.uid), new HashMap<String, String>());
+        if (BuildConfig.DEBUG) Log.d(TAG, "card " + c.uid + " built in " + (SystemClock.uptimeMillis() - start) + " ms");
     }
 
     /**
@@ -2581,6 +2747,7 @@ class Ui {
         settingsVisible = false;
         cardChanged = null;
         clocks.clear();
+        listView = null;
         root.removeAllViews();
         ScrollView sv = new ScrollView(ctx);
         sv.setBackgroundColor(Style.BG);
@@ -2663,6 +2830,9 @@ class Ui {
     /** Small rounded label, e.g. "TQ on 23 min". */
     private TextView chip(String s, int colour) {
         TextView t = text(s, 11, true, Style.on(colour));
+        // A chip squeezed by its neighbours is cut short, not wrapped into a column.
+        t.setSingleLine(true);
+        t.setEllipsize(android.text.TextUtils.TruncateAt.END);
         t.setBackground(Style.round(colour, 0, px(6), 0));
         t.setPadding(px(7), px(3), px(7), px(3));
         return t;

@@ -2,6 +2,7 @@ package io.github.vipersq.casualtykit.atak;
 
 import android.content.Intent;
 import android.os.Bundle;
+import android.os.SystemClock;
 import android.widget.Toast;
 
 import com.atakmap.android.cot.CotMapComponent;
@@ -158,6 +159,8 @@ class Repo implements CotServiceRemote.CotEventListener {
                     mv.removeCallbacks(requestsChanged);
                     mv.postDelayed(requestsChanged, 300);
                 } else {
+                    final MapEvent ev = event;
+                    if (isCasualtyUid(item.getUID()) && whenLoaded(item.getUID(), new Runnable() { @Override public void run() { onMapEvent(ev); } })) return;
                     boolean removed = MapEvent.ITEM_REMOVED.equals(event.getType());
                     if (isCasualtyUid(item.getUID())) {
                         Log.d(TAG, "map event " + event.getType() + " " + item.getUID() + " item "
@@ -181,6 +184,48 @@ class Repo implements CotServiceRemote.CotEventListener {
         if (started) return;
         started = true;
         dir = FileSystemUtils.getItem("tools/casualtykit");
+        synchronized (whileLoading) { loaded = false; whileLoading.clear(); markerEvents.clear(); }
+        // Listen from the start, so nothing that arrives while the cards load is missed; what
+        // arrives is held until they are loaded (see whenLoaded).
+        CommsMapComponent.getInstance().addOnCotEventListener(this);
+        MapEventDispatcher med = MapView.getMapView().getMapEventDispatcher();
+        med.addMapEventListener(MapEvent.ITEM_ADDED, iconListener);
+        med.addMapEventListener(MapEvent.ITEM_REFRESH, iconListener);
+        med.addMapEventListener(MapEvent.ITEM_REMOVED, iconListener);
+        // Reading and decoding every card takes seconds with thousands of them: not on the UI thread.
+        final long begin = SystemClock.uptimeMillis();
+        Thread loader = new Thread(new Runnable() {
+            @Override public void run() {
+                final int n = loadCards();
+                if (!started) return;
+                loadSendLog();
+                List<Runnable> held;
+                synchronized (whileLoading) {
+                    loaded = true;
+                    held = new ArrayList<>(whileLoading);
+                    whileLoading.clear();
+                    markerEvents.clear();
+                }
+                Log.i(TAG, "loaded " + n + " stored cards in " + (SystemClock.uptimeMillis() - begin) + " ms; "
+                        + held.size() + " events held meanwhile");
+                // What arrived while loading, in the order it came. Here, not on the UI thread:
+                // there can be hundreds, and events are handled off the UI thread anyway.
+                long replay = SystemClock.uptimeMillis();
+                for (Runnable r : held) {
+                    try { r.run(); } catch (Exception e) { Log.e(TAG, "could not handle a held event", e); }
+                }
+                if (!held.isEmpty()) Log.i(TAG, "handled the held events in " + (SystemClock.uptimeMillis() - replay) + " ms");
+                MapView.getMapView().post(new Runnable() {
+                    @Override public void run() { finishStart(); }
+                });
+            }
+        }, "casualtykit-load");
+        loader.start();
+    }
+
+    /** Reads the stored cards; returns how many files were read. Runs on the loader thread. */
+    private int loadCards() {
+        int n = 0;
         try {
             if (!IOProviderFactory.exists(dir)) IOProviderFactory.mkdirs(dir);
             File[] files = IOProviderFactory.listFiles(dir);
@@ -188,35 +233,95 @@ class Repo implements CotServiceRemote.CotEventListener {
                 for (File f : files) {
                     if (!f.getName().endsWith(".cot")) continue;
                     String xml = read(f);
+                    n++;
                     Card card = CardCot.fromCot(xml);
                     if (card != null) {
-                        cards.put(card.uid, card);
+                        synchronized (this) { cards.put(card.uid, card); }
                         if (!card.isVoided()) store.putLocal(CardBridge.project(card));
                         continue;
                     }
                     Casualty c = CotCodec.casualtyFromCot(xml);
                     if (c != null) {
                         store.mergeRemote(c);
-                        if (CardCot.hasCard(xml)) newer.add(c.uid);
+                        if (CardCot.hasCard(xml)) synchronized (this) { newer.add(c.uid); }
                     }
                 }
             }
         } catch (Exception e) {
             Log.e(TAG, "could not load saved casualties", e);
         }
-        loadSendLog();
-        CommsMapComponent.getInstance().addOnCotEventListener(this);
+        return n;
+    }
+
+    /** The rest of {@link #start()}, on the UI thread once the cards are loaded. */
+    private void finishStart() {
+        if (!started) return;
         link = new ServerLink();
         // A link already up does not report itself; look once ATAK has had time to connect.
         MapView.getMapView().postDelayed(flushIfConnected, 2 * FLUSH_DELAY_MS);
-        MapEventDispatcher med = MapView.getMapView().getMapEventDispatcher();
-        med.addMapEventListener(MapEvent.ITEM_ADDED, iconListener);
-        med.addMapEventListener(MapEvent.ITEM_REFRESH, iconListener);
-        med.addMapEventListener(MapEvent.ITEM_REMOVED, iconListener);
-        for (Casualty c : store.sorted()) refreshIcon(c.uid);
+        // Markers ATAK already holds get their status icon. Only the icon: their card may be an
+        // older copy, which is not merged here.
+        MapView.getMapView().postDelayed(iconSweep, 400);
+        MapView.getMapView().postDelayed(iconSweep, 2500);
         if (BuildConfig.DEBUG) { debug = new DebugCommands(this); debug.register(); }
         changed();
     }
+
+    /** Whether the stored cards have been read; until then the list may be incomplete. */
+    boolean loaded() {
+        synchronized (whileLoading) { return loaded; }
+    }
+
+    private boolean loaded;
+    /** Events that arrived while the cards were loading; run once they are, on the loader thread. */
+    private final List<Runnable> whileLoading = new ArrayList<>();
+
+    /** Holds {@code r} until the cards are loaded and returns true; returns false when they already are. */
+    private boolean whenLoaded(Runnable r) {
+        synchronized (whileLoading) {
+            if (loaded) return false;
+            whileLoading.add(r);
+            return true;
+        }
+    }
+
+    /**
+     * As {@link #whenLoaded(Runnable)} for an event about a marker. Such an event reads the marker
+     * as it is when it is handled, so only the last one held for a marker is kept: ATAK sends many
+     * for one marker while it starts.
+     */
+    private boolean whenLoaded(String uid, Runnable r) {
+        synchronized (whileLoading) {
+            if (loaded) return false;
+            Runnable was = markerEvents.put(uid, r);
+            if (was != null) whileLoading.remove(was);
+            whileLoading.add(r);
+            return true;
+        }
+    }
+
+    /** The marker event held for each uid; see {@link #whenLoaded(String, Runnable)}. */
+    private final Map<String, Runnable> markerEvents = new HashMap<>();
+
+    /** Gives every casualty marker on the map its status icon, in one pass over the map. */
+    private final Runnable iconSweep = new Runnable() {
+        @Override public void run() {
+            if (!started) return;
+            long begin = SystemClock.uptimeMillis();
+            int n = 0;
+            try {
+                for (MapItem mi : MapView.getMapView().getRootGroup().deepFindItems("type", CotCodec.TYPE_CASUALTY)) {
+                    if (!isCasualtyUid(mi.getUID()) || store.get(mi.getUID()) == null) continue;
+                    watch(mi, true);
+                    applyIcon(mi, true);
+                    n++;
+                }
+            } catch (Exception e) {
+                Log.e(TAG, "could not set marker icons", e);
+            }
+            if (BuildConfig.DEBUG) Log.d(TAG, "icon sweep: " + n + " markers in " + (SystemClock.uptimeMillis() - begin) + " ms");
+        }
+    };
 
     /**
      * Show cards that give no nationality with this choice, the device's default nationality.
@@ -256,6 +361,7 @@ class Repo implements CotServiceRemote.CotEventListener {
         MapView.getMapView().removeCallbacks(requestsChanged);
         MapView.getMapView().removeCallbacks(flushIfConnected);
         MapView.getMapView().removeCallbacks(flush);
+        MapView.getMapView().removeCallbacks(iconSweep);
         if (link != null) { link.dispose(); link = null; }
         if (debug != null) { debug.unregister(); debug = null; }
         synchronized (watched) {
@@ -328,7 +434,9 @@ class Repo implements CotServiceRemote.CotEventListener {
         Runnable r = new Runnable() {
             @Override public void run() {
                 try {
+                    long t0 = System.nanoTime();
                     MapItem mi = mv.getRootGroup().deepFindUID(uid);
+                    if (BuildConfig.DEBUG) Log.d(TAG, "deepFindUID " + uid + " in " + (System.nanoTime() - t0) / 1000 + " us");
                     if (mi != null) { watch(mi, true); applyIcon(mi, true); }
                 } catch (Exception e) {
                     Log.e(TAG, "could not refresh marker icon", e);
@@ -756,7 +864,9 @@ class Repo implements CotServiceRemote.CotEventListener {
         try {
             if (ev == null || !CotCodec.TYPE_CASUALTY.equals(ev.getType()) || ev.getDetail() == null
                     || ev.getDetail().getFirstChildByName(0, CotCodec.DETAIL_CASUALTY) == null) return;
-            receive(ev.toString());
+            final String xml = ev.toString();
+            if (whenLoaded(new Runnable() { @Override public void run() { receive(xml); } })) return;
+            receive(xml);
         } catch (Exception e) {
             Log.e(TAG, "failed to handle incoming casualty", e);
         }

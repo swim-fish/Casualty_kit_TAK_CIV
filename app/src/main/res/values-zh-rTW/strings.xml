@@ -40,6 +40,7 @@
     <string name="nine_line_request">9-Line 醫療後送請求</string>
     <string name="no_casualties">尚未記錄傷患。</string>
     <string name="no_casualties_hint">用上方按鈕新增第一位傷患。傷患會顯示在地圖上，送出後會分享給團隊。</string>
+    <string name="loading_cards">正在載入已存的傷患卡…</string>
     <string name="disclaimer">本軟體未經驗證，不是醫療器材。</string>
     <string name="badge_kia">陣亡</string>
     <string name="badge_deceased">死亡</string>
