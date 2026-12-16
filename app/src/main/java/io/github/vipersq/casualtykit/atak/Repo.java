@@ -6,6 +6,9 @@ import android.os.SystemClock;
 import android.widget.Toast;
 
 import com.atakmap.android.cot.CotMapComponent;
+import com.atakmap.coremap.cot.event.CotDetail;
+import com.atakmap.coremap.maps.time.CoordinatedTime;
+import io.github.vipersq.casualtykit.core.crdt.CardCodec;
 import com.atakmap.android.importexport.CotEventFactory;
 import com.atakmap.android.ipc.AtakBroadcast;
 import com.atakmap.android.maps.MapEvent;
@@ -492,6 +495,11 @@ class Repo implements CotServiceRemote.CotEventListener {
         // older copy, which is not merged here.
         MapView.getMapView().postDelayed(iconSweep, 400);
         MapView.getMapView().postDelayed(iconSweep, 2500);
+        // ATAK does not keep markers that came over the network across a restart: put back the
+        // marker of every stored card that has none, once ATAK has restored what it keeps.
+        MapView.getMapView().postDelayed(new Runnable() {
+            @Override public void run() { new Thread(new Runnable() { @Override public void run() { restoreMarkers(); } }, "casualtykit-markers").start(); }
+        }, RESTORE_DELAY_MS);
         if (BuildConfig.DEBUG) { debug = new DebugCommands(this); debug.register(); }
         changed();
     }
@@ -1224,6 +1232,97 @@ class Repo implements CotServiceRemote.CotEventListener {
         }
     }
 
+    /** How long after start the markers of stored cards are put back; see {@link #restoreMarkers}. */
+    private static final long RESTORE_DELAY_MS = 3000;
+    /** Markers put back at a time, with a pause between, so ATAK keeps up and the map stays responsive. */
+    private static final int RESTORE_BATCH = 50;
+    /**
+     * Per uid, a digest of the casualty and card elements of the marker this device put back at
+     * start. That marker holds what is stored, so reading it again is skipped; any other content
+     * on it, e.g. an edit from another device, is read as usual.
+     */
+    private final Map<String, String> restored = new java.util.concurrent.ConcurrentHashMap<>();
+
+    /** A digest of the elements of {@code ev} this plugin writes; null without a casualty element. */
+    private static String ownDetail(CotEvent ev) {
+        if (ev == null || ev.getDetail() == null) return null;
+        CotDetail a = ev.getDetail().getFirstChildByName(0, CotCodec.DETAIL_CASUALTY);
+        if (a == null) return null;
+        CotDetail b = ev.getDetail().getFirstChildByName(0, CardCodec.DETAIL);
+        try {
+            java.security.MessageDigest md = java.security.MessageDigest.getInstance("SHA-256");
+            byte[] h = md.digest((a + "\u0000" + (b == null ? "" : b.toString())).getBytes("UTF-8"));
+            return android.util.Base64.encodeToString(h, android.util.Base64.NO_WRAP);
+        } catch (Exception e) {
+            return null;
+        }
+    }
+
+    /**
+     * Puts the marker of every stored card that is not withdrawn back on this device's map when it
+     * has none, from the card's stored event, on this device only. The copy put on the map is dated
+     * now, so ATAK does not take it for stale; the stored event is not changed. Runs once per start,
+     * off the UI thread, in batches.
+     */
+    private void restoreMarkers() {
+        if (!started) return;
+        long begin = SystemClock.uptimeMillis();
+        final java.util.Set<String> onMap = new java.util.HashSet<>();
+        final java.util.concurrent.CountDownLatch read = new java.util.concurrent.CountDownLatch(1);
+        MapView.getMapView().post(new Runnable() {
+            @Override public void run() {
+                try {
+                    for (MapItem mi : MapView.getMapView().getRootGroup().deepFindItems("type", CotCodec.TYPE_CASUALTY)) onMap.add(mi.getUID());
+                } finally {
+                    read.countDown();
+                }
+            }
+        });
+        try {
+            if (!read.await(30, java.util.concurrent.TimeUnit.SECONDS)) { Log.w(TAG, "could not list the markers on the map"); return; }
+        } catch (InterruptedException e) {
+            return;
+        }
+        List<String> missing = new ArrayList<>();
+        int stored = 0;
+        for (Map.Entry<String, Summary> e : summaries.entrySet()) {
+            if (e.getValue().voided || !isCasualtyUid(e.getKey())) continue;
+            stored++;
+            if (!onMap.contains(e.getKey())) missing.add(e.getKey());
+        }
+        int put = 0, failed = 0;
+        for (int i = 0; i < missing.size() && started; i++) {
+            String uid = missing.get(i);
+            try {
+                SqliteCardStorage db = storage;
+                String xml = db != null ? db.event(uid) : read(new File(dir, safe(uid) + ".cot"));
+                CotEvent ev = xml == null ? null : CotEvent.parse(xml);
+                if (ev == null || !ev.isValid()) { failed++; continue; }
+                // Still ours and not withdrawn meanwhile.
+                Summary sum = summaries.get(uid);
+                if (sum == null || sum.voided) continue;
+                CoordinatedTime now = new CoordinatedTime();
+                ev.setTime(now);
+                ev.setStart(now);
+                ev.setStale(now.addMilliseconds((int) Math.min(Integer.MAX_VALUE, STALE_MS)));
+                String own = ownDetail(ev);
+                if (own != null) restored.put(uid, own);
+                CotMapComponent.getInternalDispatcher().dispatch(ev);
+                put++;
+            } catch (Exception e) {
+                failed++;
+                Log.w(TAG, "could not put back the marker of " + uid, e);
+            }
+            if ((i + 1) % RESTORE_BATCH == 0) {
+                try { Thread.sleep(100); } catch (InterruptedException e) { return; }
+            }
+        }
+        Log.i(TAG, "put back " + put + " markers of " + stored + " stored cards (" + onMap.size() + " already on the map, "
+                + failed + " could not be read) in " + (SystemClock.uptimeMillis() - begin) + " ms");
+        // The markers are added shortly after dispatch; after that, every marker event is read as usual.
+        MapView.getMapView().postDelayed(new Runnable() { @Override public void run() { restored.clear(); } }, 60_000);
+    }
+
     /** Merge the card a casualty marker carries, if it is newer than ours. */
     private void acceptFromMarker(MapItem item) {
         if (!isCasualtyUid(item.getUID()) || !CotCodec.TYPE_CASUALTY.equals(item.getType())) return;
@@ -1233,6 +1332,14 @@ class Repo implements CotServiceRemote.CotEventListener {
                     || ev.getDetail().getFirstChildByName(0, CotCodec.DETAIL_CASUALTY) == null) {
                 Log.d(TAG, "marker " + item.getUID() + " carries no casualty detail");
                 return;
+            }
+            String mine = restored.get(item.getUID());
+            if (mine != null) {
+                if (mine.equals(ownDetail(ev))) {
+                    if (BuildConfig.DEBUG) Log.d(TAG, "marker " + item.getUID() + " holds the stored card it was put back from");
+                    return;
+                }
+                restored.remove(item.getUID());
             }
             receive(ev.toString());
         } catch (Exception e) {

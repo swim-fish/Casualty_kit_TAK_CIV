@@ -127,6 +127,13 @@ reply.
   markers were already gone before the restart. The plugin's CoT carries
   no `<archive/>` and `Repo.start()` does not seem to re-place markers for
   stored cards (from reading the code, not verified).
+  *Cause confirmed on the phone (2026-12-16): ATAK keeps no marker received
+  over the network across a restart, stale or not, and staleness alone does
+  not remove one; only cards resent from the send log came back. Fixed: 3 s
+  after start the plugin puts back, on this device only, the marker of every
+  stored card that is not withdrawn, from its stored event dated now.
+  Measured with 10,011 cards: all back in 74–81 s, no reads of the put-back
+  markers, no rows sent.*
 - **LD3 Receiving slows with card count.** The same 5/s feed gave a median
   of 0.17 s at S3 and 5.56 s at S4, with main-thread stalls up to 11.5 s.
 - **LD4 Heavy card open sits at 3 s** with 132–177 skipped frames on
