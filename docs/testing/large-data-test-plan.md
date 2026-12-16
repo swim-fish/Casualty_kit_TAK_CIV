@@ -150,3 +150,46 @@ byte-identical to the setup snapshot; the 12 plugin prefs are unchanged;
 the list shows the 21 cards of S0. TAK Server: 1778 rows deleted (ids
 > 8240, this run's uids and sims); kept A's own SA rows (52) and 12
 t-x-d-d rows, 3 of them from this run's sims (random row uid).
+
+## LD1 fix and retest (runs 2 and 3, 2026-12-16)
+
+Cause of LD1: with the list pane open, every received card that changed
+something rebuilt the whole list at once (`onRemoteChange` → `showList()`),
+and each rebuild had ATAK write out every 9-line item to count the requests.
+In run 1, 90 such cards gave 88 rebuilds of 0.7–1 s each. The UI thread fell
+behind, and the Java heap rose with the backlog (159 MB, back to 81 MB
+between phases, then 190/192 MB in the burst) until OutOfMemoryError.
+
+Fix: redraws for changed cards (received or local) are throttled. At most
+one is pending; each starts at least 300 ms after the last and at least
+twice as long after it as that redraw took. The requests-button count is
+cached and recounted only when a 9-line item on the map changes. A debug
+line `redrew for cards in N ms` records each redraw.
+
+Run 2 was stopped early for a machine shutdown. Run 3 repeated run 1's
+sequence (preload to 105 with the list open, ATAK restart, S4 with the list
+open) without a screencap loop during the streams. Evidence:
+`build/e2e/ld/r2/`, `build/e2e/ld/r3/`.
+
+| S4, list pane open | Run 1 | Run 2 | Run 3 |
+|---|---|---|---|
+| ATAK crash / ANR | OOM crash | 0 | 0 |
+| Java heap, highest | 185/192 MB | 56 MB | 56 MB |
+| Skipped frames, worst | 693 | 98 | 74 |
+| Receive latency, steady median (max) | 5.56 s (9.58) | 7.46 s (10.66) | 0.0 s (0.20) |
+| Receive latency, burst median (max) | 3.86 s (7.02) | 5.38 s (9.68) | 2.36 s (4.36) |
+| List redraws for cards | ~1 per card | not logged | 7 for 45 cards, 3 for 45 |
+| Lost / duplicated / replies | 0 / 0 / 0 | 0 / 0 / 0 | 0 / 0 / 0 |
+| Broad search per key | ~1.8 s | 1.55 s | 1.33 s |
+| Heavy card open | 3.03 s | 4.10 s | 2.35–2.89 s |
+| End state (226 cards, board) | match | match | match |
+
+The crash and the heap growth are gone in both runs with the fix. The
+latency difference between runs 2 and 3 is not explained by the fix (both
+have it): run 2 had a screencap loop during the streams, no ATAK restart
+before S4, a slow server write and Gboard in an out-of-memory loop. Gboard
+crashed on its own 192 MB heap limit throughout run 3 too (15 times, from
+boot, with 21 cards); it is an emulator keyboard issue, not ATAK. The list
+open times of run 3 (1.62–4.48 s) were each disturbed by a Gboard restart
+and are not counted. LD3, LD4 and LD6 stay open for a run without Gboard
+interference.
