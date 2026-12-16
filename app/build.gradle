@@ -89,7 +89,14 @@ apply from: "../gradle/typst.gradle"
 // case use the commit that the TPP source zip records in TPP_SOURCE_PROVENANCE.json.
 def pluginCommit = {
     def fromGit = getVersionName()
-    if (fromGit) return fromGit
+    if (fromGit) {
+        // A build with changes not yet committed reads "<commit>+", so it is not taken for that commit.
+        try {
+            def changes = ['git', 'status', '--porcelain', '--untracked-files=no'].execute(null, rootProject.projectDir).text.trim()
+            if (changes) return fromGit + "+"
+        } catch (Exception ignored) { }
+        return fromGit
+    }
     def provenance = rootProject.file('TPP_SOURCE_PROVENANCE.json')
     if (provenance.isFile()) {
         def commit = new groovy.json.JsonSlurper().parse(provenance).source_commit

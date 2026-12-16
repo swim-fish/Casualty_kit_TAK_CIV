@@ -1085,8 +1085,8 @@ class Repo implements CotServiceRemote.CotEventListener {
         } catch (Exception e) {
             Log.e(TAG, "could not remove all card data", e);
         }
+        // Empty: nothing is written until a card is sent again, so no send log file is left behind.
         sendLog = new SendLog();
-        saveSendLog();
         Log.i(TAG, "removed all card data: " + uids.size() + " cards");
         changed();
         return uids.size();
