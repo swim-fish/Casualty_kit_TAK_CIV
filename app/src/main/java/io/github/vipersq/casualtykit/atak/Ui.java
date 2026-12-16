@@ -9,6 +9,7 @@ import android.preference.PreferenceManager;
 import android.content.res.Resources;
 import android.graphics.Paint;
 import android.graphics.Typeface;
+import android.os.SystemClock;
 import android.text.InputType;
 import android.view.Gravity;
 import android.view.View;
@@ -116,14 +117,38 @@ class Ui {
         }
     };
 
-    /** Redraws the list or the overview once after cards changed on this device, e.g. a removal. */
+    /** Shortest wait between two redraws for changed cards. */
+    private static final long CARD_REDRAW_MS = 300;
+    /** A redraw for changed cards is waiting; more changes meanwhile join it. */
+    private boolean cardRedrawPending;
+    /** Uptime before which the next redraw for changed cards does not start. */
+    private long nextCardRedraw;
+
+    /**
+     * Redraws the list, the overview or the settings after cards changed, here or on other devices.
+     * The list is built again in full, which takes a while with hundreds of cards, so while cards
+     * stream in it is redrawn at most every {@link #CARD_REDRAW_MS}, and at least twice as long
+     * apart as the last redraw took: the screen keeps up without the UI thread falling behind.
+     */
+    private void cardsChanged() {
+        if (cardRedrawPending) return;
+        cardRedrawPending = true;
+        root.postDelayed(redrawForCards, Math.max(CARD_REDRAW_MS, nextCardRedraw - SystemClock.uptimeMillis()));
+    }
+
     private final Runnable redrawForCards = new Runnable() {
         @Override public void run() {
+            cardRedrawPending = false;
             if (!root.isAttachedToWindow()) return;
             final int y = root.getChildCount() > 0 && root.getChildAt(0) instanceof ScrollView ? root.getChildAt(0).getScrollY() : 0;
+            long start = SystemClock.uptimeMillis();
             if (listVisible) showList();
             else if (overviewVisible) showOverview();
+            else if (settingsVisible) showSettings();
             else return;
+            long end = SystemClock.uptimeMillis();
+            nextCardRedraw = end + 2 * (end - start);
+            android.util.Log.d("CasualtyKit", "redrew for cards in " + (end - start) + " ms");
             if (y > 0 && root.getChildCount() > 0 && root.getChildAt(0) instanceof ScrollView) {
                 final View sv = root.getChildAt(0);
                 sv.post(() -> sv.scrollTo(0, y));
@@ -167,6 +192,7 @@ class Ui {
                 .unregisterOnSharedPreferenceChangeListener(prefListener);
         repo.onCardsChange = null;
         root.removeCallbacks(redrawForCards);
+        cardRedrawPending = false;
     }
 
     Ui(Context pluginContext, FrameLayout root, Repo repo) {
@@ -177,13 +203,11 @@ class Ui {
         this.res = Lang.resources(pluginContext);
         this.resTag = Lang.tag();
         repo.onRemoteChange = () -> {
-            if (listVisible) showList();
-            else if (overviewVisible) showOverview();
-            else if (settingsVisible) showSettings();
+            if (listVisible || overviewVisible || settingsVisible) cardsChanged();
             else if (cardChanged != null) cardChanged.run();
         };
         repo.onRequestsChange = () -> { if (requestsVisible) showRequests(); else if (listVisible) showList(); };
-        repo.onCardsChange = () -> { root.removeCallbacks(redrawForCards); root.postDelayed(redrawForCards, 300); };
+        repo.onCardsChange = this::cardsChanged;
         PreferenceManager.getDefaultSharedPreferences(MapView.getMapView().getContext())
                 .registerOnSharedPreferenceChangeListener(prefListener);
     }
@@ -221,7 +245,7 @@ class Ui {
                 secondary(s(R.string.add_at_map_centre), () -> newCasualty(false))));
         col.addView(row(
                 secondary(s(R.string.nine_line_request), () -> showNineLine(null)),
-                secondary(s(R.string.requests_button, repo.requests().size()), this::showRequests)), margins(0, 6, 0, 10));
+                secondary(s(R.string.requests_button, repo.requestCount()), this::showRequests)), margins(0, 6, 0, 10));
 
         if (all.isEmpty()) {
             LinearLayout empty = card();

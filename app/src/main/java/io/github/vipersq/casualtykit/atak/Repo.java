@@ -152,6 +152,7 @@ class Repo implements CotServiceRemote.CotEventListener {
                 MapItem item = event.getItem();
                 if (item == null) return;
                 if (CotCodec.TYPE_NINE_LINE.equals(item.getType())) {
+                    requestCount = -1;
                     // Several events can arrive for one change; refresh the screen once.
                     MapView mv = MapView.getMapView();
                     mv.removeCallbacks(requestsChanged);
@@ -659,6 +660,24 @@ class Repo implements CotServiceRemote.CotEventListener {
      * requests made on this device are included; nothing is stored separately.
      */
     List<NineLine> requests() {
+        List<NineLine> out = requestsNow();
+        requestCount = out.size();
+        return out;
+    }
+
+    /** How many 9-line requests {@link #requests()} would list; -1 until counted again. */
+    private volatile int requestCount = -1;
+
+    /**
+     * The number of 9-line requests on the map. Counted again only after a request changes: reading
+     * a request has ATAK write out its whole event, too slow to repeat on every list redraw.
+     */
+    int requestCount() {
+        int n = requestCount;
+        return n >= 0 ? n : requests().size();
+    }
+
+    private List<NineLine> requestsNow() {
         List<NineLine> out = new ArrayList<>();
         for (MapItem mi : MapView.getMapView().getRootGroup().deepFindItems("type", CotCodec.TYPE_NINE_LINE)) {
             NineLine n = request(mi);
