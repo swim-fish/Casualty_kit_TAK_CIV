@@ -533,6 +533,7 @@
     <string name="remove_all_title">要移除全部 %1$d 張傷患卡嗎？</string>
     <string name="remove_message">只從這台裝置移除，無法復原。其他裝置仍有副本，再次送出時會回來。</string>
     <string name="remove_note">只從這台裝置移除傷患卡，不影響 9-Line 請求和其他裝置。</string>
+    <string name="card_unreadable">無法從儲存空間讀取 %1$s，所以沒有開啟。</string>
     <string name="remove_everything">完整移除傷患卡資料</string>
     <string name="remove_everything_note">連同傷患卡資料庫、已撤回的卡、送出紀錄，以及此版本第一次啟動時保留的傷患卡檔案備份一起移除。</string>
     <string name="remove_everything_title">要完整移除這台裝置的傷患卡資料嗎？</string>

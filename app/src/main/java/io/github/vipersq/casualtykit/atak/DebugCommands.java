@@ -30,7 +30,9 @@ import io.github.vipersq.casualtykit.core.crdt.Card;
  *
  * {@code forget} removes a card from this device only, as Remove data does, to clean up after a test;
  * {@code forgetprefix} does so for every card whose uid starts with {@code uid} (8 characters or more).
- * {@code dump} logs every stored card with the SHA-256 of its event.
+ * {@code dump} logs every stored card with the SHA-256 of its event; {@code verify} makes every
+ * stored summary again from its event and logs how many differ; {@code dropsummaries} removes every
+ * stored summary so the next start makes them again.
  * {@code open} holds the card as a screen would; a later {@code save} for the same uid then saves
  * from that held copy, as a screen that stayed open while updates arrived. Without a held copy
  * {@code save} opens and saves at once. Fields: name, blood, allergies, unit, notes, status,
@@ -64,10 +66,28 @@ final class DebugCommands extends BroadcastReceiver {
             // "uid" here is a prefix: only casualties whose uid starts with it are converted.
             if ("convert".equals(op)) { Log.i(TAG, "old format before=" + repo.oldFormatCount() + " converted=" + repo.convertOldFormat(uid == null ? "" : uid)); return; }
             // The stored events: one line per card with the SHA-256 of its event, then a count.
+            // dump and verify read every stored event: off the UI thread, so thousands do not freeze ATAK.
             if ("dump".equals(op)) {
-                java.util.List<String> rows = repo.storedHashes();
-                for (String r : rows) Log.i(TAG, "stored " + r);
-                Log.i(TAG, "stored cards: " + rows.size() + ", database=" + repo.usesDatabase() + ", listed=" + repo.store.size());
+                new Thread(() -> {
+                    try {
+                        java.util.List<String> rows = repo.storedHashes();
+                        for (String r : rows) Log.i(TAG, "stored " + r);
+                        Log.i(TAG, "stored cards: " + rows.size() + ", database=" + repo.usesDatabase() + ", listed=" + repo.store.size());
+                    } catch (Exception e) { Log.e(TAG, "dump failed", e); }
+                }, "casualtykit-dump").start();
+                return;
+            }
+            if ("dropsummaries".equals(op)) { repo.dropSummaries(); Log.i(TAG, "dropped every stored summary"); return; }
+            // Every stored summary made again from its event and compared: a difference is a bug.
+            if ("verify".equals(op)) {
+                new Thread(() -> {
+                    try {
+                        long t = android.os.SystemClock.uptimeMillis();
+                        java.util.List<String> bad = repo.verifySummaries();
+                        for (int k = 0; k < Math.min(20, bad.size()); k++) Log.w(TAG, "summary differs: " + bad.get(k));
+                        Log.i(TAG, "verified summaries: " + bad.size() + " differ, in " + (android.os.SystemClock.uptimeMillis() - t) + " ms; cache " + repo.cacheStats());
+                    } catch (Exception e) { Log.e(TAG, "verify failed", e); }
+                }, "casualtykit-verify").start();
                 return;
             }
             // "uid" here is a prefix: every casualty whose uid starts with it is removed from this device.

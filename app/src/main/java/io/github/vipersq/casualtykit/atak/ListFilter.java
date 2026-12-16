@@ -102,5 +102,28 @@ final class ListFilter {
         return !(hideEvacuated() && c.status == Tccc.Status.EVACUATED);
     }
 
+    /**
+     * The filter as it is now, read once: a list of thousands of cards asks for each card, and
+     * reading the settings every time cost more than the rest of the list.
+     */
+    static final class Snapshot {
+        final boolean hideHanded = hideHanded(), hideMineHanded = hideMineHanded(), allIncidents = allIncidents(),
+                hideRequested = hideRequested(), hideDeceased = hideDeceased(), hideEvacuated = hideEvacuated();
+        final int colour = colour();
+        final String incident = incident();
+
+        boolean shows(Casualty c, boolean handed, boolean handedByMe) { return shows(c, handed, handedByMe, hideDeceased, true); }
+
+        /** As {@link ListFilter#shows(Casualty, boolean, boolean, boolean, boolean)}. */
+        boolean shows(Casualty c, boolean handed, boolean handedByMe, boolean hideDead, boolean handOff) {
+            if (handOff && (hideHanded && handed || hideMineHanded && handedByMe)) return false;
+            if (!allIncidents && !incident.isEmpty() && !c.incident.isEmpty() && !c.incident.equals(incident)) return false;
+            if (colour != ALL && group(c.precedence) != colour) return false;
+            if (hideRequested && c.status == Tccc.Status.EVAC_REQUESTED) return false;
+            if (hideDead && c.status.isDead()) return false;
+            return !(hideEvacuated && c.status == Tccc.Status.EVACUATED);
+        }
+    }
+
     static boolean active() { return colour() != ALL || hideRequested() || hideEvacuated() || hideDeceased() || hideMineHanded() || hideHanded(); }
 }

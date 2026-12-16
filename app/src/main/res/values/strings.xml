@@ -562,6 +562,7 @@
     <string name="remove_all_title">Remove all cards (%1$d)?</string>
     <string name="remove_message">Removed from this device only. This cannot be undone here. Other devices keep their copy, and a card comes back when one of them sends it again.</string>
     <string name="remove_note">Removes casualty cards from this device only. 9-line requests and other devices are not affected.</string>
+    <string name="card_unreadable">%1$s could not be read from storage and was not opened.</string>
     <string name="remove_everything">Remove all card data</string>
     <string name="remove_everything_note">Also removes the card database, withdrawn cards, the send log and the backup of the card files kept when this version first started.</string>
     <string name="remove_everything_title">Remove all card data on this device?</string>

@@ -24,6 +24,23 @@ public final class MemoryCardStorage implements CardStorage {
         for (Row r : add) rows.put(r.uid, r);
     }
 
+    @Override public synchronized List<Row> loadForStart(String prefix) {
+        List<Row> out = new ArrayList<>();
+        for (Row r : rows.values())
+            out.add(r.summary != null && r.summary.startsWith(prefix) ? new Row(r.uid, r.kind, null, r.updated, r.summary) : r);
+        return out;
+    }
+
+    @Override public synchronized String event(String uid) { Row r = rows.get(uid); return r == null ? null : r.event; }
+
+    @Override public synchronized void setSummaries(Map<String, String> summaries) throws Exception {
+        failIfAsked();
+        for (Map.Entry<String, String> e : summaries.entrySet()) {
+            Row r = rows.get(e.getKey());
+            if (r != null) rows.put(r.uid, new Row(r.uid, r.kind, r.event, r.updated, e.getValue()));
+        }
+    }
+
     @Override public synchronized void remove(String uid) { rows.remove(uid); }
     @Override public synchronized String meta(String key) { return meta.get(key); }
     @Override public synchronized void setMeta(String key, String value) { meta.put(key, value); }

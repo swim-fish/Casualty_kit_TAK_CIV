@@ -384,6 +384,7 @@ class Ui {
         long start = SystemClock.uptimeMillis();
         List<ListEntry> entries = new ArrayList<>(all.size());
         String[] words = searchWords();
+        final ListFilter.Snapshot lf = new ListFilter.Snapshot();
         java.util.IdentityHashMap<Casualty, ListFacts> facts = new java.util.IdentityHashMap<>();
         for (Casualty c : all) {
             ListFacts f = listFacts.get(c);
@@ -410,7 +411,7 @@ class Ui {
         if (!all.isEmpty()) listTop.addView(filterButton(), new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT));
 
         if (listWasLoading) listBoard.removeAllViews();
-        else drawBoard(listBoard, entries, all.isEmpty() ? null : this::refreshList);
+        else drawBoard(listBoard, entries, lf, all.isEmpty() ? null : this::refreshList);
 
         List<Object> items = new ArrayList<>();
         int shown = 0, found = 0;
@@ -419,7 +420,7 @@ class Ui {
         // The store sorts the dead last; they get their own heading so they are not mistaken for open casualties.
         for (ListEntry e : entries) {
             Casualty c = e.c;
-            if (!ListFilter.shows(c, e.handed, e.mine)) continue;
+            if (!lf.shows(c, e.handed, e.mine)) continue;
             if (!e.match) continue;
             if (boardPick != null && (!isOpen(c) || c.precedence != boardPick)) continue;
             found++;
@@ -444,14 +445,14 @@ class Ui {
         // Hidden dead are always counted on screen, and one tap shows them again.
         int hiddenDead = 0;
         if (ListFilter.hideDeceased())
-            for (ListEntry e : entries) if (e.c.status.isDead() && e.match && ListFilter.shows(e.c, e.handed, e.mine, false, true)) hiddenDead++;
+            for (ListEntry e : entries) if (e.c.status.isDead() && e.match && lf.shows(e.c, e.handed, e.mine, false, true)) hiddenDead++;
         if (hiddenDead > 0) listFoot.addView(quick(s(R.string.deceased_hidden, hiddenDead),
                 () -> { ListFilter.setHideDeceased(false); showList(); }), margins(0, 0, 0, 6));
         // So are casualties hidden for being handed over: they may still need following up.
         int hiddenHanded = 0;
         if (ListFilter.hideHanded() || ListFilter.hideMineHanded())
             for (ListEntry e : entries)
-                if (e.match && !ListFilter.shows(e.c, e.handed, e.mine) && ListFilter.shows(e.c, e.handed, e.mine, ListFilter.hideDeceased(), false)) hiddenHanded++;
+                if (e.match && !lf.shows(e.c, e.handed, e.mine) && lf.shows(e.c, e.handed, e.mine, lf.hideDeceased, false)) hiddenHanded++;
         if (hiddenHanded > 0) listFoot.addView(quick(s(ListFilter.hideHanded() ? R.string.handed_all_hidden : R.string.handed_hidden, hiddenHanded),
                 () -> { ListFilter.setHideHanded(false); ListFilter.setHideMineHanded(false); showList(); }), margins(0, 0, 0, 6));
     }
@@ -483,11 +484,11 @@ class Ui {
      * letter shows only that precedence and tapping it again shows all; {@code refill} redraws
      * the list, or is null when there is nothing to list.
      */
-    private void drawBoard(LinearLayout board, List<ListEntry> entries, final Runnable refill) {
+    private void drawBoard(LinearLayout board, List<ListEntry> entries, ListFilter.Snapshot lf, final Runnable refill) {
         board.removeAllViews();
         int[] counts = new int[Tccc.Precedence.values().length];
         for (ListEntry e : entries)
-            if (isOpen(e.c) && ListFilter.shows(e.c, e.handed, e.mine) && e.match) counts[e.c.precedence.ordinal()]++;
+            if (isOpen(e.c) && lf.shows(e.c, e.handed, e.mine) && e.match) counts[e.c.precedence.ordinal()]++;
         for (final Tccc.Precedence p : Tccc.Precedence.values()) {
             boolean picked = p == boardPick;
             int n = counts[p.ordinal()];
@@ -1490,7 +1491,7 @@ class Ui {
         if (!al.isEmpty() && isOpen(c)) body.addView(text(s(R.string.alert_line, join(al)), 13, true, Style.RED));
         String handedTo = repo.handedTo(c.uid);
         if (!handedTo.isEmpty()) body.addView(text(s(R.string.handover_to, handedTo), 12, false, Style.MUTED));
-        if (!repo.conflicts(c.uid).isEmpty()) body.addView(text(s(R.string.sync_conflict_chip), 13, true, Style.AMBER));
+        if (repo.hasConflicts(c.uid)) body.addView(text(s(R.string.sync_conflict_chip), 13, true, Style.AMBER));
         row.addView(body, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1));
 
         FrameLayout wrap = new FrameLayout(ctx);
@@ -1628,7 +1629,16 @@ class Ui {
     void showCard(final Casualty c, final boolean isNew) {
         // The card this screen opens on. A save replaces what it showed and keeps what arrived since.
         long start = SystemClock.uptimeMillis();
-        showCard(c, isNew, isNew ? new Card(c.uid) : repo.snapshot(c.uid), new HashMap<String, String>());
+        Card shown;
+        try {
+            shown = isNew ? new Card(c.uid) : repo.snapshot(c.uid);
+        } catch (IllegalStateException e) {
+            // Its stored card cannot be read: not opened, so nothing can be saved over it.
+            Log.e(TAG, "could not open " + c.uid, e);
+            toast(s(R.string.card_unreadable, c.label()));
+            return;
+        }
+        showCard(c, isNew, shown, new HashMap<String, String>());
         if (BuildConfig.DEBUG) Log.d(TAG, "card " + c.uid + " built in " + (SystemClock.uptimeMillis() - start) + " ms");
     }
 

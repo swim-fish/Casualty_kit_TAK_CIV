@@ -56,6 +56,8 @@ import io.github.vipersq.casualtykit.core.crdt.CardBridge;
 import io.github.vipersq.casualtykit.core.crdt.CardCot;
 import io.github.vipersq.casualtykit.core.store.CardStorage;
 import io.github.vipersq.casualtykit.core.store.Migration;
+import io.github.vipersq.casualtykit.core.store.CardCache;
+import io.github.vipersq.casualtykit.core.store.Summary;
 
 /** Glue between the platform-neutral core and ATAK: storage, map markers and the network. */
 class Repo implements CotServiceRemote.CotEventListener {
@@ -69,8 +71,15 @@ class Repo implements CotServiceRemote.CotEventListener {
      * The cards that merge, by uid. A casualty in {@link #store} without one came from a version
      * that replaces whole cards and has not been edited here since; it becomes a card when it is.
      * A withdrawn card stays here, and off the list and the map, so an old copy cannot bring it back.
+     * With the database only the cards used last are held in memory; see {@link CardCache}.
      */
-    private final Map<String, Card> cards = new HashMap<>();
+    private final CardCache cards = new CardCache(CARDS_HELD);
+    /** Cards held in memory while the database holds the rest; enough for the screens and a burst of updates. */
+    private static final int CARDS_HELD = 256;
+    /** Stored cards that could not be read at start: kept as they are and never written over. */
+    private final java.util.Set<String> unreadable = java.util.Collections.newSetFromMap(new java.util.concurrent.ConcurrentHashMap<String, Boolean>());
+    /** The summary of every card on this device, by uid: handovers and conflicts for the list. */
+    private final Map<String, Summary> summaries = new java.util.concurrent.ConcurrentHashMap<>();
     /**
      * Casualties whose card a newer version wrote. They are shown as that version describes them
      * and never turned into a card here. Known for this run only: the copy kept on disk does not
@@ -249,11 +258,15 @@ class Repo implements CotServiceRemote.CotEventListener {
             if (db.meta(Migration.DONE) == null) migrate(db);
             if (db.meta(Migration.DONE) != null) {
                 storage = db;
-                List<CardStorage.Row> rows = db.loadAll();
+                final SqliteCardStorage from = db;
+                cards.setLoader(new CardCache.Loader() {
+                    @Override public Card load(String uid) throws Exception { String e = from.event(uid); return e == null ? null : CardCot.fromCot(e); }
+                });
+                List<CardStorage.Row> rows = db.loadForStart(Summary.prefix());
                 rows.addAll(adoptLeftovers(db, rows));
                 moveToMigrated();
-                int n = 0;
-                for (CardStorage.Row row : rows) { loadEvent(row.event); n++; }
+                int n = loadRows(db, rows);
+                compactLater();
                 return n;
             }
             Log.w(TAG, "the card database did not verify; this run keeps the cards in files");
@@ -355,27 +368,82 @@ class Repo implements CotServiceRemote.CotEventListener {
         return n;
     }
 
-    /** Takes in one stored event, as it was written or received. */
+    /** Takes in one stored event, as it was written or received, holding its card. For a run on files. */
     private void loadEvent(String xml) {
         Card card = CardCot.fromCot(xml);
         if (card != null) {
             synchronized (this) { cards.put(card.uid, card); }
-            if (!card.isVoided()) store.putLocal(CardBridge.project(card));
+            take(card.uid, CardStorage.Kind.CRDT, Summary.of(card));
             return;
         }
         Casualty c = CotCodec.casualtyFromCot(xml);
-        if (c != null) {
-            store.mergeRemote(c);
-            if (CardCot.hasCard(xml)) synchronized (this) { newer.add(c.uid); }
-        }
+        if (c != null) take(c.uid, CardCot.hasCard(xml) ? CardStorage.Kind.NEWER : CardStorage.Kind.LEGACY, Summary.of(c));
     }
 
-    /** Stores a card's event, in the database or, when this run keeps files, in its file. */
-    private void persist(String uid, CardStorage.Kind kind, String event) {
+    /**
+     * Takes in the stored cards from their summaries, decoding an event only where the summary is
+     * missing, of an older version or cannot be read; those summaries are made again and stored.
+     * Returns how many cards were read.
+     */
+    private int loadRows(SqliteCardStorage db, List<CardStorage.Row> rows) throws Exception {
+        long begin = SystemClock.uptimeMillis();
+        Map<String, String> remade = new LinkedHashMap<>();
+        int broken = 0;
+        for (CardStorage.Row row : rows) {
+            Summary sum = Summary.decode(row.summary);
+            if (sum == null) {
+                String event = row.event != null ? row.event : db.event(row.uid);
+                sum = Summary.fromEvent(row.kind, event);
+                if (sum == null) {
+                    // Kept as it is, never dropped or written over: logged and left out of the list.
+                    Log.e(TAG, "stored card " + row.uid + " could not be read; it is kept but not listed");
+                    unreadable.add(row.uid);
+                    if (row.kind == CardStorage.Kind.CRDT) synchronized (this) { cards.known(row.uid); }
+                    broken++;
+                    continue;
+                }
+                remade.put(row.uid, sum.encode());
+            }
+            take(row.uid, row.kind, sum);
+        }
+        if (!remade.isEmpty()) db.setSummaries(remade);
+        Log.i(TAG, "read " + rows.size() + " stored cards: " + (rows.size() - remade.size() - broken) + " from summaries, "
+                + remade.size() + " summaries made again, " + broken + " unreadable, in " + (SystemClock.uptimeMillis() - begin) + " ms");
+        return rows.size();
+    }
+
+    /** Lists a stored card from its summary, as reading its event would. */
+    private void take(String uid, CardStorage.Kind kind, Summary sum) {
+        summaries.put(uid, sum);
+        if (kind == CardStorage.Kind.CRDT) {
+            synchronized (this) { cards.known(uid); }
+            if (!sum.voided) store.putLocal(sum.casualty);
+            return;
+        }
+        store.mergeRemote(sum.casualty);
+        if (kind == CardStorage.Kind.NEWER) synchronized (this) { newer.add(uid); }
+    }
+
+    /**
+     * Stores a card's event with its summary, in the database or, when this run keeps files, in its
+     * file. The summary is always made from the same card as the event, and written with it.
+     */
+    private void persist(String uid, CardStorage.Kind kind, String event, Summary sum) {
+        if (unreadable.contains(uid)) {
+            Log.w(TAG, "not storing " + uid + ": its stored card could not be read and is kept as it is");
+            return;
+        }
+        // An earlier or newer version's casualty is stored as an event that may round some values;
+        // its summary is made from that event, as a restart would read it.
+        if (kind != CardStorage.Kind.CRDT) {
+            Summary again = Summary.fromEvent(kind, event);
+            if (again != null) sum = again;
+        }
+        summaries.put(uid, sum);
         SqliteCardStorage db = storage;
         if (db == null) { write(new File(dir, safe(uid) + ".cot"), event); return; }
         try {
-            db.put(new CardStorage.Row(uid, kind, event, System.currentTimeMillis()));
+            db.put(new CardStorage.Row(uid, kind, event, System.currentTimeMillis(), sum.encode()));
         } catch (Exception e) {
             Log.e(TAG, "could not save card " + uid, e);
         }
@@ -492,12 +560,15 @@ class Repo implements CotServiceRemote.CotEventListener {
     void setMissingNationality(int index) {
         Nationalities.setMissing(index);
         if (!started) return;
-        List<Card> all;
-        synchronized (this) { all = new ArrayList<>(cards.values()); }
         boolean any = false;
-        for (Card card : all) {
-            if (card.isVoided() || card.has(CardBridge.NATIONALITY)) continue;
-            store.putLocal(CardBridge.project(card));
+        for (Map.Entry<String, Summary> e : summaries.entrySet()) {
+            Summary sum = e.getValue();
+            if (!sum.nationalityMissing || sum.casualty == null) continue;
+            // Reading a summary applies the default in force: read it again.
+            Summary again = Summary.decode(sum.encode());
+            if (again == null) continue;
+            summaries.put(e.getKey(), again);
+            store.putLocal(again.casualty);
             any = true;
         }
         if (any) changed();
@@ -674,14 +745,14 @@ class Repo implements CotServiceRemote.CotEventListener {
 
     /** Names of what people have to settle on a card: fields, {@code status} and {@code precedence}. */
     synchronized List<String> conflicts(String uid) {
-        List<String> out = new ArrayList<>();
         Card card = cards.get(uid);
-        if (card == null) return out;
-        out.addAll(card.conflictingFields());
-        if (card.conflict(Card.WHAT_STATUS)) out.add(Card.WHAT_STATUS);
-        if (card.conflict(Card.WHAT_PRECEDENCE)) out.add(Card.WHAT_PRECEDENCE);
-        if (card.handovers().size() > 1) out.add(Entry.HANDOVER);
-        return out;
+        return card == null ? new ArrayList<String>() : Summary.conflicts(card);
+    }
+
+    /** Whether {@link #conflicts} has anything, from the card's summary: for the list, without decoding the card. */
+    boolean hasConflicts(String uid) {
+        Summary sum = summaries.get(uid);
+        return sum != null && sum.conflict;
     }
 
     /** The casualties on this device still held as an earlier version holds them, without a card that merges. */
@@ -720,30 +791,52 @@ class Repo implements CotServiceRemote.CotEventListener {
      * turned into a card for it.
      */
     synchronized List<String> recentHandoverTeams(int max, List<String> except) {
-        return io.github.vipersq.casualtykit.core.crdt.HandoverTeams.recent(new ArrayList<>(cards.values()), max, except);
+        return Summary.recent(summaries.values(), "to", max, except);
     }
 
     /** As {@link #recentHandoverTeams}, for the places of the handovers. */
     synchronized List<String> recentHandoverPlaces(int max, List<String> except) {
-        return io.github.vipersq.casualtykit.core.crdt.HandoverTeams.recent(new ArrayList<>(cards.values()), "at", max, except);
+        return Summary.recent(summaries.values(), "at", max, except);
     }
 
     /** The team the casualty was last handed over to; empty when it never was. */
-    synchronized String handedTo(String uid) {
-        Card card = cards.get(uid);
-        Entry e = card == null ? null : Card.latest(card.handovers());
-        return e == null ? "" : e.get("to");
+    String handedTo(String uid) {
+        Summary sum = summaries.get(uid);
+        return sum == null ? "" : sum.handedTo;
     }
 
     /**
      * Whether the latest handover on the card was made on this device, so the casualty has gone
      * to another team. When someone hands it over again later, it no longer counts as mine.
      */
-    synchronized boolean handedOverByMe(String uid) {
-        Card card = cards.get(uid);
-        Entry e = card == null ? null : Card.latest(card.handovers());
-        return e != null && e.dot != null && e.dot.device.equals(device());
+    boolean handedOverByMe(String uid) {
+        Summary sum = summaries.get(uid);
+        return sum != null && !sum.handedBy.isEmpty() && sum.handedBy.equals(device());
     }
+
+    /**
+     * Debug: makes every stored card's summary again from its event and compares it with the one
+     * stored. Returns the uids that differ or cannot be read; empty when every summary is right.
+     */
+    List<String> verifySummaries() throws Exception {
+        List<String> bad = new ArrayList<>();
+        SqliteCardStorage db = storage;
+        if (db == null) return bad;
+        for (CardStorage.Row r : db.loadAll()) {
+            Summary again = Summary.fromEvent(r.kind, r.event);
+            if (again == null || !again.encode().equals(r.summary)) bad.add(r.uid);
+        }
+        return bad;
+    }
+
+    /** Debug: drops every stored summary, so the next start makes them all again from the events. */
+    void dropSummaries() {
+        SqliteCardStorage db = storage;
+        if (db != null) db.clearSummaries();
+    }
+
+    /** Debug: how many cards are held in memory and decoded from the database. */
+    String cacheStats() { return cards.stats(); }
 
     /**
      * Hand a casualty over to another team and tell everyone. {@code seen} is the card whose
@@ -805,14 +898,15 @@ class Repo implements CotServiceRemote.CotEventListener {
     /** Show, store and send a card after a local edit. */
     private boolean commit(Card card, boolean send) {
         String xml = CardCot.toCot(card, System.currentTimeMillis(), STALE_MS);
-        persist(card.uid, CardStorage.Kind.CRDT, xml);
+        Summary sum = Summary.of(card);
+        persist(card.uid, CardStorage.Kind.CRDT, xml, sum);
         boolean ok;
         if (card.isVoided()) {
             store.remove(card.uid);
             ok = publishExternal(xml, send);
             removeMarker(card.uid);
         } else {
-            store.putLocal(CardBridge.project(card));
+            store.putLocal(sum.casualty);
             ok = publish(xml, send);
             refreshIcon(card.uid);
         }
@@ -924,11 +1018,28 @@ class Repo implements CotServiceRemote.CotEventListener {
             SqliteCardStorage db = storage;
             if (db != null) {
                 try { db.removeAll(uids); } catch (Exception e) { Log.e(TAG, "could not delete saved cards", e); }
+                compactLater();
             } else {
                 for (String uid : uids) unpersist(uid);
             }
         }
         saveSendLog();
+    }
+
+    /** After many cards were removed, gives their space in the database back, off the UI thread. */
+    private void compactLater() {
+        final SqliteCardStorage db = storage;
+        if (db == null) return;
+        new Thread(() -> {
+            try {
+                long t = android.os.SystemClock.uptimeMillis();
+                long[] r = db.compactIfWorth();
+                if (r != null) Log.i(TAG, "compacted the card database from " + r[0] + " to " + r[1] + " bytes in "
+                        + (android.os.SystemClock.uptimeMillis() - t) + " ms");
+            } catch (Exception e) {
+                Log.w(TAG, "could not compact the card database", e);
+            }
+        }, "casualtykit-compact").start();
     }
 
     /**
@@ -944,8 +1055,11 @@ class Repo implements CotServiceRemote.CotEventListener {
         // The stored events go with the database below.
         forgetAll(new ArrayList<>(uids), false);
         synchronized (this) { cards.clear(); newer.clear(); }
+        summaries.clear();
         SqliteCardStorage db = storage;
         storage = null;
+        // Files from now on; every card left in memory is held there.
+        cards.setLoader(null);
         if (db != null) {
             try { db.removeAll(); } catch (Exception e) { Log.e(TAG, "could not empty the card database", e); }
             db.close();
@@ -987,6 +1101,7 @@ class Repo implements CotServiceRemote.CotEventListener {
     /** {@link #forget} without the stored event and the send log write. */
     private void forgetHere(String uid) {
         synchronized (this) { cards.remove(uid); }
+        summaries.remove(uid);
         sendLog.forget(uid);
         store.remove(uid);
         // Removed now; a removal still waiting could take a later copy's marker.
@@ -1193,9 +1308,10 @@ class Repo implements CotServiceRemote.CotEventListener {
 
     /** Store and show a card that changed because of what was received. */
     private void arrived(final Card card, boolean behind) {
-        persist(card.uid, CardStorage.Kind.CRDT, CardCot.toCot(card, System.currentTimeMillis(), STALE_MS));
+        Summary sum = Summary.of(card);
+        persist(card.uid, CardStorage.Kind.CRDT, CardCot.toCot(card, System.currentTimeMillis(), STALE_MS), sum);
         Casualty old = store.get(card.uid);
-        final Casualty c = CardBridge.project(card);
+        final Casualty c = sum.voided ? CardBridge.project(card) : sum.casualty;
         if (card.isVoided()) {
             store.remove(card.uid);
             removeMarker(card.uid);
@@ -1351,7 +1467,7 @@ class Repo implements CotServiceRemote.CotEventListener {
             if (!store.mergeRemote(c)) return;
             boolean byNewer = event != null && CardCot.hasCard(event);
             persist(c.uid, byNewer ? CardStorage.Kind.NEWER : CardStorage.Kind.LEGACY,
-                    event != null ? event : CotCodec.toCot(c, System.currentTimeMillis(), STALE_MS));
+                    event != null ? event : CotCodec.toCot(c, System.currentTimeMillis(), STALE_MS), Summary.of(c));
             refreshIcon(c.uid);
             changed();
             final List<String> fresh = alerts.newAlerts(before, c.latestVitals());

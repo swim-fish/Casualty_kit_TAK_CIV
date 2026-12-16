@@ -18,17 +18,35 @@ public interface CardStorage {
         public final String event;
         /** When it was stored, in ms since 1970. */
         public final long updated;
+        /** The card's {@link Summary}, encoded; null when it has not been made yet. */
+        public final String summary;
 
-        public Row(String uid, Kind kind, String event, long updated) {
+        public Row(String uid, Kind kind, String event, long updated) { this(uid, kind, event, updated, null); }
+
+        public Row(String uid, Kind kind, String event, long updated, String summary) {
             this.uid = uid;
             this.kind = kind;
             this.event = event;
             this.updated = updated;
+            this.summary = summary;
         }
     }
 
     /** Every stored card, in no particular order. */
     List<Row> loadAll() throws Exception;
+
+    /**
+     * Every stored card for a start: a row whose summary starts with {@code summaryPrefix} (the
+     * current {@link Summary} version) comes without its event, which is not needed; any other
+     * row comes with its event, so its summary can be made again.
+     */
+    List<Row> loadForStart(String summaryPrefix) throws Exception;
+
+    /** The event stored for {@code uid}, or null. */
+    String event(String uid) throws Exception;
+
+    /** Replaces the summaries of these cards (uid to encoded summary), in one write. */
+    void setSummaries(java.util.Map<String, String> summaries) throws Exception;
 
     /** Stores a card, replacing what was stored for its uid. */
     void put(Row row) throws Exception;

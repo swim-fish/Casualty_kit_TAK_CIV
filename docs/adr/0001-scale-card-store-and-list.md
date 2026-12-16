@@ -125,13 +125,22 @@ required in this ADR.
 
 ### Phase 2b: summary-driven list (needed beyond about 2,000 cards)
 
-- The table gets summary columns for what the list, board, search, overview
-  and map icon need: label, roster id, name, unit, incident, precedence,
-  status, patient type, time of injury, latest vitals summary, earliest
-  tourniquet time, injury count, voided, and lat/lon.
-- `CasualtyStore` keeps only these summaries in memory. A full `Card` is
-  decoded from the database when it is opened, merged, edited, sent or
-  exported, and kept in a small LRU cache.
+- **As built (2026-12-16):** a desktop measurement at 10,000 cards found the
+  full `Card` objects take 103 MB and the projected `Casualty` objects 19 MB,
+  and decoding the XML events takes about as long as projecting them. So:
+  - Each row gets one `summary` column (schema version 2): the projected
+    casualty in full, plus the card's latest handover (team and device),
+    whether it has conflicts, and its handovers for the team and place
+    suggestions. It is a length-prefixed text encoding (`core/store/Summary`),
+    read without XML: 10,000 decode in about 0.1 s on a desktop.
+  - `CasualtyStore` keeps holding full `Casualty` objects, now read from the
+    summaries. The screens are unchanged, and nothing can save a partial
+    casualty over a card.
+  - Full `Card` objects are no longer all held: `CardCache` knows every uid and
+    holds the 256 used last; others are decoded from their event when opened,
+    merged, edited, sent or converted.
+  - The list asks the filter settings once per redraw instead of several
+    times per card, which was most of a redraw at 10,000 cards.
 - **Target (decided 2026-12-16):** phase 2b is the goal. Phase 1 at 2,000
   cards took 34–47 s to load on the emulator, about 17 ms per card, because
   every card is parsed in full at start. On a phone (SM-S9260) the same 2,000
@@ -141,22 +150,33 @@ required in this ADR.
   - A summary is always computed from the full card by the same
     `CardBridge.project`, and is written in the same transaction as the card's
     event. There is no code path that writes one without the other.
-  - Every row stores the summary format version (`summary_v`). A plugin update
-    that changes the projection, the summary columns or the nationality
-    default raises the version, and rows with an older version are recomputed
-    in the background at start. Until a row is recomputed, the list shows it
-    from its old summary and marks the list as updating.
-  - Settings that change what a summary shows without changing the card (the
-    default nationality, the language) only affect display. They are applied
-    when a row is shown, not stored in the summary.
+  - Every summary starts with its format version (`Summary.VERSION`). A
+    plugin update that changes the projection or the summary raises it; at
+    start, rows whose summary is missing, of another version or unreadable are
+    made again from their event during the load and stored in one write (the
+    first start after an update is slower, once: 12.2 s for 10,000 cards on the
+    phone, against 8.0 s for a full load in 2a; later starts read them in 0.5–0.7 s).
+  - A test checks every field of `Casualty`, `Injury`, `Vitals` and
+    `Treatment` round-trips, so a field added later cannot be left out of the
+    summary unnoticed.
+  - Settings that change what a summary shows without changing the card are
+    not baked in: the summary records that the card gives no nationality, and
+    the device's default is applied when it is read (and again when the
+    default changes). The language only affects display.
   - A full card opened, merged, edited or sent is always decoded from its
     event, never rebuilt from the summary. A summary is only for listing,
     counting and searching.
   - A debug `verify` command recomputes every summary from its event and
-    reports any difference. Emulator tests run it after every stage, and a
+    reports any difference. Device tests run it after every stage, and a
     difference fails the test.
   - If a row's event cannot be decoded, the row is kept as it is, logged and
     left out of the counts with a visible note. It is never dropped silently.
+- SQLite keeps the space of deleted rows for new rows, so the file never
+  shrinks by itself: 10,000 test cards removed left 31.7 MB for one card. After
+  every batch removal and once after start, a background thread runs `VACUUM`
+  when more than half of the file and more than 5 MB are unused. Deleting and
+  recreating the file is not used: `VACUUM` leaves the old file whole if it
+  fails, and full removal already deletes the file.
 - This is a larger refactor of the `store.sorted()` and `store.get()` callers.
   It is a separate commit after 2a. Holding 10,000 full cards is not an
   option. Its gain is measured against a 10,000-card baseline taken on the 2a

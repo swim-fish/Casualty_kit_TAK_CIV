@@ -18,7 +18,7 @@ import io.github.vipersq.casualtykit.core.store.CardStorage;
  */
 final class SqliteCardStorage implements CardStorage {
     /** Bumped when the tables change; {@link #open} creates or upgrades them. */
-    private static final int VERSION = 1;
+    private static final int VERSION = 2;
 
     private final File file;
     private DatabaseIface db;
@@ -30,12 +30,18 @@ final class SqliteCardStorage implements CardStorage {
     private synchronized DatabaseIface open() {
         if (db != null) return db;
         db = IOProviderFactory.createDatabase(file);
-        if (db.getVersion() < VERSION) {
+        int was = db.getVersion();
+        if (was < VERSION) {
             db.beginTransaction();
             try {
-                db.execute("CREATE TABLE IF NOT EXISTS cards (uid TEXT PRIMARY KEY, kind TEXT NOT NULL, "
-                        + "event TEXT NOT NULL, updated INTEGER NOT NULL)", null);
-                db.execute("CREATE TABLE IF NOT EXISTS meta (key TEXT PRIMARY KEY, value TEXT)", null);
+                // 1: cards and meta. 2: a summary per card (ADR 0001 phase 2b).
+                if (was < 1) {
+                    db.execute("CREATE TABLE IF NOT EXISTS cards (uid TEXT PRIMARY KEY, kind TEXT NOT NULL, "
+                            + "event TEXT NOT NULL, updated INTEGER NOT NULL, summary TEXT)", null);
+                    db.execute("CREATE TABLE IF NOT EXISTS meta (key TEXT PRIMARY KEY, value TEXT)", null);
+                } else {
+                    db.execute("ALTER TABLE cards ADD COLUMN summary TEXT", null);
+                }
                 db.setVersion(VERSION);
                 db.setTransactionSuccessful();
             } finally {
@@ -45,17 +51,80 @@ final class SqliteCardStorage implements CardStorage {
         return db;
     }
 
+    /** Space left unused by deleted rows that is worth giving back: over half the file and over this. */
+    static final long COMPACT_MIN_FREE = 5L * 1024 * 1024;
+
+    private long pragma(String name) {
+        try (CursorIface c = open().query("PRAGMA " + name, null)) {
+            return c.moveToNext() ? c.getLong(0) : 0;
+        }
+    }
+
+    /**
+     * Gives the space of deleted rows back to the device when most of the file is unused, which
+     * happens only after thousands of cards were removed: SQLite keeps that space for new rows
+     * otherwise. Takes a copy's worth of space while it runs and blocks writes until done.
+     * Returns {bytes before, bytes after}, or null when it was not worth it.
+     */
+    synchronized long[] compactIfWorth() {
+        long page = pragma("page_size");
+        long total = pragma("page_count") * page;
+        long free = pragma("freelist_count") * page;
+        if (free < COMPACT_MIN_FREE || free * 2 < total) return null;
+        open().execute("VACUUM", null);
+        return new long[] { total, pragma("page_count") * page };
+    }
+
     synchronized void close() {
         if (db != null) { db.close(); db = null; }
     }
 
     @Override public synchronized List<Row> loadAll() {
         List<Row> out = new ArrayList<>();
-        try (CursorIface c = open().query("SELECT uid, kind, event, updated FROM cards", null)) {
+        try (CursorIface c = open().query("SELECT uid, kind, event, updated, summary FROM cards", null)) {
             while (c.moveToNext())
-                out.add(new Row(c.getString(0), Kind.valueOf(c.getString(1)), c.getString(2), c.getLong(3)));
+                out.add(new Row(c.getString(0), Kind.valueOf(c.getString(1)), c.getString(2), c.getLong(3), c.getString(4)));
         }
         return out;
+    }
+
+    @Override public synchronized List<Row> loadForStart(String prefix) {
+        List<Row> out = new ArrayList<>();
+        // The event is read only where the summary has to be made again.
+        try (CursorIface c = open().query("SELECT uid, kind, CASE WHEN substr(summary, 1, ?) = ? THEN NULL ELSE event END, "
+                + "updated, summary FROM cards", new String[] { String.valueOf(prefix.length()), prefix })) {
+            while (c.moveToNext())
+                out.add(new Row(c.getString(0), Kind.valueOf(c.getString(1)), c.getString(2), c.getLong(3), c.getString(4)));
+        }
+        return out;
+    }
+
+    /** Debug: removes every summary, so they are all made again at the next start. */
+    synchronized void clearSummaries() { open().execute("UPDATE cards SET summary = NULL", null); }
+
+    @Override public synchronized String event(String uid) {
+        try (CursorIface c = open().query("SELECT event FROM cards WHERE uid = ?", new String[] { uid })) {
+            return c.moveToNext() ? c.getString(0) : null;
+        }
+    }
+
+    @Override public synchronized void setSummaries(java.util.Map<String, String> summaries) {
+        DatabaseIface d = open();
+        d.beginTransaction();
+        StatementIface s = null;
+        try {
+            s = d.compileStatement("UPDATE cards SET summary = ? WHERE uid = ?");
+            for (java.util.Map.Entry<String, String> e : summaries.entrySet()) {
+                s.clearBindings();
+                s.bind(1, e.getValue());
+                s.bind(2, e.getKey());
+                s.execute();
+            }
+            d.setTransactionSuccessful();
+        } finally {
+            if (s != null) s.close();
+            d.endTransaction();
+        }
     }
 
     @Override public synchronized void put(Row row) {
@@ -69,13 +138,14 @@ final class SqliteCardStorage implements CardStorage {
         d.beginTransaction();
         StatementIface s = null;
         try {
-            s = d.compileStatement("INSERT OR REPLACE INTO cards (uid, kind, event, updated) VALUES (?, ?, ?, ?)");
+            s = d.compileStatement("INSERT OR REPLACE INTO cards (uid, kind, event, updated, summary) VALUES (?, ?, ?, ?, ?)");
             for (Row r : rows) {
                 s.clearBindings();
                 s.bind(1, r.uid);
                 s.bind(2, r.kind.name());
                 s.bind(3, r.event);
                 s.bind(4, r.updated);
+                if (r.summary == null) s.bindNull(5); else s.bind(5, r.summary);
                 s.execute();
             }
             d.setTransactionSuccessful();
