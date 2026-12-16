@@ -203,6 +203,9 @@ class Ui {
         PreferenceManager.getDefaultSharedPreferences(MapView.getMapView().getContext())
                 .unregisterOnSharedPreferenceChangeListener(prefListener);
         repo.onCardsChange = null;
+        // The search and the open card go with the pane; the map keeps only the list filter.
+        repo.setMapNarrow(null);
+        repo.setOpenCard(null);
         root.removeCallbacks(redrawForCards);
         cardRedrawPending = false;
     }
@@ -222,6 +225,15 @@ class Ui {
         repo.onCardsChange = this::cardsChanged;
         PreferenceManager.getDefaultSharedPreferences(MapView.getMapView().getContext())
                 .registerOnSharedPreferenceChangeListener(prefListener);
+        // The pane is kept and shown again; when it closes, the map keeps only the list filter.
+        // Opening it again draws the list, which hands its search and board pick back to the map.
+        root.addOnAttachStateChangeListener(new View.OnAttachStateChangeListener() {
+            @Override public void onViewAttachedToWindow(View v) { }
+            @Override public void onViewDetachedFromWindow(View v) {
+                repo.setMapNarrow(null);
+                repo.setOpenCard(null);
+            }
+        });
     }
 
     // ------------------------------------------------------------------ triage board
@@ -251,6 +263,7 @@ class Ui {
 
     void showList() {
         long start = SystemClock.uptimeMillis();
+        repo.setOpenCard(null);
         listScreen();
         listVisible = true;
         listWasLoading = !repo.loaded();
@@ -408,6 +421,9 @@ class Ui {
         LinearLayout.LayoutParams incLp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
         incLp.setMargins(0, 0, px(6), 0);
         listTop.addView(incidentButton(), incLp);
+        LinearLayout.LayoutParams mapLp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        mapLp.setMargins(0, 0, px(6), 0);
+        if (!all.isEmpty()) listTop.addView(mapButton(), mapLp);
         if (!all.isEmpty()) listTop.addView(filterButton(), new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT));
 
         if (listWasLoading) listBoard.removeAllViews();
@@ -432,6 +448,14 @@ class Ui {
             shown++;
         }
         listAdapter.set(items);
+        // The map, when it follows the list, also takes the search and the board pick.
+        final Tccc.Precedence pick = boardPick;
+        final java.util.IdentityHashMap<Casualty, ListFacts> known = facts;
+        repo.setMapNarrow(words.length == 0 && pick == null ? null : (c, to) -> {
+            if (pick != null && (!isOpen(c) || c.precedence != pick)) return false;
+            ListFacts f = known.get(c);
+            return matches(f != null ? f.hay : haystack(c, to), words);
+        });
         if (BuildConfig.DEBUG) Log.d(TAG, "list scan " + (scanned - start) + " ms, rows and board " + (SystemClock.uptimeMillis() - scanned) + " ms");
 
         listFoot.removeAllViews();
@@ -608,6 +632,27 @@ class Ui {
     private static boolean isOpen(Casualty c) { return c.status.isOpen(); }
 
     /** Filter button for the list header; blue while a filter is on. */
+    /** Which markers the map shows; highlighted when it does not show every card. */
+    private Button mapButton() {
+        boolean on = MapShow.mode() != MapShow.ALL;
+        Button b = button(s(on ? R.string.map_button_on : R.string.map_button),
+                on ? Style.BLUE : Style.CARD, on ? 0 : Style.GREY, on ? Style.on(Style.BLUE) : Style.TEXT, this::mapDialog);
+        b.setTextSize(13);
+        return b;
+    }
+
+    private void mapDialog() {
+        String[] names = { s(R.string.map_show_all), s(R.string.map_show_list), s(R.string.map_show_open) };
+        new AlertDialog.Builder(dialogContext()).setTitle(s(R.string.map_show_title))
+                .setSingleChoiceItems(names, MapShow.mode(), (d, which) -> {
+                    MapShow.setMode(which);
+                    d.dismiss();
+                    repo.mapRuleChanged();
+                    refreshList();
+                })
+                .setNegativeButton(s(R.string.cancel), null).show();
+    }
+
     private Button filterButton() {
         boolean on = ListFilter.active();
         Button b = button(s(on ? R.string.filter_button_on : R.string.filter_button),
@@ -1648,6 +1693,7 @@ class Ui {
      */
     private void showCard(final Casualty c, final boolean isNew, final Card seen, final Map<String, String> picks) {
         final LinearLayout col = screen();
+        if (!isNew) repo.setOpenCard(c.uid);
         col.addView(secondary(s(R.string.back_discard), this::showList), margins(0, 0, 0, 8));
         col.addView(header(isNew ? s(R.string.new_casualty) : s(R.string.tccc_card, c.label()), repo.mgrs(c.lat, c.lon)));
         if (!isNew) {

@@ -197,6 +197,7 @@ class Repo implements CotServiceRemote.CotEventListener {
                     if (!removed) acceptFromMarker(item);
                     watch(item, !removed);
                     applyIcon(item, false);
+                    if (!removed) showOrHide(item);
                 }
             } catch (Exception e) {
                 Log.e(TAG, "could not set marker icon", e);
@@ -584,6 +585,7 @@ class Repo implements CotServiceRemote.CotEventListener {
 
     /** Run {@link #onAnyChange} and {@link #onCardsChange} on the UI thread. */
     private void changed() {
+        mapRuleChanged();
         final Runnable r = onAnyChange, l = onCardsChange;
         if (r != null) MapView.getMapView().post(r);
         if (l != null) MapView.getMapView().post(l);
@@ -1021,7 +1023,8 @@ class Repo implements CotServiceRemote.CotEventListener {
      */
     private void forgetAll(List<String> uids, boolean stored) {
         if (uids.isEmpty()) return;
-        for (String uid : uids) forgetHere(uid);
+        for (String uid : uids) forgetHere(uid, false);
+        removeMarkers(uids);
         if (stored) {
             SqliteCardStorage db = storage;
             if (db != null) {
@@ -1107,7 +1110,10 @@ class Repo implements CotServiceRemote.CotEventListener {
     }
 
     /** {@link #forget} without the stored event and the send log write. */
-    private void forgetHere(String uid) {
+    private void forgetHere(String uid) { forgetHere(uid, true); }
+
+    /** {@code marker}: also take its marker off the map now; false when the caller does it for many at once. */
+    private void forgetHere(String uid, boolean marker) {
         synchronized (this) { cards.remove(uid); }
         summaries.remove(uid);
         sendLog.forget(uid);
@@ -1116,8 +1122,43 @@ class Repo implements CotServiceRemote.CotEventListener {
         Runnable pending;
         synchronized (pendingRemovals) { pending = pendingRemovals.remove(uid); }
         if (pending != null) MapView.getMapView().removeCallbacks(pending);
+        if (!marker) return;
         MapItem mi = MapView.getMapView().getRootGroup().deepFindUID(uid);
         if (mi != null) mi.removeFromGroup();
+    }
+
+    /** Markers taken off the map per pass of the UI thread; see {@link #removeMarkers}. */
+    private static final int REMOVE_BATCH = 200;
+
+    /**
+     * Takes the markers of these cards off the map: one look over the map instead of a lookup per
+     * card, and a few hundred per pass of the UI thread, so removing thousands does not freeze it.
+     */
+    private void removeMarkers(final java.util.Collection<String> uids) {
+        if (uids.isEmpty()) return;
+        final MapView mv = MapView.getMapView();
+        mv.post(new Runnable() {
+            @Override public void run() {
+                java.util.Set<String> gone = new java.util.HashSet<>(uids);
+                final List<MapItem> items = new ArrayList<>();
+                for (MapItem mi : mv.getRootGroup().deepFindItems("type", CotCodec.TYPE_CASUALTY)) if (gone.contains(mi.getUID())) items.add(mi);
+                final long begin = SystemClock.uptimeMillis();
+                Runnable step = new Runnable() {
+                    int next;
+                    @Override public void run() {
+                        int end = Math.min(items.size(), next + REMOVE_BATCH);
+                        for (; next < end; next++) {
+                            MapItem mi = items.get(next);
+                            // A card made again with this uid meanwhile keeps its marker.
+                            if (store.get(mi.getUID()) == null && mi.getGroup() != null) mi.removeFromGroup();
+                        }
+                        if (next < items.size()) mv.post(this);
+                        else Log.i(TAG, "took " + items.size() + " markers off the map in " + (SystemClock.uptimeMillis() - begin) + " ms");
+                    }
+                };
+                step.run();
+            }
+        });
     }
 
     // ------------------------------------------------------------------ 9-line requests
@@ -1264,8 +1305,18 @@ class Repo implements CotServiceRemote.CotEventListener {
      * now, so ATAK does not take it for stale; the stored event is not changed. Runs once per start,
      * off the UI thread, in batches.
      */
+    private final Object restoring = new Object();
+    /** Whether the markers were put back once this run; after that a change of what the map shows may put more back. */
+    private volatile boolean restoredOnce;
+
     private void restoreMarkers() {
+        synchronized (restoring) { restoreMarkersNow(); restoredOnce = true; }
+    }
+
+    private void restoreMarkersNow() {
         if (!started) return;
+        // An earlier pass's guard ends with this one, not while it runs.
+        MapView.getMapView().removeCallbacks(clearRestored);
         long begin = SystemClock.uptimeMillis();
         final java.util.Set<String> onMap = new java.util.HashSet<>();
         final java.util.concurrent.CountDownLatch read = new java.util.concurrent.CountDownLatch(1);
@@ -1288,7 +1339,8 @@ class Repo implements CotServiceRemote.CotEventListener {
         for (Map.Entry<String, Summary> e : summaries.entrySet()) {
             if (e.getValue().voided || !isCasualtyUid(e.getKey())) continue;
             stored++;
-            if (!onMap.contains(e.getKey())) missing.add(e.getKey());
+            // A card the map does not show gets its marker when it is shown.
+            if (!onMap.contains(e.getKey()) && showsOnMap(e.getKey())) missing.add(e.getKey());
         }
         int put = 0, failed = 0;
         for (int i = 0; i < missing.size() && started; i++) {
@@ -1317,10 +1369,133 @@ class Repo implements CotServiceRemote.CotEventListener {
                 try { Thread.sleep(100); } catch (InterruptedException e) { return; }
             }
         }
+        if (put == 0 && failed == 0 && restoredOnce) return;
         Log.i(TAG, "put back " + put + " markers of " + stored + " stored cards (" + onMap.size() + " already on the map, "
                 + failed + " could not be read) in " + (SystemClock.uptimeMillis() - begin) + " ms");
         // The markers are added shortly after dispatch; after that, every marker event is read as usual.
-        MapView.getMapView().postDelayed(new Runnable() { @Override public void run() { restored.clear(); } }, 60_000);
+        final MapView mv = MapView.getMapView();
+        mv.removeCallbacks(clearRestored);
+        mv.postDelayed(clearRestored, 60_000);
+    }
+
+    private final Runnable clearRestored = new Runnable() { @Override public void run() { restored.clear(); } };
+
+    // ------------------------------------------------------------------ what the map shows
+
+    /** Narrows {@link MapShow#LIST} to what the open list shows beyond its filter: its search and board pick. */
+    interface MapNarrow { boolean lets(Casualty c, String handedTo); }
+    private volatile MapNarrow mapNarrow;
+    /** The card open on screen, for {@link MapShow#OPEN}; null when none is. */
+    private volatile String openCard;
+    /** The uids whose marker this device shows; null when it shows every card. Read on any thread. */
+    private volatile java.util.Set<String> mapShown;
+    private static final long MAP_RULE_DELAY_MS = 300;
+
+    /** Set by the list while it is open; null when it closes. */
+    void setMapNarrow(MapNarrow n) { mapNarrow = n; mapRuleChanged(); }
+
+    /** The card open on screen, or null. */
+    void setOpenCard(String uid) {
+        if (uid == null ? openCard == null : uid.equals(openCard)) return;
+        openCard = uid;
+        mapRuleChanged();
+    }
+
+    /**
+     * Whether this device shows the marker of {@code uid} on its map. A card the last working-out
+     * did not show, e.g. one that has just arrived, is decided again on its own, so a card that
+     * should show is not hidden until the next working-out.
+     */
+    boolean showsOnMap(String uid) {
+        java.util.Set<String> s = mapShown;
+        if (s == null || s.contains(uid)) return true;
+        Casualty c = store.get(uid);
+        return c != null && mapLets(c, MapShow.mode(), new ListFilter.Snapshot(), mapNarrow);
+    }
+
+    /** The longest a change of what the map shows waits while changes keep coming. */
+    private static final long MAP_RULE_MAX_WAIT_MS = 1000;
+    /** When the oldest change not yet worked out came, or 0. */
+    private volatile long mapRulePendingSince;
+
+    /** What the map shows may have changed: worked out again shortly, once for a burst of changes. */
+    void mapRuleChanged() {
+        MapView mv = MapView.getMapView();
+        if (mv == null || !started) return;
+        long now = SystemClock.uptimeMillis();
+        long since = mapRulePendingSince;
+        if (since == 0) mapRulePendingSince = since = now;
+        // Waits for a quiet moment, but never longer than the maximum while changes keep coming.
+        if (now - since >= MAP_RULE_MAX_WAIT_MS) return;
+        mv.removeCallbacks(updateMapShown);
+        mv.postDelayed(updateMapShown, Math.min(MAP_RULE_DELAY_MS, since + MAP_RULE_MAX_WAIT_MS - now));
+    }
+
+    private final Runnable updateMapShown = new Runnable() {
+        @Override public void run() {
+            mapRulePendingSince = 0;
+            if (!started || !loaded()) return;
+            long begin = SystemClock.uptimeMillis();
+            java.util.Set<String> was = mapShown;
+            java.util.Set<String> now = mapRule();
+            if (was == null && now == null) return;
+            mapShown = now;
+            int shown = 0, hidden = 0;
+            for (MapItem mi : MapView.getMapView().getRootGroup().deepFindItems("type", CotCodec.TYPE_CASUALTY)) {
+                if (!isCasualtyUid(mi.getUID())) continue;
+                // Decided by the set just worked out: no card is looked at again here.
+                boolean on = now == null || now.contains(mi.getUID());
+                if (mi.getVisible() != on) mi.setVisible(on);
+                if (on) shown++; else hidden++;
+            }
+            Log.i(TAG, "map shows " + (now == null ? "every card" : now.size() + " cards") + ": " + shown + " markers shown, "
+                    + hidden + " hidden, in " + (SystemClock.uptimeMillis() - begin) + " ms");
+            // Cards shown now whose marker was not put back while they were hidden.
+            if (restoredOnce) new Thread(new Runnable() { @Override public void run() { restoreMarkers(); } }, "casualtykit-markers").start();
+        }
+    };
+
+    /** The uids the map shows under the current choice; null for every card. On the UI thread. */
+    private java.util.Set<String> mapRule() {
+        int mode = MapShow.mode();
+        if (mode == MapShow.ALL) return null;
+        String open = openCard;
+        if (mode == MapShow.OPEN && open != null) return java.util.Collections.singleton(open);
+        ListFilter.Snapshot lf = new ListFilter.Snapshot();
+        MapNarrow narrow = mapNarrow;
+        java.util.Set<String> out = new java.util.HashSet<>();
+        for (Casualty c : store.sorted()) if (mapLets(c, MapShow.LIST, lf, narrow)) out.add(c.uid);
+        return out;
+    }
+
+    /** Whether the map shows {@code c} under {@code mode}, with the list filter {@code lf} and the open list's {@code narrow}. */
+    private boolean mapLets(Casualty c, int mode, ListFilter.Snapshot lf, MapNarrow narrow) {
+        if (mode == MapShow.ALL) return true;
+        String open = openCard;
+        if (mode == MapShow.OPEN && open != null) return open.equals(c.uid);
+        String to = handedTo(c.uid);
+        if (!lf.shows(c, !to.isEmpty(), handedOverByMe(c.uid))) return false;
+        return narrow == null || narrow.lets(c, to);
+    }
+
+    /** Debug: casualty markers on the map, shown and hidden, and how many cards the map's choice shows. On the UI thread. */
+    String markerCounts() {
+        int on = 0, off = 0;
+        for (MapItem mi : MapView.getMapView().getRootGroup().deepFindItems("type", CotCodec.TYPE_CASUALTY)) {
+            if (!isCasualtyUid(mi.getUID())) continue;
+            if (mi.getVisible()) on++; else off++;
+        }
+        java.util.Set<String> s = mapShown;
+        return on + " shown, " + off + " hidden; mode " + MapShow.mode() + ", rule " + (s == null ? "every card" : s.size() + " cards")
+                + ", open " + openCard;
+    }
+
+    /** Shows or hides one marker as the map's choice says; returns whether it is shown. */
+    private boolean showOrHide(MapItem item) {
+        if (!isCasualtyUid(item.getUID())) return true;
+        boolean on = showsOnMap(item.getUID());
+        if (item.getVisible() != on) item.setVisible(on);
+        return on;
     }
 
     /** Merge the card a casualty marker carries, if it is newer than ours. */

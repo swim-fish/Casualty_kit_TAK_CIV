@@ -516,6 +516,12 @@
     <string name="filter_showing">Showing %1$d of %2$d</string>
     <string name="filter_none_match">None of the %1$d casualties match the filter.</string>
     <string name="ok">OK</string>
+    <string name="map_button">MAP</string>
+    <string name="map_button_on">MAP ●</string>
+    <string name="map_show_title">Markers on this map</string>
+    <string name="map_show_all">All cards</string>
+    <string name="map_show_list">Cards the list shows (filter, search, board)</string>
+    <string name="map_show_open">Only the card open on screen (otherwise as the list)</string>
     <string name="filter_button">FILTER</string>
     <string name="filter_button_on">FILTER ON</string>
     <string name="filter_title">Show in the list</string>

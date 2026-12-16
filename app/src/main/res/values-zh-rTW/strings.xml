@@ -487,6 +487,12 @@
     <string name="filter_showing">顯示 %1$d／共 %2$d 人</string>
     <string name="filter_none_match">共 %1$d 人，沒有符合篩選條件的傷患。</string>
     <string name="ok">確定</string>
+    <string name="map_button">地圖</string>
+    <string name="map_button_on">地圖 ●</string>
+    <string name="map_show_title">這台裝置地圖上的標記</string>
+    <string name="map_show_all">全部傷患卡</string>
+    <string name="map_show_list">跟清單一樣（篩選、搜尋、看板）</string>
+    <string name="map_show_open">只顯示開啟中的卡（沒開卡時跟清單一樣）</string>
     <string name="filter_button">篩選</string>
     <string name="filter_button_on">篩選中</string>
     <string name="filter_title">清單顯示</string>

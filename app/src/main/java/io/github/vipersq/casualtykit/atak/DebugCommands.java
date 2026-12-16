@@ -77,6 +77,13 @@ final class DebugCommands extends BroadcastReceiver {
                 }, "casualtykit-dump").start();
                 return;
             }
+            if ("mapshow".equals(op)) {
+                MapShow.setMode(Integer.parseInt(i.getStringExtra("mode")));
+                repo.mapRuleChanged();
+                Log.i(TAG, "map shows mode " + MapShow.mode());
+                return;
+            }
+            if ("markers".equals(op)) { Log.i(TAG, "markers: " + repo.markerCounts()); return; }
             if ("dropsummaries".equals(op)) { repo.dropSummaries(); Log.i(TAG, "dropped every stored summary"); return; }
             // Every stored summary made again from its event and compared: a difference is a bug.
             if ("verify".equals(op)) {
