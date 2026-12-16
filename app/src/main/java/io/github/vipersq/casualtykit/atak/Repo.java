@@ -29,6 +29,7 @@ import com.atakmap.coremap.maps.coords.GeoPoint;
 
 import java.io.ByteArrayOutputStream;
 import java.io.File;
+import java.util.LinkedHashMap;
 import java.io.InputStream;
 import java.io.OutputStream;
 import java.nio.charset.StandardCharsets;
@@ -53,6 +54,8 @@ import io.github.vipersq.casualtykit.core.crdt.Card;
 import io.github.vipersq.casualtykit.core.crdt.Entry;
 import io.github.vipersq.casualtykit.core.crdt.CardBridge;
 import io.github.vipersq.casualtykit.core.crdt.CardCot;
+import io.github.vipersq.casualtykit.core.store.CardStorage;
+import io.github.vipersq.casualtykit.core.store.Migration;
 
 /** Glue between the platform-neutral core and ATAK: storage, map markers and the network. */
 class Repo implements CotServiceRemote.CotEventListener {
@@ -131,6 +134,15 @@ class Repo implements CotServiceRemote.CotEventListener {
     final VitalsAlerts alerts = new VitalsAlerts();
     /** Resolved in {@link #start()} so the class can be constructed without a running ATAK. */
     private File dir;
+    /**
+     * The card database, or null while this run keeps the cards in one file each: before the
+     * database is opened, and for the whole run when it could not be opened or the copy of the
+     * files into it could not be verified. See docs/adr/0001-scale-card-store-and-list.md.
+     */
+    private volatile SqliteCardStorage storage;
+    private static final String DB_NAME = "cards.sqlite";
+    /** Where the card files go once they are in the database: a backup, never loaded again. */
+    private static final String MIGRATED = "migrated";
     /** Set by the UI; called on the UI thread when a record arrives from the network. */
     Runnable onRemoteChange;
     /** Set by the plugin; called on the UI thread whenever the set of cards changes, e.g. to recolour the tool icon. */
@@ -196,7 +208,7 @@ class Repo implements CotServiceRemote.CotEventListener {
         final long begin = SystemClock.uptimeMillis();
         Thread loader = new Thread(new Runnable() {
             @Override public void run() {
-                final int n = loadCards();
+                final int n = openAndLoad();
                 if (!started) return;
                 loadSendLog();
                 List<Runnable> held;
@@ -223,8 +235,109 @@ class Repo implements CotServiceRemote.CotEventListener {
         loader.start();
     }
 
-    /** Reads the stored cards; returns how many files were read. Runs on the loader thread. */
-    private int loadCards() {
+    /**
+     * Opens the card database, copying the card files into it the first time, and reads the cards.
+     * Falls back to the files for this run when the database cannot be used; then nothing is
+     * written to the database, so the next start copies the files again. Returns how many cards
+     * were read. Runs on the loader thread.
+     */
+    private int openAndLoad() {
+        SqliteCardStorage db = null;
+        try {
+            if (!IOProviderFactory.exists(dir)) IOProviderFactory.mkdirs(dir);
+            db = new SqliteCardStorage(new File(dir, DB_NAME));
+            if (db.meta(Migration.DONE) == null) migrate(db);
+            if (db.meta(Migration.DONE) != null) {
+                storage = db;
+                List<CardStorage.Row> rows = db.loadAll();
+                rows.addAll(adoptLeftovers(db, rows));
+                moveToMigrated();
+                int n = 0;
+                for (CardStorage.Row row : rows) { loadEvent(row.event); n++; }
+                return n;
+            }
+            Log.w(TAG, "the card database did not verify; this run keeps the cards in files");
+        } catch (Exception e) {
+            Log.e(TAG, "could not open the card database; this run keeps the cards in files", e);
+        }
+        if (db != null) db.close();
+        storage = null;
+        return loadFiles();
+    }
+
+    /** Copies the card files and the send log into {@code db}; see {@link Migration#run}. */
+    private void migrate(SqliteCardStorage db) throws Exception {
+        long begin = SystemClock.uptimeMillis();
+        Map<String, String> files = new LinkedHashMap<>();
+        Map<String, Long> modified = new HashMap<>();
+        File[] list = IOProviderFactory.listFiles(dir);
+        if (list != null) {
+            for (File f : list) {
+                if (!f.getName().endsWith(".cot") || IOProviderFactory.isDirectory(f)) continue;
+                files.put(f.getName(), read(f));
+                modified.put(f.getName(), IOProviderFactory.lastModified(f));
+            }
+        }
+        File log = new File(dir, SEND_LOG);
+        String sent = IOProviderFactory.exists(log) ? read(log) : null;
+        Migration.Result r = Migration.run(files, modified, sent, db);
+        Log.i(TAG, "copied " + r.copied.size() + " card files into the database (" + r.skipped.size()
+                + " hold no casualty), verified=" + r.verified + ", in " + (SystemClock.uptimeMillis() - begin) + " ms");
+    }
+
+    /**
+     * Card files found after the copy, written by an older version run since: those of cards the
+     * database does not hold are stored and returned; for the others the database is newer. The
+     * files are moved away afterwards in either case.
+     */
+    private List<CardStorage.Row> adoptLeftovers(SqliteCardStorage db, List<CardStorage.Row> held) throws Exception {
+        List<CardStorage.Row> out = new ArrayList<>();
+        File[] list = IOProviderFactory.listFiles(dir);
+        if (list == null) return out;
+        java.util.Set<String> have = new java.util.HashSet<>();
+        for (CardStorage.Row r : held) have.add(r.uid);
+        for (File f : list) {
+            if (!f.getName().endsWith(".cot") || IOProviderFactory.isDirectory(f)) continue;
+            String event = read(f);
+            CardStorage.Kind kind = Migration.kindOf(event);
+            String uid = kind == null ? null : Migration.uidOf(event);
+            if (uid == null || !have.add(uid)) continue;
+            out.add(new CardStorage.Row(uid, kind, event, IOProviderFactory.lastModified(f)));
+        }
+        if (!out.isEmpty()) {
+            db.putAll(out);
+            Log.i(TAG, "stored " + out.size() + " card files an older version wrote since the copy");
+        }
+        return out;
+    }
+
+    /**
+     * Moves the card files and the send log into {@link #MIGRATED} once they are in the database.
+     * Also moves files an older version wrote here later; see {@link #adoptLeftovers}.
+     */
+    private void moveToMigrated() {
+        File[] list = IOProviderFactory.listFiles(dir);
+        if (list == null) return;
+        File to = new File(dir, MIGRATED);
+        int n = 0;
+        for (File f : list) {
+            String name = f.getName();
+            if (!(name.endsWith(".cot") || name.equals(SEND_LOG)) || IOProviderFactory.isDirectory(f)) continue;
+            try {
+                if (!IOProviderFactory.exists(to)) IOProviderFactory.mkdirs(to);
+                File dest = new File(to, name);
+                if (IOProviderFactory.exists(dest)) IOProviderFactory.delete(dest);
+                if (IOProviderFactory.renameTo(f, dest)) n++;
+                else Log.w(TAG, "could not move " + name + " to " + MIGRATED);
+            } catch (Exception e) {
+                Log.e(TAG, "could not move " + name + " to " + MIGRATED, e);
+            }
+        }
+        if (n > 0) Log.i(TAG, "moved " + n + " files to " + MIGRATED);
+    }
+
+    /** Reads the card files, as versions before the database did; returns how many were read. */
+    private int loadFiles() {
         int n = 0;
         try {
             if (!IOProviderFactory.exists(dir)) IOProviderFactory.mkdirs(dir);
@@ -232,19 +345,8 @@ class Repo implements CotServiceRemote.CotEventListener {
             if (files != null) {
                 for (File f : files) {
                     if (!f.getName().endsWith(".cot")) continue;
-                    String xml = read(f);
+                    loadEvent(read(f));
                     n++;
-                    Card card = CardCot.fromCot(xml);
-                    if (card != null) {
-                        synchronized (this) { cards.put(card.uid, card); }
-                        if (!card.isVoided()) store.putLocal(CardBridge.project(card));
-                        continue;
-                    }
-                    Casualty c = CotCodec.casualtyFromCot(xml);
-                    if (c != null) {
-                        store.mergeRemote(c);
-                        if (CardCot.hasCard(xml)) synchronized (this) { newer.add(c.uid); }
-                    }
                 }
             }
         } catch (Exception e) {
@@ -252,6 +354,65 @@ class Repo implements CotServiceRemote.CotEventListener {
         }
         return n;
     }
+
+    /** Takes in one stored event, as it was written or received. */
+    private void loadEvent(String xml) {
+        Card card = CardCot.fromCot(xml);
+        if (card != null) {
+            synchronized (this) { cards.put(card.uid, card); }
+            if (!card.isVoided()) store.putLocal(CardBridge.project(card));
+            return;
+        }
+        Casualty c = CotCodec.casualtyFromCot(xml);
+        if (c != null) {
+            store.mergeRemote(c);
+            if (CardCot.hasCard(xml)) synchronized (this) { newer.add(c.uid); }
+        }
+    }
+
+    /** Stores a card's event, in the database or, when this run keeps files, in its file. */
+    private void persist(String uid, CardStorage.Kind kind, String event) {
+        SqliteCardStorage db = storage;
+        if (db == null) { write(new File(dir, safe(uid) + ".cot"), event); return; }
+        try {
+            db.put(new CardStorage.Row(uid, kind, event, System.currentTimeMillis()));
+        } catch (Exception e) {
+            Log.e(TAG, "could not save card " + uid, e);
+        }
+    }
+
+    /** Removes a card's stored event. */
+    private void unpersist(String uid) {
+        SqliteCardStorage db = storage;
+        try {
+            if (db != null) { db.remove(uid); return; }
+            File f = new File(dir, safe(uid) + ".cot");
+            if (IOProviderFactory.exists(f)) IOProviderFactory.delete(f);
+        } catch (Exception e) {
+            Log.e(TAG, "could not delete saved card " + uid, e);
+        }
+    }
+
+    /**
+     * Debug: every stored card as uid, kind and the SHA-256 of its event, sorted by uid, to prove
+     * a card's event unchanged. Empty when this run keeps files.
+     */
+    List<String> storedHashes() throws Exception {
+        List<String> out = new ArrayList<>();
+        SqliteCardStorage db = storage;
+        if (db == null) return out;
+        java.security.MessageDigest md = java.security.MessageDigest.getInstance("SHA-256");
+        for (CardStorage.Row r : db.loadAll()) {
+            StringBuilder hex = new StringBuilder();
+            for (byte b : md.digest(r.event.getBytes(StandardCharsets.UTF_8))) hex.append(String.format("%02x", b));
+            out.add(r.uid + " " + r.kind + " " + hex);
+        }
+        java.util.Collections.sort(out);
+        return out;
+    }
+
+    /** Whether this run keeps the cards in the database. */
+    boolean usesDatabase() { return storage != null; }
 
     /** The rest of {@link #start()}, on the UI thread once the cards are loaded. */
     private void finishStart() {
@@ -364,6 +525,9 @@ class Repo implements CotServiceRemote.CotEventListener {
         MapView.getMapView().removeCallbacks(iconSweep);
         if (link != null) { link.dispose(); link = null; }
         if (debug != null) { debug.unregister(); debug = null; }
+        // Closed, not dropped: a write still under way opens it again rather than writing a file.
+        SqliteCardStorage db = storage;
+        if (db != null) db.close();
         synchronized (watched) {
             for (PointMapItem p : watched.keySet()) p.removeOnPointChangedListener(moveListener);
             watched.clear();
@@ -641,7 +805,7 @@ class Repo implements CotServiceRemote.CotEventListener {
     /** Show, store and send a card after a local edit. */
     private boolean commit(Card card, boolean send) {
         String xml = CardCot.toCot(card, System.currentTimeMillis(), STALE_MS);
-        write(new File(dir, safe(card.uid) + ".cot"), xml);
+        persist(card.uid, CardStorage.Kind.CRDT, xml);
         boolean ok;
         if (card.isVoided()) {
             store.remove(card.uid);
@@ -731,27 +895,100 @@ class Repo implements CotServiceRemote.CotEventListener {
      * Returns how many cards were removed.
      */
     int deleteIncident(String incident) {
-        int n = 0;
-        for (Casualty c : store.sorted()) {
-            if (incident != null && !incident.equals(c.incident)) continue;
-            forget(c.uid);
-            n++;
+        List<String> uids = new ArrayList<>();
+        for (Casualty c : store.sorted()) if (incident == null || incident.equals(c.incident)) uids.add(c.uid);
+        forgetAll(uids, true);
+        if (!uids.isEmpty()) changed();
+        return uids.size();
+    }
+
+    /** Debug: removes from this device every card whose uid starts with {@code prefix}, as {@link #delete}. */
+    int deletePrefix(String prefix) {
+        java.util.Set<String> found = new java.util.LinkedHashSet<>();
+        for (Casualty c : store.sorted()) if (c.uid.startsWith(prefix)) found.add(c.uid);
+        synchronized (this) { for (String u : cards.keySet()) if (u.startsWith(prefix)) found.add(u); }
+        List<String> uids = new ArrayList<>(found);
+        forgetAll(uids, true);
+        if (!uids.isEmpty()) changed();
+        return uids.size();
+    }
+
+    /**
+     * {@link #forget} for many cards, with one database write and one send log write, so removing
+     * thousands does not hold up the UI thread. {@code stored}: also remove their stored events.
+     */
+    private void forgetAll(List<String> uids, boolean stored) {
+        if (uids.isEmpty()) return;
+        for (String uid : uids) forgetHere(uid);
+        if (stored) {
+            SqliteCardStorage db = storage;
+            if (db != null) {
+                try { db.removeAll(uids); } catch (Exception e) { Log.e(TAG, "could not delete saved cards", e); }
+            } else {
+                for (String uid : uids) unpersist(uid);
+            }
         }
-        if (n > 0) changed();
-        return n;
+        saveSendLog();
+    }
+
+    /**
+     * Full removal (Settings, after two confirmations): every card on this device, withdrawn ones
+     * included, the send log, the card database and the files kept in {@link #MIGRATED}. Their
+     * markers leave the map, as for {@link #delete}. Nothing is sent. The rest of the run keeps
+     * files; the next start makes a new database. Returns how many cards were removed.
+     */
+    int removeEverything() {
+        java.util.Set<String> uids = new java.util.LinkedHashSet<>();
+        for (Casualty c : store.sorted()) uids.add(c.uid);
+        synchronized (this) { uids.addAll(cards.keySet()); }
+        // The stored events go with the database below.
+        forgetAll(new ArrayList<>(uids), false);
+        synchronized (this) { cards.clear(); newer.clear(); }
+        SqliteCardStorage db = storage;
+        storage = null;
+        if (db != null) {
+            try { db.removeAll(); } catch (Exception e) { Log.e(TAG, "could not empty the card database", e); }
+            db.close();
+        }
+        try {
+            for (String end : new String[] { "", "-journal", "-wal", "-shm" }) {
+                File f = new File(dir, DB_NAME + end);
+                if (IOProviderFactory.exists(f)) IOProviderFactory.delete(f);
+            }
+            File[] list = IOProviderFactory.listFiles(dir);
+            if (list != null) for (File f : list) {
+                String name = f.getName();
+                if ((name.endsWith(".cot") || name.equals(SEND_LOG)) && !IOProviderFactory.isDirectory(f)) IOProviderFactory.delete(f);
+            }
+            File kept = new File(dir, MIGRATED);
+            if (IOProviderFactory.exists(kept)) {
+                File[] old = IOProviderFactory.listFiles(kept);
+                if (old != null) for (File f : old) IOProviderFactory.delete(f);
+                IOProviderFactory.delete(kept);
+            }
+            // The rest of this run keeps files, as before the database; the next start copies
+            // whatever arrived meanwhile into a new database.
+        } catch (Exception e) {
+            Log.e(TAG, "could not remove all card data", e);
+        }
+        sendLog = new SendLog();
+        saveSendLog();
+        Log.i(TAG, "removed all card data: " + uids.size() + " cards");
+        changed();
+        return uids.size();
     }
 
     private void forget(String uid) {
+        forgetHere(uid);
+        unpersist(uid);
+        saveSendLog();
+    }
+
+    /** {@link #forget} without the stored event and the send log write. */
+    private void forgetHere(String uid) {
         synchronized (this) { cards.remove(uid); }
         sendLog.forget(uid);
-        saveSendLog();
         store.remove(uid);
-        try {
-            File f = new File(dir, safe(uid) + ".cot");
-            if (IOProviderFactory.exists(f)) IOProviderFactory.delete(f);
-        } catch (Exception e) {
-            Log.e(TAG, "could not delete saved card", e);
-        }
         // Removed now; a removal still waiting could take a later copy's marker.
         Runnable pending;
         synchronized (pendingRemovals) { pending = pendingRemovals.remove(uid); }
@@ -956,7 +1193,7 @@ class Repo implements CotServiceRemote.CotEventListener {
 
     /** Store and show a card that changed because of what was received. */
     private void arrived(final Card card, boolean behind) {
-        write(new File(dir, safe(card.uid) + ".cot"), CardCot.toCot(card, System.currentTimeMillis(), STALE_MS));
+        persist(card.uid, CardStorage.Kind.CRDT, CardCot.toCot(card, System.currentTimeMillis(), STALE_MS));
         Casualty old = store.get(card.uid);
         final Casualty c = CardBridge.project(card);
         if (card.isVoided()) {
@@ -1081,7 +1318,9 @@ class Repo implements CotServiceRemote.CotEventListener {
     private void loadSendLog() {
         File f = new File(dir, SEND_LOG);
         try {
-            sendLog = IOProviderFactory.exists(f) ? SendLog.read(read(f)) : new SendLog();
+            SqliteCardStorage db = storage;
+            String text = db != null ? db.meta(Migration.SEND_LOG) : IOProviderFactory.exists(f) ? read(f) : null;
+            sendLog = text != null ? SendLog.read(text) : new SendLog();
         } catch (Exception e) {
             Log.e(TAG, "could not read the send log", e);
             sendLog = new SendLog();
@@ -1091,7 +1330,13 @@ class Repo implements CotServiceRemote.CotEventListener {
     }
 
     private void saveSendLog() {
-        if (dir != null) write(new File(dir, SEND_LOG), sendLog.write());
+        SqliteCardStorage db = storage;
+        if (db == null) { if (dir != null) write(new File(dir, SEND_LOG), sendLog.write()); return; }
+        try {
+            db.setMeta(Migration.SEND_LOG, sendLog.write());
+        } catch (Exception e) {
+            Log.e(TAG, "could not save the send log", e);
+        }
     }
 
     /** A casualty from a version that replaces whole cards: store it if it supersedes ours, and tell the UI. */
@@ -1104,7 +1349,9 @@ class Repo implements CotServiceRemote.CotEventListener {
             Casualty old = store.get(c.uid);
             Vitals before = old == null ? null : old.latestVitals();
             if (!store.mergeRemote(c)) return;
-            write(new File(dir, safe(c.uid) + ".cot"), event != null ? event : CotCodec.toCot(c, System.currentTimeMillis(), STALE_MS));
+            boolean byNewer = event != null && CardCot.hasCard(event);
+            persist(c.uid, byNewer ? CardStorage.Kind.NEWER : CardStorage.Kind.LEGACY,
+                    event != null ? event : CotCodec.toCot(c, System.currentTimeMillis(), STALE_MS));
             refreshIcon(c.uid);
             changed();
             final List<String> fresh = alerts.newAlerts(before, c.latestVitals());

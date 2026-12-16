@@ -28,7 +28,9 @@ import io.github.vipersq.casualtykit.core.crdt.Card;
  * adb shell am broadcast -a io.github.vipersq.casualtykit.DEBUG --es op withdraw --es uid CASKIT-T1
  * </pre>
  *
- * {@code forget} removes a card from this device only, as Remove data does, to clean up after a test.
+ * {@code forget} removes a card from this device only, as Remove data does, to clean up after a test;
+ * {@code forgetprefix} does so for every card whose uid starts with {@code uid} (8 characters or more).
+ * {@code dump} logs every stored card with the SHA-256 of its event.
  * {@code open} holds the card as a screen would; a later {@code save} for the same uid then saves
  * from that held copy, as a screen that stayed open while updates arrived. Without a held copy
  * {@code save} opens and saves at once. Fields: name, blood, allergies, unit, notes, status,
@@ -61,6 +63,20 @@ final class DebugCommands extends BroadcastReceiver {
             String op = i.getStringExtra("op"), uid = i.getStringExtra("uid");
             // "uid" here is a prefix: only casualties whose uid starts with it are converted.
             if ("convert".equals(op)) { Log.i(TAG, "old format before=" + repo.oldFormatCount() + " converted=" + repo.convertOldFormat(uid == null ? "" : uid)); return; }
+            // The stored events: one line per card with the SHA-256 of its event, then a count.
+            if ("dump".equals(op)) {
+                java.util.List<String> rows = repo.storedHashes();
+                for (String r : rows) Log.i(TAG, "stored " + r);
+                Log.i(TAG, "stored cards: " + rows.size() + ", database=" + repo.usesDatabase() + ", listed=" + repo.store.size());
+                return;
+            }
+            // "uid" here is a prefix: every casualty whose uid starts with it is removed from this device.
+            if ("forgetprefix".equals(op) && uid != null && uid.length() >= 8) {
+                long t = android.os.SystemClock.uptimeMillis();
+                int n = repo.deletePrefix(uid);
+                Log.i(TAG, "removed from this device " + n + " cards starting " + uid + " in " + (android.os.SystemClock.uptimeMillis() - t) + " ms");
+                return;
+            }
             if (op == null || uid == null) { Log.w(TAG, "need op and uid"); return; }
             if (op.equals("withdraw")) { repo.withdraw(uid); Log.i(TAG, "withdrew " + uid); return; }
             if (op.equals("forget")) { repo.delete(uid); Log.i(TAG, "removed from this device " + uid); return; }

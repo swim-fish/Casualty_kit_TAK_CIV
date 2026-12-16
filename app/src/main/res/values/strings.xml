@@ -562,6 +562,15 @@
     <string name="remove_all_title">Remove all cards (%1$d)?</string>
     <string name="remove_message">Removed from this device only. This cannot be undone here. Other devices keep their copy, and a card comes back when one of them sends it again.</string>
     <string name="remove_note">Removes casualty cards from this device only. 9-line requests and other devices are not affected.</string>
+    <string name="remove_everything">Remove all card data</string>
+    <string name="remove_everything_note">Also removes the card database, withdrawn cards, the send log and the backup of the card files kept when this version first started.</string>
+    <string name="remove_everything_title">Remove all card data on this device?</string>
+    <string name="remove_everything_message">This removes every casualty card on this device, the withdrawn cards that keep old copies from coming back, the send log, the card database and the backup of the card files kept when this version first started. Nothing is sent. Other devices keep their copies.</string>
+    <string name="remove_everything_next">Continue</string>
+    <string name="remove_everything_confirm_title">Are you sure?</string>
+    <string name="remove_everything_confirm">This cannot be undone. Remove all card data now?</string>
+    <string name="remove_everything_do">Remove all</string>
+    <string name="removed_everything">All card data removed (%1$d cards)</string>
     <string name="old_format_title">OLD-FORMAT CARDS</string>
     <string name="old_format_note">These cards come from an earlier version and are replaced whole when they change. Once updated they merge record by record.</string>
     <string name="old_format_button">Update %1$d to the new format</string>

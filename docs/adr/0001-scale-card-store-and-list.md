@@ -89,7 +89,7 @@ required in this ADR.
 - A `CardStorage` interface in `core`: `loadAll()`, `put(uid, kind, event)`,
   `remove(uid)`, plus the send log. `Repo` uses it in place of direct file
   access.
-- `FileCardStorage` keeps today's behaviour. `SqliteCardStorage` stores one row
+- `SqliteCardStorage` stores one row
   per card: `uid` (primary key), `kind` (`crdt`, `legacy` or `newer`), `event`
   (the CoT text exactly as it is written or received today, which the legacy
   and newer-version paths rely on), and `updated`. Writes run in one
@@ -97,16 +97,28 @@ required in this ADR.
 - The database is opened with `IOProviderFactory.createDatabase(File)`
   (`com.atakmap.database.DatabaseIface`, in the 5.8 SDK), so an encrypted IO
   provider still applies, and lives at `tools/casualtykit/cards.sqlite`.
-- **Migration** copies the `.cot` files into the database once and records that
-  it is done. It never rewrites or deletes a `.cot` file. What happens to the
-  files after that is an open decision (below).
+- **Migration** copies the `.cot` files and the send log into the database
+  once, reads every event back and compares it with its file, and only then
+  records that it is done. The files are then moved to `migrated/` (decision
+  below); they are never rewritten.
+- **When the database cannot be used** (it does not open, or the copy does not
+  verify), that run keeps the cards in files as before and writes nothing to
+  the database. The next start copies the files again into an emptied
+  database, so a half-finished copy never overrides the files.
+- **Card files found after the copy** (an older version run since) are stored
+  when the database does not hold their card; otherwise the database wins.
+  Either way they are moved to `migrated/`.
+- Migration is one-way: an older plugin installed afterwards finds no card
+  files. Back up `tools/casualtykit` on a device before installing a build with
+  the database there for the first time.
 - **Full removal in Settings** (requested 2026-12-16): under 「移除資料」 a new
   option removes the database and every card it holds on this device. A
   first dialog says what will be removed. A second dialog then asks for
   confirmation, and only after it is accepted is the data removed. Nothing is
   sent to other devices. The `.cot` files kept in `migrated/` are removed
-  with it (decided 2026-12-16). Tests never press this option
-  on a device holding the user's cards.
+  with it (decided 2026-12-16). Markers leave the map as for removing a card.
+  The rest of that run keeps files; the next start makes a new database.
+  Tests never press this option on a device holding the user's cards.
 - Gain: no directory of thousands of files, atomic writes, and the same model
   everywhere else. Start time does not improve, because the stored form is the
   same XML. Phase 1's background load covers that.
@@ -122,7 +134,9 @@ required in this ADR.
   exported, and kept in a small LRU cache.
 - **Target (decided 2026-12-16):** phase 2b is the goal. Phase 1 at 2,000
   cards took 34–47 s to load on the emulator, about 17 ms per card, because
-  every card is parsed in full at start.
+  every card is parsed in full at start. On a phone (SM-S9260) the same 2,000
+  cards loaded in 3.0 s, about 1.5 ms per card: about 15 s and the heap of
+  10,000 full cards remain the reason for 2b.
 - **Keeping the summaries right (updates and drift):**
   - A summary is always computed from the full card by the same
     `CardBridge.project`, and is written in the same transaction as the card's
@@ -144,9 +158,9 @@ required in this ADR.
   - If a row's event cannot be decoded, the row is kept as it is, logged and
     left out of the counts with a visible note. It is never dropped silently.
 - This is a larger refactor of the `store.sorted()` and `store.get()` callers.
-  It is a separate commit after 2a, and it is only started if the phase 1 and
-  2a measurements at 2,000 cards show it is needed. Holding 10,000 full cards
-  is not an option.
+  It is a separate commit after 2a. Holding 10,000 full cards is not an
+  option. Its gain is measured against a 10,000-card baseline taken on the 2a
+  build on a phone.
 
 ## Consequences
 
@@ -184,7 +198,7 @@ the full removal in Settings removes them too. The options considered were:
 | 2 Background load | 2,000 cards: ATAK UI responsive during load; no card lost or overwritten when its marker or a network copy arrives during load (forced by restarting ATAK while sims send) |
 | 3 Marker lookup | measured; index only if needed; markers keep their icons after restart |
 | 4 Phase 2a | migration copy-only; user cards' events byte-identical in the DB; forget/restart/import/export work; core tests pass |
-| 5 Phase 2b | only if step 4 at 2,000 cards is over the bounds; same acceptance as step 1 at 10,000 |
+| 5 Phase 2b | same acceptance as step 1 at 10,000 cards on a phone, measured against the 2a baseline |
 
 Every step is its own commit, with core tests, a build, and an emulator check
 using `CASKIT-E2E-…` test cards only.

@@ -1240,6 +1240,8 @@ class Ui {
         b.setEnabled(all > 0);
         wipe.addView(b);
         wipe.addView(text(s(R.string.remove_note), 12, false, Style.MUTED), margins(0, 6, 0, 0));
+        wipe.addView(danger(s(R.string.remove_everything), this::confirmRemoveEverything), margins(0, 10, 0, 0));
+        wipe.addView(text(s(R.string.remove_everything_note), 12, false, Style.MUTED), margins(0, 6, 0, 0));
         col.addView(wipe);
     }
 
@@ -1356,6 +1358,25 @@ class Ui {
                     toast(s(R.string.removed, repo.deleteIncident(incident)));
                     showSettings();
                 })
+                .show();
+    }
+
+    /** Full removal: a dialog that says what goes, then a second one to confirm. */
+    private void confirmRemoveEverything() {
+        new AlertDialog.Builder(dialogContext())
+                .setTitle(s(R.string.remove_everything_title))
+                .setMessage(s(R.string.remove_everything_message))
+                .setNegativeButton(s(R.string.cancel), null)
+                .setPositiveButton(s(R.string.remove_everything_next), (d, w) ->
+                        new AlertDialog.Builder(dialogContext())
+                                .setTitle(s(R.string.remove_everything_confirm_title))
+                                .setMessage(s(R.string.remove_everything_confirm))
+                                .setNegativeButton(s(R.string.cancel), null)
+                                .setPositiveButton(s(R.string.remove_everything_do), (d2, w2) -> {
+                                    toast(s(R.string.removed_everything, repo.removeEverything()));
+                                    showSettings();
+                                })
+                                .show())
                 .show();
     }
 
