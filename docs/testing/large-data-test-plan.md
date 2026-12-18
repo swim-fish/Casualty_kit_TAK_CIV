@@ -152,6 +152,13 @@ reply.
   (news=true, then news=false 30–50 ms later); an adb blip dropped
   `adb reverse` without a `server link down` line; Gboard crashed on its
   own heap limit twice (emulator only).
+  *Double `received` fixed (2026-12-18): ATAK raises an add and then a
+  refresh for one received event, and the plugin read the marker on both;
+  a card saved here was also read back from its own marker. The plugin now
+  skips a marker that holds the same card at the same place as when it was
+  last read or dispatched here. Phone run phone10-ld7: `news=false` lines
+  433 (phone9) → 2, both deliberate stale copies; moves, forget and resend,
+  withdraw and restart checks pass.*
 
 Not run: A–E filter at S4, handover switches (they write prefs). S4
 measures 2–7 ran on the process restarted after the crash.

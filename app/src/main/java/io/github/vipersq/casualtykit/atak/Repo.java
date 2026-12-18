@@ -190,6 +190,7 @@ class Repo implements CotServiceRemote.CotEventListener {
                         Log.d(TAG, "map event " + event.getType() + " " + item.getUID() + " item "
                                 + System.identityHashCode(item) + (item.getGroup() == null ? " (in no group)" : ""));
                     }
+                    if (removed) markerSeen.remove(item.getUID());
                     // An item already taken off the map: nothing to read or watch.
                     if (!removed && item.getGroup() == null) return;
                     // ATAK imports card events as spot markers itself and then skips the CoT
@@ -594,6 +595,7 @@ class Repo implements CotServiceRemote.CotEventListener {
     void stop() {
         if (!started) return;
         started = false;
+        markerSeen.clear();
         CommsMapComponent.getInstance().removeOnCotEventListener(this);
         MapEventDispatcher med = MapView.getMapView().getMapEventDispatcher();
         med.removeMapEventListener(MapEvent.ITEM_ADDED, iconListener);
@@ -921,6 +923,9 @@ class Repo implements CotServiceRemote.CotEventListener {
             refreshIcon(card.uid);
         }
         if (ok && send) logSent(card.uid);
+        // Sent with all we hold: an answer still waiting is not needed. (Reading the marker back
+        // did this before it was skipped; see markerSeen.)
+        if (ok && send) cancelResend(card.uid);
         changed();
         return ok;
     }
@@ -1116,6 +1121,7 @@ class Repo implements CotServiceRemote.CotEventListener {
     private void forgetHere(String uid, boolean marker) {
         synchronized (this) { cards.remove(uid); }
         summaries.remove(uid);
+        markerSeen.remove(uid);
         sendLog.forget(uid);
         store.remove(uid);
         // Removed now; a removal still waiting could take a later copy's marker.
@@ -1244,6 +1250,9 @@ class Repo implements CotServiceRemote.CotEventListener {
             Log.e(TAG, "generated CoT was rejected by ATAK");
             return false;
         }
+        // The marker ATAK makes from this holds our own card: nothing to read back.
+        String key = markerKey(ev);
+        if (key != null && isCasualtyUid(ev.getUID())) markerSeen.put(ev.getUID(), key);
         CotMapComponent.getInternalDispatcher().dispatch(ev);
         if (external) CotMapComponent.getExternalDispatcher().dispatch(ev);
         return true;
@@ -1283,6 +1292,22 @@ class Repo implements CotServiceRemote.CotEventListener {
      * on it, e.g. an edit from another device, is read as usual.
      */
     private final Map<String, String> restored = new java.util.concurrent.ConcurrentHashMap<>();
+
+    /**
+     * Per uid, {@link #markerKey} of what the marker held when it was last read or put on the map
+     * here. ATAK raises an add and then a refresh for one received event, and a refresh for every
+     * event dispatched here; a marker that still holds the same card at the same place has nothing
+     * new, so it is not read again (LD7). Cleared when the marker goes or the card is forgotten.
+     */
+    private final Map<String, String> markerSeen = new java.util.concurrent.ConcurrentHashMap<>();
+
+    /** {@link #ownDetail} and the point of {@code ev}; null without a casualty element. */
+    private static String markerKey(CotEvent ev) {
+        String own = ownDetail(ev);
+        if (own == null) return null;
+        com.atakmap.coremap.cot.event.CotPoint p = ev.getCotPoint();
+        return p == null ? own : own + "@" + Math.round(p.getLat() * 1e7) + "," + Math.round(p.getLon() * 1e7);
+    }
 
     /** A digest of the elements of {@code ev} this plugin writes; null without a casualty element. */
     private static String ownDetail(CotEvent ev) {
@@ -1516,7 +1541,13 @@ class Repo implements CotServiceRemote.CotEventListener {
                 }
                 restored.remove(item.getUID());
             }
+            String key = markerKey(ev);
+            if (key != null && key.equals(markerSeen.get(item.getUID()))) {
+                if (BuildConfig.DEBUG) Log.d(TAG, "marker " + item.getUID() + " unchanged since it was last read");
+                return;
+            }
             receive(ev.toString());
+            if (key != null) markerSeen.put(item.getUID(), key);
         } catch (Exception e) {
             Log.e(TAG, "could not read casualty " + item.getUID(), e);
         }
