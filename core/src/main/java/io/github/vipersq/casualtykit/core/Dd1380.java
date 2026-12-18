@@ -122,6 +122,7 @@ public final class Dd1380 {
     private static final Pattern AMOUNT = Pattern.compile("(?i)(\\d+(?:[.,]\\d+)?\\s*(?:ml|l|mg|mcg|µg|ug|g|iu|units?|u|gtt))\\b");
     /** Upper case only, so words such as "in" or "po" in a name are not taken for a route. */
     private static final Pattern ROUTE = Pattern.compile("\\b(IV|IO|IM|PO|IN|SC|SQ|SL|PR|TOP|NEB|ET|OTFC|BUCCAL)\\b");
+    private static final Pattern SITE = Pattern.compile("(?i)^\\s*(junctional|truncal)\\b[\\s,;:-]*");
     private static final Pattern LIMB = Pattern.compile("(?i)^\\s*([RL])\\s*(arm|leg)\\b[\\s,;:-]*");
 
     public static Form of(Casualty c, Options o) {
@@ -177,8 +178,13 @@ public final class Dd1380 {
                         Limb limb = Limb.valueOf(m.group(1).toUpperCase(Locale.US) + "_" + m.group(2).toUpperCase(Locale.US));
                         if (f.tourniquets.containsKey(limb)) notes.add("TQ " + limbText(limb) + ": " + type + " " + time);
                         else f.tourniquets.put(limb, new Tq(type, time));
-                    } else if (!detail.isEmpty()) {
-                        notes.add("TQ: " + detail + (time.isEmpty() ? "" : " " + time));
+                    } else {
+                        // No limb box: the time goes in NOTES. The quick-add site word is the box, not a type.
+                        Matcher site = SITE.matcher(detail);
+                        if (site.find()) type = detail.substring(site.end()).trim();
+                        String kind = code.equals(Treatment.TQ_JUNCTIONAL) ? " junctional" : code.equals(Treatment.TQ_TRUNCAL) ? " truncal" : "";
+                        if (!kind.isEmpty() || !type.isEmpty())
+                            notes.add("TQ" + kind + (type.isEmpty() ? "" : ": " + type) + (time.isEmpty() ? "" : " " + time));
                     }
                     if (!type.isEmpty()) tqTypes.add(type);
                     break;

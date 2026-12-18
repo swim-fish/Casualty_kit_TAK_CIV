@@ -165,13 +165,24 @@ class Dd1380Test {
         assertEquals("Status: KIA", f.notes.get(1));
         assertEquals("WITHDRAWN: this card was withdrawn.", f.notes.get(2));
         assertTrue(f.notes.contains("Treatment: LITTER-CARRY 4 bearers 1140"));
-        assertTrue(f.notes.contains("TQ: SAM-JT 1140"), "junctional has no limb box");
+        assertTrue(f.notes.contains("TQ junctional: SAM-JT 1140"), "junctional has no limb box");
         assertTrue(f.notes.contains("TQ L leg: SOFTT-W 1140"), "a second TQ on the same limb");
         assertEquals("CAT", f.tourniquets.get(Dd1380.Limb.L_LEG).type, "the first stays in the box");
         assertTrue(f.tqJunctional);
         assertEquals("CAT; SAM-JT; SOFTT-W", f.tqType);
         assertEquals("4321", f.responderLast4);
         assertTrue(f.footer.contains("newer plugin version"));
+    }
+
+    @Test void quickAddJunctionalAndTruncalTickTheBoxAndKeepTheTime() {
+        Casualty c = new Casualty();
+        c.treatments.add(new Treatment(T + 60_000, Tccc.March.M, Treatment.TQ_JUNCTIONAL, "Junctional"));
+        c.treatments.add(new Treatment(T + 120_000, Tccc.March.M, Treatment.TQ_TRUNCAL, "Truncal"));
+        Dd1380.Form f = Dd1380.of(c, opts());
+        assertTrue(f.tqJunctional); assertTrue(f.tqTruncal);
+        assertEquals("", f.tqType, "the site is the box, not a TQ type");
+        assertEquals(Arrays.asList("TQ junctional 1129", "TQ truncal 1130"), f.notes);
+        assertTrue(f.tourniquets.isEmpty());
     }
 
     @Test void chineseTextWrapsByWidth() {
