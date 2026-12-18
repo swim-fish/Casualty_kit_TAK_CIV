@@ -20,7 +20,7 @@ codecs write still matches them.
 | Element | Attributes |
 |---|---|
 | `__casualtykit` | `v`, `rev`, `updated` (epoch ms), `editor`, `status`, `precedence`, `type`, `firstResponder`, optional `incident` |
-| `patient` | `roster`, `name`, `unit`, `nationality`, `allergies`, `blood`, optional `country` (ISO 3166 alpha-2, e.g. `TW`; only with `NONUS_MILITARY` or `NONUS_CIVILIAN`) |
+| `patient` | `roster`, `name`, `unit`, `nationality`, `allergies`, `blood`, optional `country` (ISO 3166 alpha-2, e.g. `TW`; only with `NONUS_MILITARY` or `NONUS_CIVILIAN`), optional `sex` (`M` or `F`, left out when not known; an event without it never clears the card's value) |
 | `injury` | `time` (epoch ms), `moi` (comma list), `moiOther`, optional `tbsa`; children `wound loc kind` with optional `view` (`FRONT` or `BACK`), `x`, `y`, and for burns `pct`, `depth` |
 | `vitals` (repeated) | `time`, optional `pulse sys dia rr spo2 pain avpu src` |
 | `tx` (repeated) | `time`, `group` (M A R C H MEDS OTHER), `code`, `detail` |
@@ -99,7 +99,8 @@ attributes: stock ATAK reorders attributes when it sends an event on.
 | any other element | A record. The element name is its kind: `vitals`, `tx`, `wound`, `burn`, `assess`, `void`, `handover`, `fobs`. `d` is its dot, `t` its time; a record without `d` is identified by a hash of its content |
 
 Fields: `pos` (`lat,lon[,hae]`), `roster`, `name`, `unit`, `allergies`, `blood`, `nat`
-(`NATIONALITY|country`), `ptype`, `toi`, `moi` (`A,B|other`), `notes`, `responder`, `incident`.
+(`NATIONALITY|country`), `ptype`, `toi`, `moi` (`A,B|other`), `notes`, `responder`, `incident`,
+`sex` (`M`, `F` or empty).
 
 Records:
 

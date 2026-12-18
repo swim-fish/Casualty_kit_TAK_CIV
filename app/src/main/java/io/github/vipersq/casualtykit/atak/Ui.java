@@ -73,6 +73,8 @@ class Ui {
     private static final long TICK_MS = 30_000L;
     private static final String[] INJURY_TYPES = { "GSW", "Blast / fragmentation", "Penetrating", "Burn", "Amputation",
             "Fracture", "Laceration", "Blunt trauma", "Other..." };
+    /** Values of the sex picker, in the order of R.array.sex_labels. */
+    private static final String[] SEX_VALUES = { "", Casualty.MALE, Casualty.FEMALE };
     private static final String[] TQ_SITES = { "R arm", "L arm", "R leg", "L leg", "Junctional", "Truncal" };
     /** Treatment codes in the order of R.array.tx_code_labels. */
     private static final String[] TX_CODES = { Treatment.TQ_EXTREMITY, Treatment.TQ_JUNCTIONAL, Treatment.TQ_TRUNCAL,
@@ -1637,6 +1639,7 @@ class Ui {
             case CardBridge.UNIT: return s(R.string.hint_unit);
             case CardBridge.ALLERGIES: return s(R.string.hint_allergies);
             case CardBridge.BLOOD: return s(R.string.hint_blood);
+            case CardBridge.SEX: return s(R.string.label_sex);
             case CardBridge.NATIONALITY: return s(R.string.sync_f_nat);
             case CardBridge.PATIENT_TYPE: return s(R.string.sync_f_ptype);
             case CardBridge.TIME_OF_INJURY: return s(R.string.sync_f_toi);
@@ -1762,7 +1765,9 @@ class Ui {
         final EditText unit = edit(s(R.string.hint_unit), c.unit, TEXT);
         final EditText allergies = edit(s(R.string.hint_allergies), c.allergies, TEXT);
         final EditText blood = edit(s(R.string.hint_blood), c.bloodType, CAPS);
-        id.addView(roster); id.addView(row(name, unit)); id.addView(row(allergies, blood));
+        final Button sex = picker(s(R.string.label_sex), arr(R.array.sex_labels),
+                Math.max(0, java.util.Arrays.asList(SEX_VALUES).indexOf(c.sex)), i -> c.sex = SEX_VALUES[i]);
+        id.addView(row(roster, sex)); id.addView(row(name, unit)); id.addView(row(allergies, blood));
         fieldEdits.put(CardBridge.ROSTER, roster); fieldEdits.put(CardBridge.NAME, name); fieldEdits.put(CardBridge.UNIT, unit);
         fieldEdits.put(CardBridge.ALLERGIES, allergies); fieldEdits.put(CardBridge.BLOOD, blood);
         // The incident is chosen when the card is created and is fixed afterwards.

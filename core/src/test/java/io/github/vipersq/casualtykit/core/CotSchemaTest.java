@@ -63,7 +63,7 @@ class CotSchemaTest {
         Casualty c = new Casualty();
         c.uid = "CASKIT-EXAMPLE-0001"; c.rev = 4; c.updated = T0 + 600000; c.editor = "MEDIC-1"; c.firstResponder = "MEDIC-1";
         c.incident = "EXERCISE-01"; c.lat = 25.0341200; c.lon = 121.5650100;
-        c.rosterId = "A1234"; c.name = "DOE, J"; c.unit = "1st PLT"; c.bloodType = "O+"; c.allergies = "NKDA";
+        c.rosterId = "A1234"; c.name = "DOE, J"; c.unit = "1st PLT"; c.bloodType = "O+"; c.allergies = "NKDA"; c.sex = Casualty.MALE;
         c.nationality = Tccc.Nationality.NONUS_MILITARY; c.country = "TW";
         c.precedence = Tccc.Precedence.URGENT; c.patientType = Tccc.PatientType.LITTER; c.status = Tccc.Status.EVAC_REQUESTED;
         c.timeOfInjury = T0; c.mechanisms.add(Tccc.Mechanism.IED); c.mechanisms.add(Tccc.Mechanism.BURN);
@@ -102,6 +102,7 @@ class CotSchemaTest {
         k.handOver(D2, T0 + 900000, "Evac-1", "LZ North", "ANDROID-0000000000000000", k);
         k.callsign(D1, "MEDIC-1"); k.callsign(D2, "MEDIC-2");
         k.observeField(Card.POS, T0 + 950000, "25.0342000,121.5651000");
+        k.set(D2, T0 + 960000, CardBridge.SEX, Casualty.FEMALE);
         return k;
     }
 

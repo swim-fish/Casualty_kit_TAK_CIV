@@ -29,7 +29,7 @@ import io.github.vipersq.casualtykit.core.crdt.Entry;
  */
 public final class Summary {
     /** Raised whenever the encoding or what a summary holds changes; older summaries are made again. */
-    public static final int VERSION = 1;
+    public static final int VERSION = 2;
 
     /** How every encoded summary of this {@link #VERSION} begins. */
     public static String prefix() { W w = new W(); w.s("S" + VERSION); return w.out.toString(); }
@@ -150,7 +150,7 @@ public final class Summary {
         if (c != null) {
             w.s(c.uid); w.i(c.rev); w.l(c.updated); w.s(c.editor); w.s(c.incident);
             w.d(c.lat); w.d(c.lon); w.d(c.hae);
-            w.s(c.rosterId); w.s(c.name); w.s(c.unit); w.s(c.allergies); w.s(c.bloodType);
+            w.s(c.rosterId); w.s(c.name); w.s(c.unit); w.s(c.allergies); w.s(c.bloodType); w.s(c.sex);
             // A nationality from the device's default is not stored: it is applied when read.
             w.e(nationalityMissing ? null : c.nationality); w.s(nationalityMissing ? "" : c.country); w.e(c.precedence); w.e(c.patientType); w.e(c.status);
             w.l(c.timeOfInjury);
@@ -192,7 +192,7 @@ public final class Summary {
                 c = new Casualty();
                 c.uid = r.s(); c.rev = r.i(); c.updated = r.l(); c.editor = r.s(); c.incident = r.s();
                 c.lat = r.d(); c.lon = r.d(); c.hae = r.d();
-                c.rosterId = r.s(); c.name = r.s(); c.unit = r.s(); c.allergies = r.s(); c.bloodType = r.s();
+                c.rosterId = r.s(); c.name = r.s(); c.unit = r.s(); c.allergies = r.s(); c.bloodType = r.s(); c.sex = Casualty.sexOf(r.s());
                 Tccc.Nationality nat = r.e(Tccc.Nationality.class);
                 if (nat != null) c.nationality = nat;
                 c.country = r.s();

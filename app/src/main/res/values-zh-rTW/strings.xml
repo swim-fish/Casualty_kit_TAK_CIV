@@ -62,6 +62,7 @@
     <string name="hint_unit">單位</string>
     <string name="hint_allergies">過敏史</string>
     <string name="hint_blood">血型</string>
+    <string name="label_sex">性別</string>
     <string name="section_evacuation">後送</string>
     <string name="label_precedence">後送優先等級</string>
     <string name="label_type">運送方式</string>
@@ -326,6 +327,11 @@
         <item>優先</item>
         <item>常規</item>
         <item>便利</item>
+    </string-array>
+    <string-array name="sex_labels">
+        <item>未填</item>
+        <item>男（M）</item>
+        <item>女（F）</item>
     </string-array>
     <string-array name="patient_type_labels">
         <item>擔架</item>

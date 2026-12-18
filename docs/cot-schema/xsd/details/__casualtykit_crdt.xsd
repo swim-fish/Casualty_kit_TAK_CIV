@@ -77,7 +77,8 @@ roster, name, unit, allergies, blood, notes, responder, incident   free text
 nat        NATIONALITY|country, for example NONUS_CIVILIAN|TW (country may be empty)
 ptype      LITTER or AMBULATORY
 toi        epoch milliseconds
-moi        mechanism list|other text, for example FALL,OTHER|scaffold</xs:documentation></xs:annotation>
+moi        mechanism list|other text, for example FALL,OTHER|scaffold
+sex        M, F or empty (not known)</xs:documentation></xs:annotation>
       <xs:simpleType>
         <xs:restriction base="xs:string">
           <xs:enumeration value="pos"/>
@@ -93,6 +94,7 @@ moi        mechanism list|other text, for example FALL,OTHER|scaffold</xs:docume
           <xs:enumeration value="notes"/>
           <xs:enumeration value="responder"/>
           <xs:enumeration value="incident"/>
+          <xs:enumeration value="sex"/>
         </xs:restriction>
       </xs:simpleType>
     </xs:attribute>

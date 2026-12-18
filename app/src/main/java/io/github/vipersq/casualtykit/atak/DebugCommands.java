@@ -35,7 +35,7 @@ import io.github.vipersq.casualtykit.core.crdt.Card;
  * stored summary so the next start makes them again.
  * {@code open} holds the card as a screen would; a later {@code save} for the same uid then saves
  * from that held copy, as a screen that stayed open while updates arrived. Without a held copy
- * {@code save} opens and saves at once. Fields: name, blood, allergies, unit, notes, status,
+ * {@code save} opens and saves at once. Fields: name, blood, sex, allergies, unit, notes, status,
  * precedence, pulse.
  */
 final class DebugCommands extends BroadcastReceiver {
@@ -144,6 +144,7 @@ final class DebugCommands extends BroadcastReceiver {
             } else { Log.w(TAG, "unknown op " + op); return; }
             if (i.hasExtra("name")) c.name = i.getStringExtra("name");
             if (i.hasExtra("blood")) c.bloodType = i.getStringExtra("blood");
+            if (i.hasExtra("sex")) c.sex = Casualty.sexOf(i.getStringExtra("sex"));
             if (i.hasExtra("allergies")) c.allergies = i.getStringExtra("allergies");
             if (i.hasExtra("unit")) c.unit = i.getStringExtra("unit");
             if (i.hasExtra("notes")) c.notes = i.getStringExtra("notes");

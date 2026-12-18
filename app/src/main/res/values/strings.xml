@@ -65,6 +65,7 @@
     <string name="hint_unit">Unit</string>
     <string name="hint_allergies">Allergies</string>
     <string name="hint_blood">Blood type</string>
+    <string name="label_sex">Sex</string>
     <string name="section_evacuation">EVACUATION</string>
     <string name="label_precedence">Precedence</string>
     <string name="label_type">Type</string>
@@ -331,6 +332,12 @@
         <item>PRIORITY</item>
         <item>ROUTINE</item>
         <item>CONVENIENCE</item>
+    </string-array>
+    <!-- "" (not known), M, F: the order of Ui.SEX_VALUES -->
+    <string-array name="sex_labels">
+        <item>Not known</item>
+        <item>M (male)</item>
+        <item>F (female)</item>
     </string-array>
     <string-array name="patient_type_labels">
         <item>LITTER</item>

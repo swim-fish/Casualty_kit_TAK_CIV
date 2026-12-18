@@ -28,7 +28,7 @@ public final class CardBridge {
 
     public static final String ROSTER = "roster", NAME = "name", UNIT = "unit", ALLERGIES = "allergies", BLOOD = "blood",
             NATIONALITY = "nat", PATIENT_TYPE = "ptype", TIME_OF_INJURY = "toi", MECHANISM = "moi", NOTES = "notes",
-            RESPONDER = "responder", INCIDENT = "incident";
+            RESPONDER = "responder", INCIDENT = "incident", SEX = "sex";
 
     // ------------------------------------------------------------ casualty to parts
 
@@ -37,6 +37,7 @@ public final class CardBridge {
         Map<String, String> m = new LinkedHashMap<>();
         m.put(Card.POS, Card.coord(c.lat) + "," + Card.coord(c.lon) + (Double.isNaN(c.hae) ? "" : "," + String.format(Locale.US, "%.1f", c.hae)));
         m.put(ROSTER, c.rosterId); m.put(NAME, c.name); m.put(UNIT, c.unit); m.put(ALLERGIES, c.allergies); m.put(BLOOD, c.bloodType);
+        m.put(SEX, c.sex);
         m.put(NATIONALITY, c.nationality.name() + "|" + c.country);
         m.put(PATIENT_TYPE, c.patientType.name());
         m.put(TIME_OF_INJURY, String.valueOf(c.timeOfInjury));
@@ -143,6 +144,7 @@ public final class CardBridge {
         if (pos.length >= 2) { c.lat = dbl(pos[0], 0); c.lon = dbl(pos[1], 0); c.hae = pos.length > 2 ? dbl(pos[2], Double.NaN) : Double.NaN; }
         c.rosterId = card.field(ROSTER); c.name = card.field(NAME); c.unit = card.field(UNIT);
         c.allergies = card.field(ALLERGIES); c.bloodType = card.field(BLOOD);
+        c.sex = Casualty.sexOf(card.field(SEX));
         if (card.has(NATIONALITY)) {
             String[] nat = card.field(NATIONALITY).split("\\|", 2);
             c.nationality = Card.en(Tccc.Nationality.class, nat[0], c.nationality);
@@ -286,8 +288,11 @@ public final class CardBridge {
         for (Map.Entry<String, Entry> x : keyed(recordsOf(legacy)).entrySet())
             if (!have.containsKey(x.getKey())) card.observe(x.getValue().kind, x.getValue().time, x.getValue().attrs);
         Map<String, String> fm = fieldsOf(mine);
-        for (Map.Entry<String, String> f : fieldsOf(legacy).entrySet())
+        for (Map.Entry<String, String> f : fieldsOf(legacy).entrySet()) {
+            // Versions before the sex field send none; that says nothing about it, so it is not cleared.
+            if (SEX.equals(f.getKey()) && f.getValue().isEmpty()) continue;
             if (!f.getValue().equals(fm.get(f.getKey()))) card.observeField(f.getKey(), at, f.getValue());
+        }
         if (legacy.status != mine.status)
             card.observe(Entry.ASSESS, at, Card.attrs("what", Card.WHAT_STATUS, "v", legacy.status.name()));
         if (legacy.precedence != mine.precedence)

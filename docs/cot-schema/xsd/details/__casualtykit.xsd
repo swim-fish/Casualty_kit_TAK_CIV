@@ -51,6 +51,15 @@
     </xs:attribute>
     <xs:attribute name="allergies" type="xs:string" use="required"/>
     <xs:attribute name="blood" type="xs:string" use="required"/>
+    <xs:attribute name="sex">
+      <xs:annotation><xs:documentation>M or F; left out when not known. From 0.7; earlier versions ignore it, and an event without it never clears the card's value.</xs:documentation></xs:annotation>
+      <xs:simpleType>
+        <xs:restriction base="xs:string">
+          <xs:enumeration value="M"/>
+          <xs:enumeration value="F"/>
+        </xs:restriction>
+      </xs:simpleType>
+    </xs:attribute>
   </xs:complexType>
 
   <xs:complexType name="ck1_injury">

@@ -529,4 +529,36 @@ class CardBridgeTest {
         assertTrue(CardCot.hasCard(newer), "but it is known to be there, so it is not converted");
         assertEquals("LIN", CotCodec.casualtyFromCot(newer).name);
     }
+
+    @Test void sexGoesThroughTheCardAndBothElements() {
+        Card opened = CardBridge.fromLegacy(legacy());
+        Card saved = edit(opened, opened, A, T + 60_000, c -> c.sex = Casualty.FEMALE);
+        assertEquals("F", CardBridge.project(saved).sex);
+        String xml = CardCot.toCot(saved, T + 60_000, STALE);
+        assertEquals("F", CardBridge.project(CardCot.fromCot(xml)).sex);
+        assertEquals("F", CotCodec.casualtyFromCot(xml).sex, "the old-format element says it too");
+        Card cleared = edit(saved, saved, B, T + 90_000, c -> c.sex = "");
+        assertEquals("", CardBridge.project(cleared).sex, "a version that knows the field can clear it");
+        assertFalse(CardCot.toCot(cleared, T + 90_000, STALE).contains(" sex="), "not known: left out of the old-format element");
+    }
+
+    @Test void anOlderVersionsEditKeepsTheSex() {
+        Card opened = CardBridge.fromLegacy(legacy());
+        Card card = edit(opened, opened, A, T + 60_000, c -> c.sex = Casualty.MALE);
+        // 0.6.1 opens the card, changes the notes and sends its own element, which has no sex.
+        Casualty old = CotCodec.casualtyFromCot(CotCodec.toCot(CardBridge.project(card), T, STALE).replace(" sex=\"M\"", ""));
+        assertEquals("", old.sex);
+        old.rev = CardBridge.project(card).rev + 1; old.updated = T + 120_000; old.notes = "seen by an old version";
+        assertTrue(CardBridge.absorb(card, old));
+        Casualty now = CardBridge.project(card);
+        assertEquals("seen by an old version", now.notes);
+        assertEquals("M", now.sex, "an event without the field says nothing about it");
+    }
+
+    @Test void sexIsReadInAnyCaseAndOnlyAsMOrF() {
+        assertEquals("M", Casualty.sexOf(" m "));
+        assertEquals("F", Casualty.sexOf("F"));
+        assertEquals("", Casualty.sexOf("X"));
+        assertEquals("", Casualty.sexOf(null));
+    }
 }

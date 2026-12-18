@@ -29,7 +29,7 @@ class SummaryTest {
         c.uid = "CASKIT-11111111-2222-3333-4444-555555555555";
         c.rev = 4; c.updated = T; c.editor = "OLD-1"; c.incident = "EX-2026";
         c.lat = 25.033964; c.lon = 121.564468; c.hae = 62.4;
-        c.rosterId = "LM1234"; c.name = "LIN 林 \"x\" 12:3 -"; c.unit = "2-BN"; c.allergies = "penicillin\nlatex"; c.bloodType = "O+";
+        c.rosterId = "LM1234"; c.name = "LIN 林 \"x\" 12:3 -"; c.unit = "2-BN"; c.allergies = "penicillin\nlatex"; c.bloodType = "O+"; c.sex = Casualty.FEMALE;
         c.nationality = Tccc.Nationality.NONUS_MILITARY; c.country = "TW";
         c.precedence = Tccc.Precedence.PRIORITY; c.patientType = Tccc.PatientType.LITTER; c.status = Tccc.Status.EVAC_REQUESTED;
         c.timeOfInjury = T - 600_000; c.mechanisms.add(Tccc.Mechanism.GSW); c.mechanisms.add(Tccc.Mechanism.FALL); c.mechanismOther = "frag";

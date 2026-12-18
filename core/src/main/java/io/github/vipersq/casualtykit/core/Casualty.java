@@ -26,6 +26,15 @@ public class Casualty {
     /** Battle roster number, e.g. "SK1234" (initials + last 4). Used as the map label. */
     public String rosterId = "";
     public String name = "", unit = "", allergies = "", bloodType = "";
+    /** {@link #MALE}, {@link #FEMALE} or empty when not known. DD1380 "SEX: M F". */
+    public String sex = "";
+    public static final String MALE = "M", FEMALE = "F";
+
+    /** "M" or "F" from any case, else empty. */
+    public static String sexOf(String v) {
+        String t = v == null ? "" : v.trim().toUpperCase(java.util.Locale.ROOT);
+        return MALE.equals(t) || FEMALE.equals(t) ? t : "";
+    }
     public Tccc.Nationality nationality = Tccc.Nationality.US_MILITARY;
     /**
      * Country within a non-US nationality, as an ISO 3166 alpha-2 code such as "TW"; empty when not

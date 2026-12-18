@@ -65,6 +65,7 @@ public final class CotCodec {
             p.setAttribute("nationality", c.nationality.name());
             if (!c.country.isEmpty()) p.setAttribute("country", c.country);
             p.setAttribute("allergies", c.allergies); p.setAttribute("blood", c.bloodType);
+            if (!c.sex.isEmpty()) p.setAttribute("sex", c.sex);
 
             Element inj = child(d, k, "injury");
             inj.setAttribute("time", String.valueOf(c.timeOfInjury));
@@ -130,6 +131,7 @@ public final class CotCodec {
                     c.country = Nationalities.country(c.nationality, p.getAttribute("country"));
                 }
                 c.allergies = p.getAttribute("allergies"); c.bloodType = p.getAttribute("blood");
+                c.sex = Casualty.sexOf(p.getAttribute("sex"));
             } else {
                 Nationalities.applyMissing(c);
             }
