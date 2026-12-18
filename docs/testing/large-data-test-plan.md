@@ -136,12 +136,18 @@ reply.
   markers, no rows sent.*
 - **LD3 Receiving slows with card count.** The same 5/s feed gave a median
   of 0.17 s at S3 and 5.56 s at S4, with main-thread stalls up to 11.5 s.
+  *Closed (2026-12-16) by ADR 0001 phase 2b: on the phone, 10,000 cards
+  at 15/s kept a median of 0.29 s or less; see "LD3 and LD6 on the
+  physical phone".*
 - **LD4 Heavy card open sits at 3 s** with 132–177 skipped frames on
   every open.
 - **LD5 No catch-up after reconnect.** Edits sent while A was offline were
   not received in the 60 s after link-up (TAK Server does not replay them;
   inference).
 - **LD6 List open over 2 s and ~1.8 s per key on broad search at S4.**
+  *Closed (2026-12-16) by ADR 0001 phase 2b: on the phone, 30–39 ms to
+  open the list and 9–35 ms per key with 10,000 cards; see "LD3 and LD6 on
+  the physical phone".*
 - **LD7 Oddities:** each received crdt card logs `received` twice
   (news=true, then news=false 30–50 ms later); an adb blip dropped
   `adb reverse` without a `server link down` line; Gboard crashed on its
@@ -200,3 +206,54 @@ boot, with 21 cards); it is an emulator keyboard issue, not ATAK. The list
 open times of run 3 (1.62–4.48 s) were each disturbed by a Gboard restart
 and are not counted. LD3, LD4 and LD6 stay open for a run without Gboard
 interference.
+
+## LD3 and LD6 on the physical phone (2026-12-16)
+
+Runs 1–3 were on emulator A, where Gboard ran out of memory and disturbed
+the timings. Phases 2a and 2b of ADR 0001 were then tested on the phone
+R5CX12QZWLR (ATAK 5.8.0.12) with the same 10,000 generated cards
+(`CASKIT-E2E-LD00001`–`LD10000`, 100 heavy, 1,000 v1), fed with the list
+pane open. Evidence: `build/e2e/ld/phone2/` (phase 2a build) and
+`build/e2e/ld/phone3/` (phase 2b build). Same phone, same cards, same
+steps; only the plugin build differs.
+
+| At 10,000 cards | Phase 2a (phone2) | Phase 2b (phone3) |
+|---|---|---|
+| Server to phone, median / p90 / max, last 2,000 cards | 20.7 / 22.8 / 24.1 s (15/s) | 0.29 / 4.69 / 6.2 s (15/s) |
+| Server to phone, median, 4,000–6,000 cards | 10.5 s (5/s) | -0.01 s (15/s) |
+| List refresh per received card, median (max), 8,000+ | 337 ms (626) | 13 ms (76) |
+| List open (`list built`) | 182–201 ms | 30–39 ms |
+| Back from a card to the list | 172–199 ms | 28–39 ms |
+| Search per key, `E2E-LD0999` | 164–283 ms | 9–35 ms |
+| Filter A on / off | not measured | 9–11 ms |
+| Load at start | 8.0 s | 0.7 s |
+| Skipped frames during the feed | not logged | none |
+| ATAK crash / ANR | 0 / 0 | 0 / 0 |
+
+Negative medians mean the phone's log time came before the server's row
+time (clock offset, about 0.1 s).
+
+**LD3 closed.** With phase 2b the phone kept up with the feed at three
+times run 1's rate: the median stays under 0.3 s at every count, against
+5.56 s at 205 cards in run 1. The cost per received card no longer grows
+with the card count (13 ms median at 8,000+), so the UI thread does not
+fall behind. The tail still rises a little with the count (p90 1.2 s
+at 2,000 cards, 4.7 s at 10,000; max 6.2 s), far below phase 2a's
+20 s median.
+
+**LD6 closed.** List open, back to the list, search and filter all stay
+under 40 ms at 10,000 cards, against the 2 s bound.
+
+Not closed by these runs:
+
+- **Cards lost in a fast feed.** 6 of 10,000 cards (phone3, 15/s) and 126
+  (phone2, up to 20/s) never reached the phone. ATAK raised no
+  `item_added` for them, so they were lost before the plugin: the server's
+  queue to the phone, the `adb reverse` link or ATAK's CoT intake. Resent
+  at 5/s, all arrived. This is the same gap as LD5: nothing fetches what was
+  missed.
+- **LD4** on the phone: the heavy card opens in 465–515 ms in both builds
+  (under the 3 s bound) and skips about 55 frames on most opens. The cost
+  is the card screen, not storage; it stays open.
+- The emulator was not rerun; its numbers above stay as recorded.
+
