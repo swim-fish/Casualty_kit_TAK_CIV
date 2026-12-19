@@ -185,6 +185,10 @@ class Repo implements CotServiceRemote.CotEventListener {
                     mv.postDelayed(requestsChanged, 300);
                 } else {
                     final MapEvent ev = event;
+                    // A marker the map's choice did not show yet stays hidden while its card is read,
+                    // so a card that should be hidden does not flash on the map first.
+                    if (MapEvent.ITEM_ADDED.equals(event.getType()) && isCasualtyUid(item.getUID()) && !mapShownHas(item.getUID())
+                            && item.getVisible()) item.setVisible(false);
                     if (isCasualtyUid(item.getUID()) && whenLoaded(item.getUID(), new Runnable() { @Override public void run() { onMapEvent(ev); } })) return;
                     boolean removed = MapEvent.ITEM_REMOVED.equals(event.getType());
                     if (isCasualtyUid(item.getUID())) {
@@ -1442,6 +1446,12 @@ class Repo implements CotServiceRemote.CotEventListener {
      * did not show, e.g. one that has just arrived, is decided again on its own, so a card that
      * should show is not hidden until the next working-out.
      */
+    /** Whether the last working-out of the map's choice showed {@code uid}; true when every card shows. */
+    private boolean mapShownHas(String uid) {
+        java.util.Set<String> s = mapShown;
+        return s == null || s.contains(uid);
+    }
+
     boolean showsOnMap(String uid) {
         java.util.Set<String> s = mapShown;
         if (s == null || s.contains(uid)) return true;
