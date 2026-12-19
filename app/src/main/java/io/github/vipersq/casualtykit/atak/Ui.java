@@ -2563,8 +2563,26 @@ class Ui {
         shown.setTypeface(null, Typeface.BOLD);
         final TextView rel = new TextView(dc);
         rel.setTextSize(14);
-        headText.addView(shown);
-        headText.addView(rel);
+        // On a landscape screen the dialog's title bar would push the wheels under the buttons:
+        // the title goes in this row instead, and the time and how long ago share one line.
+        final boolean landscape = res.getConfiguration().orientation == android.content.res.Configuration.ORIENTATION_LANDSCAPE;
+        if (landscape) {
+            TextView t = new TextView(dc);
+            t.setText(title);
+            t.setTextSize(16);
+            t.setTypeface(null, Typeface.BOLD);
+            headText.addView(t);
+            LinearLayout when = new LinearLayout(dc);
+            when.setOrientation(LinearLayout.HORIZONTAL);
+            when.setGravity(Gravity.CENTER_VERTICAL);
+            shown.setTextSize(16);
+            when.addView(shown);
+            when.addView(rel, margins(12, 0, 0, 0));
+            headText.addView(when);
+        } else {
+            headText.addView(shown);
+            headText.addView(rel);
+        }
         head.addView(headText, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1));
         l.addView(head);
         LinearLayout pickers = new LinearLayout(dc);
@@ -2612,7 +2630,9 @@ class Ui {
         update.run();
         ScrollView sv = new ScrollView(dc);
         sv.addView(l);
-        dlg[0] = new AlertDialog.Builder(dc).setTitle(title).setView(sv)
+        AlertDialog.Builder tb = new AlertDialog.Builder(dc);
+        if (!landscape) tb.setTitle(title);
+        dlg[0] = tb.setView(sv)
                 .setNegativeButton(s(R.string.cancel), null)
                 .setPositiveButton(s(R.string.ok), (d, w) -> cb.on(Math.min(chosen[0], System.currentTimeMillis())))
                 .show();
