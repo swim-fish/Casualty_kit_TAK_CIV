@@ -106,6 +106,7 @@ final class PrefShare {
     /**
      * Sends the settings as a data package; ATAK asks for the receivers. A receiving ATAK applies
      * them on its own, without asking (unless its preference import is set to prompt or deny).
+     * The receivers are picked before the package is built, so cancelling leaves no zip behind.
      */
     static boolean send(Context ctx, Map<String, String> values) throws Exception {
         // A folder of its own, so the card store in tools/casualtykit never sees it.
@@ -115,7 +116,7 @@ final class PrefShare {
         try (OutputStream out = new FileOutputStream(tmp)) { out.write(SettingsFile.write(values).getBytes(StandardCharsets.UTF_8)); }
         MissionPackageManifest m = MissionPackageApi.CreateTempManifest("casualtykit-settings-" + stamp(), true, false, null);
         m.addFile(tmp, "ATAK Preferences", null);
-        return MissionPackageApi.Send(ctx, m, null, null);
+        return MissionPackageApi.prepareSend(m, null, false);
     }
 
     /** .pref, .dpk and .zip files a person may import, the newest first. */
