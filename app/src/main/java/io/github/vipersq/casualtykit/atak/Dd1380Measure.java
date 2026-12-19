@@ -37,15 +37,47 @@ final class Dd1380Measure {
                 + " MB, pss " + (Debug.getPss() >> 10) + " MB";
     }
 
-    static void run(List<Casualty> cards, String fmt, boolean a4, String lang, boolean plain) throws Exception {
+    /** Peaks over a whole run, in MB. */
+    private static long peakHeap, peakNative;
+
+    private static void peak() {
+        Runtime r = Runtime.getRuntime();
+        peakHeap = Math.max(peakHeap, (r.totalMemory() - r.freeMemory()) >> 20);
+        peakNative = Math.max(peakNative, Debug.getNativeHeapAllocatedSize() >> 20);
+    }
+
+    /**
+     * Splits {@code cards} into parts of equal size of at most {@code part} cards (all in one file
+     * when {@code part} is 0), as the batch export will; {@code keep} false deletes each file once
+     * measured, so large runs do not fill the phone.
+     */
+    static void run(List<Casualty> cards, String fmt, boolean a4, String lang, boolean plain, int part, boolean keep) throws Exception {
+        int parts = part <= 0 ? 1 : (cards.size() + part - 1) / part;
+        int size = (cards.size() + parts - 1) / parts;
+        peakHeap = 0; peakNative = 0;
+        long t0 = SystemClock.uptimeMillis(), bytes = 0;
+        Log.i(TAG, "b0 batch " + cards.size() + " cards in " + parts + " part(s) of up to " + size);
+        for (int i = 0; i < parts; i++) {
+            List<Casualty> sub = cards.subList(i * size, Math.min(cards.size(), (i + 1) * size));
+            File f = run(sub, fmt, a4, lang, plain, parts == 1 ? "" : "-p" + (i + 1));
+            bytes += f.length();
+            if (!keep && !f.delete()) Log.w(TAG, "b0 could not delete " + f);
+        }
+        Log.i(TAG, "b0 batch done " + cards.size() + " cards, " + parts + " part(s), " + bytes + " bytes in "
+                + (SystemClock.uptimeMillis() - t0) + " ms; peak heap " + peakHeap + " MB, peak native " + peakNative + " MB");
+    }
+
+    private static File run(List<Casualty> cards, String fmt, boolean a4, String lang, boolean plain, String suffix) throws Exception {
         File dir = Dd1380Export.folder();
         Runtime.getRuntime().gc();
         Log.i(TAG, "b0 start " + cards.size() + " cards " + fmt + (a4 ? " A4 " : " Letter ") + lang + "; " + mem());
         long t0 = SystemClock.uptimeMillis();
+        File result;
         int pages = 0;
         if (fmt == null || "pdf".equals(fmt)) {
             float w = a4 ? Dd1380Sheet.A4_W : Dd1380Sheet.LETTER_W, h = a4 ? Dd1380Sheet.A4_H : Dd1380Sheet.LETTER_H;
-            File file = new File(dir, "DD1380-B0-" + cards.size() + ".pdf");
+            File file = new File(dir, "DD1380-B0-" + cards.size() + suffix + ".pdf");
+            result = file;
             PdfDocument doc = new PdfDocument();
             try {
                 for (int k = 0; k < cards.size(); k++) {
@@ -58,7 +90,8 @@ final class Dd1380Measure {
                         sheet.draw(i, new Dd1380Export.AndroidPainter(Dd1380Export.plugin, cv));
                         doc.finishPage(page);
                     }
-                    if ((k + 1) % 25 == 0 || k + 1 == cards.size())
+                    if ((k + 1) % 25 == 0) peak();
+                    if ((k + 1) % 100 == 0 || k + 1 == cards.size())
                         Log.i(TAG, "b0 drawn " + (k + 1) + " cards, " + pages + " pages, " + (SystemClock.uptimeMillis() - t0) + " ms; " + mem());
                 }
                 long t1 = SystemClock.uptimeMillis();
@@ -76,7 +109,9 @@ final class Dd1380Measure {
                     byte[] in = new byte[(int) file.length()];
                     try (FileInputStream f = new FileInputStream(file)) { int off = 0, n; while (off < in.length && (n = f.read(in, off, in.length - off)) > 0) off += n; }
                     Log.i(TAG, "b0 read back; " + mem());
+                    peak();
                     byte[] out = PdfText.plain(in);
+                    peak();
                     Log.i(TAG, "b0 plain " + (out == in ? "unchanged" : out.length + " bytes") + " in " + (SystemClock.uptimeMillis() - t2) + " ms; " + mem());
                 } catch (OutOfMemoryError e) {
                     Log.w(TAG, "b0 plain ran out of memory after " + (SystemClock.uptimeMillis() - t2) + " ms; " + mem());
@@ -84,7 +119,8 @@ final class Dd1380Measure {
             }
         } else {
             boolean png = "png".equals(fmt);
-            File file = new File(dir, "DD1380-B0-" + cards.size() + (png ? "-png" : "-jpg") + ".zip");
+            File file = new File(dir, "DD1380-B0-" + cards.size() + suffix + (png ? "-png" : "-jpg") + ".zip");
+            result = file;
             Bitmap b = null;
             try (ZipOutputStream z = new ZipOutputStream(new BufferedOutputStream(new FileOutputStream(file), 1 << 16))) {
                 z.setLevel(0);
@@ -99,12 +135,15 @@ final class Dd1380Measure {
                         b.recycle();
                         pages++;
                     }
-                    if ((k + 1) % 25 == 0 || k + 1 == cards.size())
+                    if ((k + 1) % 25 == 0) peak();
+                    if ((k + 1) % 100 == 0 || k + 1 == cards.size())
                         Log.i(TAG, "b0 drawn " + (k + 1) + " cards, " + pages + " images, " + (SystemClock.uptimeMillis() - t0) + " ms; " + mem());
                 }
             }
             Log.i(TAG, "b0 zip " + file.length() + " bytes (" + (file.length() / Math.max(1, pages)) + " per image); " + mem());
         }
+        peak();
         Log.i(TAG, "b0 done " + cards.size() + " cards, " + pages + " pages in " + (SystemClock.uptimeMillis() - t0) + " ms");
+        return result;
     }
 }

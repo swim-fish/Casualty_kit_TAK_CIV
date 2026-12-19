@@ -108,16 +108,18 @@ final class DebugCommands extends BroadcastReceiver {
                 return;
             }
             // DD1380 batch plan step B0: many cards into one PDF or one ZIP of images, with time and
-            // memory every 25 cards. "uid" is a prefix; "n" how many cards; written as DD1380-B0-*.
+            // memory. "uid" is a prefix; "n" how many cards; "part" cards per file (0: one file);
+            // "keep" false deletes each file once measured. Written as DD1380-B0-*.
             if ("dd1380measure".equals(op) && uid != null && uid.length() >= 8) {
                 final java.util.List<Casualty> cards = new java.util.ArrayList<>();
                 int want = i.getIntExtra("n", 50);
                 for (Casualty x : repo.store.sorted()) if (x.uid != null && x.uid.startsWith(uid) && cards.size() < want) cards.add(x);
                 final String fmt = i.getStringExtra("fmt"), page = i.getStringExtra("page");
                 final String lang = i.hasExtra("lang") ? i.getStringExtra("lang") : Dd1380Export.lang();
-                final boolean plain = i.getBooleanExtra("plain", true);
+                final boolean plain = i.getBooleanExtra("plain", true), keep = i.getBooleanExtra("keep", true);
+                final int part = i.getIntExtra("part", 0);
                 new Thread(() -> {
-                    try { Dd1380Measure.run(cards, fmt, "a4".equals(page), lang, plain); }
+                    try { Dd1380Measure.run(cards, fmt, "a4".equals(page), lang, plain, part, keep); }
                     catch (Throwable e) { Log.e(TAG, "dd1380measure failed", e); }
                 }, "casualtykit-dd1380-b0").start();
                 return;

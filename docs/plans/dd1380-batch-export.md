@@ -381,6 +381,78 @@ Every file opened without repair; the ZIPs' 120 images decoded. Findings:
   short (2–10 s) and the list was not open; R5.6 is still to be checked in
   B5. The Mission Package limit was not read on this device; B6 reads it.
 
+### B0 at scale: 20 to 10,000 cards
+
+Same phone and op, now with `part` (equal parts of at most N cards) and
+`keep=false` (each file deleted after measuring). 10,000 test cards
+`CASKIT-E2E-BS-*` were loaded first (15 min 06 s; 0 lost). With 10,000
+cards stored, the heap after GC was 171 of 256 MB (59 MB with 500).
+Evidence in `build/e2e/b0-scale/`.
+
+PDF Letter, parts of 500 cards (heap and native in MB, peak over the run):
+
+| Cards | Parts | Bytes | Time | ms/card | Peak heap | Peak native | `PdfText.plain` per part |
+|---|---|---|---|---|---|---|---|
+| 20 | 1 | 606,783 | 0.54 s | 26.8 | 176 | 343 | unchanged, 38 ms |
+| 100 | 1 | 921,748 | 0.75 s | 7.5 | 185 | 347 | unchanged, 0.1 s |
+| 200 | 1 | 1,317,294 | 1.17 s | 5.9 | 198 | 352 | unchanged, 0.3 s |
+| 500 | 1 | 2,504,608 | 3.39 s | 6.8 | 218 | 368 | unchanged, 1.8 s |
+| 1,000 / 2,000 / 3,000 | 2 / 4 / 6 | 5.0 / 10.0 / 15.0 MB | 6.7 / 13.5 / 20.4 s | 6.7–6.8 | 218–219 | 369–371 | unchanged, 1.8–1.9 s |
+| 5,000 | 10 | 25,042,690 | 35.4 s | 7.1 | 221 | 371 | unchanged, 2.0 s |
+| 10,000 | 20 | 50,098,364 | 64.5 s | 6.45 | 219 | 371 | unchanged, 1.7 s |
+| 2,000 zh-TW | 4 | 12,036,197 | 15.9 s | 7.95 | 219 | 404 | rewritten, ~3.0 MB per part, 2.3 s |
+
+PDF Letter, one file (no parts):
+
+| Cards | Bytes | Time | ms/card | Peak heap | Peak native | `PdfText.plain` |
+|---|---|---|---|---|---|---|
+| 1,000 | 4,479,336 | 8.9 s | 8.9 | 218 | 386 | 6.0 s |
+| 2,000 | 8,443,684 | 31.7 s | 15.8 | 218 | 421 | 26.8 s |
+| 3,000 | 12,414,873 | 81.6 s | 27.2 | 229 | 459 | 72.8 s |
+| 5,000 | 20,360,833 | 494 s | 98.8 | 251 | 528 | 479 s |
+| 10,000 | 40,200,646 | 23.2 s before `plain` | – | 219 | 704 | OutOfMemoryError (asked for 80.4 MB, 45 MB free) |
+
+The 10,000-card file was drawn (15.2 s) and written (7.1 s); only the
+byte-array `plain` pass failed. The error was caught and ATAK kept running.
+
+Image ZIPs (JPEG parts of 60 cards, PNG parts of 50):
+
+| Format, cards | Parts | Bytes | Time | ms/card | Peak heap | Peak native |
+|---|---|---|---|---|---|---|
+| JPEG 20 / 100 / 500 | 1 / 2 / 9 | 13.8 / 69.3 / 346.5 MB | 1.1 / 4.9 / 24.7 s | 49–57 | 171–178 | 433–639 |
+| JPEG 2,000 | 34 | 1,386,588,200 | 105 s | 52.5 | 181 | 625 |
+| JPEG 10,000 | 167 | 6,934,001,515 | 579 s | 57.9 | 178 | 619 |
+| PNG 20 / 100 / 500 | 1 / 2 / 10 | 16.8 / 84.5 / 422.4 MB | 4.7 / 20.3 / 103 s | 203–235 | 176–177 | 439–519 |
+| PNG 1,000 | 20 | 845,390,990 | 216 s | 216 | 178 | 526 |
+
+A kept 500-card PDF (1,200 pages) opened without repair; a kept 60-card JPEG
+ZIP held 144 images that all decoded (1067×1628). Findings:
+
+- **Parts of 500 cards keep memory flat up to 10,000 cards**: every part
+  starts at heap 171 MB and peaks at 219–221 MB, native at 371 MB. Time
+  grows linearly (6.5–7.1 ms per card); 10,000 cards take about a minute.
+  The heap margin is about 35 MB with 10,000 cards stored, so R5.2 (one
+  card's form at a time) matters.
+- **One file without parts does not scale**: `PdfText.plain` on a byte
+  array grows faster than the file (4.5 MB 6 s, 8.4 MB 27 s, 12.4 MB 73 s,
+  20.4 MB 8 min near the heap limit) and fails at 40 MB. This confirms the
+  500-card cap (R4.1). The 8 MB threshold in R5.4a is too high: an 8 MB
+  file takes about 27 s in `plain`. Open: lower it to 4 MB (about 6 s).
+  English parts of 500 cards are 2.5 MB and zh-TW 3.0 MB, so real parts
+  stay below either threshold.
+- **Image ZIPs**: JPEG 48–58 ms and PNG 203–235 ms per card. Native memory
+  stays on a plateau across parts, not growing: JPEG 10,000 (167 parts)
+  started parts at 461 MB native on average in the first 50 and 454 MB in
+  the last 50. Release is late (592 MB at the start of the second part of
+  100 cards), so B4 still reuses one bitmap (R5.3). A full 10,000-card JPEG
+  export is 6.9 GB and nearly 10 minutes; R4.5 (free space) must stop it
+  before it starts on most devices.
+- **UI**: the runs had only the map open. No ANR or `AndroidRuntime` error;
+  the GC pauses logged were at most 6.3 ms. A zero count of Choreographer
+  lines does not show smooth frames (a 1 s main-thread stall during cleanup
+  logged none either), so R5.6 is still to be checked in B5 with the list
+  open.
+
 ## Decisions (2026-12-19)
 
 The user took the recommended answer to every question:
