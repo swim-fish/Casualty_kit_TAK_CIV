@@ -1,7 +1,7 @@
 # DD Form 1380 batch export (phase B): requirements and plan
 
-Status: proposed (2026-12-19). Planning only; nothing is implemented. Open
-questions for the user are at the end. Phase A (one card) is
+Status: accepted (2026-12-19). Planning only; nothing is implemented. The
+user's answers to the open questions are under "Decisions" at the end. Phase A (one card) is
 `docs/plans/dd1380-export.md`; this plan expands its R7 and step B1.
 
 ## Goal
@@ -350,6 +350,23 @@ The recommended answer is first.
 - **Q8 Select mode entry:** (a) an EXPORT button on the list header that
   opens a choice "shown now / pick cards"; (b) long press on a row starts
   select mode.
+
+## Decisions (2026-12-19)
+
+The user took the recommended answer to every question:
+
+- Q1 (a): images go in one ZIP with `index.csv` and `index.pdf`.
+- Q2 (a): at most 500 cards per part; for Send, the smaller of 500 and the
+  Mission Package byte limit.
+- Q3 (a): the first responder's Last 4 only on cards whose First Responder
+  is this device's callsign.
+- Q4 (a): Cancel keeps finished parts and deletes the part in progress.
+- Q5 (a): progress shows on the plugin's screens only.
+- Q6 (a): "shown now" is exactly what the list shows, board pick and search
+  included, with the left-out counts in the dialog.
+- Q7 (a): a ZIP holds both `index.csv` and `index.pdf`.
+- Q8 (a): an EXPORT button on the list header opens "shown now / pick
+  cards".
 
 ## Follow-ups seen while planning (not part of this plan)
 

@@ -1,6 +1,7 @@
 # ADR 0003: Send what changed on a card (delta sync)
 
-- Status: proposed (2026-12-19)
+- Status: accepted for phase 0 (2026-12-19); steps 1-4 wait on its numbers.
+  The user's answers are under "Decisions" at the end.
 - Scope: plugin 0.7 or later, `feature/crdt-sync`. Phase 3 of ADR 0001, which
   left delta sync to a later ADR. Builds on ADR 0002 (digests).
 
@@ -443,3 +444,26 @@ commit that first sends or reads the new form.
    - (Recommended) Send a delta only when it is less than half the whole
      CRDT element.
    - Always send a delta when one is possible.
+
+## Decisions (2026-12-19)
+
+1. **v1 element:** a new setting, backward-compatible mode, off by default.
+   When it is off, events carry no `__casualtykit` (v1) at all; when it is
+   on, v1 is sent whole as today, for teams that still use 0.6.1. With it
+   off, 0.6.1 devices stop updating the card; devices without the plugin
+   are not affected (they read the stock parts and the remarks).
+   *Note:* the receiving code needs v1 today: `Repo` drops a casualty event
+   without `__casualtykit` (lines near 1291 and 1553), and `CotCodec.decode`
+   reads the card from it. Reading a card from `__casualtykit_crdt` alone is
+   therefore part of this work, and phase 0 also measures what leaving v1
+   out saves.
+2. **Installed 0.7 builds:** not supported. 0.7 was a test build, and every
+   device updates first. The `caps="delta"` gate and its 2-hour window are
+   dropped; deltas may be sent whenever a base is known.
+3. **When:** phase 0 measurements first; steps 1-4 are decided with its
+   numbers.
+4. **Digest answers:** whole cards, as now.
+5. **Chunking:** not now; only if phase 0 finds a size limit real cards
+   reach.
+6. **Size rule:** a delta only when it is less than half the whole CRDT
+   element.
