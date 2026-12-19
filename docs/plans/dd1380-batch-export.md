@@ -174,7 +174,8 @@ and file actions (`Dd1380Export`).
   10 MB heap for a 1.6 MB zh-TW file and took 0.05–1.6 s (1.6 s for the
   2.5 MB 500-card English PDF, which needed no change, more than half the
   job). Settled: the batch writer streams `writeTo` to the `.partial` file
-  and keeps the byte-array `PdfText.plain` for parts up to 8 MB; above that
+  and keeps the byte-array `PdfText.plain` for parts up to 4 MB (lowered
+  from 8 MB after "B0 at scale": 4.5 MB took 6 s, 8.4 MB 27 s); above that
   it leaves the file as written and logs it (a streaming fix is a later
   step if real parts ever reach that size).
 - R5.5 Form backgrounds stay decoded once per language for the whole job;
@@ -436,10 +437,10 @@ ZIP held 144 images that all decoded (1067×1628). Findings:
 - **One file without parts does not scale**: `PdfText.plain` on a byte
   array grows faster than the file (4.5 MB 6 s, 8.4 MB 27 s, 12.4 MB 73 s,
   20.4 MB 8 min near the heap limit) and fails at 40 MB. This confirms the
-  500-card cap (R4.1). The 8 MB threshold in R5.4a is too high: an 8 MB
-  file takes about 27 s in `plain`. Open: lower it to 4 MB (about 6 s).
-  English parts of 500 cards are 2.5 MB and zh-TW 3.0 MB, so real parts
-  stay below either threshold.
+  500-card cap (R4.1). The 8 MB threshold in R5.4a was too high (an 8 MB
+  file takes about 27 s in `plain`); the user lowered it to 4 MB (about
+  6 s). English parts of 500 cards are 2.5 MB and zh-TW 3.0 MB, so real
+  parts stay below it.
 - **Image ZIPs**: JPEG 48–58 ms and PNG 203–235 ms per card. Native memory
   stays on a plateau across parts, not growing: JPEG 10,000 (167 parts)
   started parts at 461 MB native on average in the first 50 and 454 MB in
@@ -476,7 +477,7 @@ the file, so it is). Evidence in `build/e2e/b0-p1/`.
 The pass is now about 0.14 ms per card and the batch export is about twice
 as fast. A zh-TW 500-card file (1,200 pages) run through the fixed `plain`
 on the host had 0 characters in U+2F00–2FDF or U+F900–FAFF (4,722 before)
-and opened without repair. The threshold in R5.4a no longer guards
+and opened without repair. The 4 MB threshold in R5.4a no longer guards
 time; it still guards heap, since the byte-array pass holds the file about
 five times over. A streaming pass (P2) would remove it.
 
