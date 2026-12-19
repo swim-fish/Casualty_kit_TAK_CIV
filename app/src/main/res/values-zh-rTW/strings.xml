@@ -105,7 +105,7 @@
     <string name="hint_treatment_detail">說明（劑量、途徑、部位）</string>
     <string name="section_notes">備註</string>
     <string name="hint_notes">備註</string>
-    <string name="hint_first_responder">第一線救護人員</string>
+    <string name="hint_first_responder">首位救護者</string>
     <string name="save_send">儲存並送出</string>
     <string name="saved_sent">已儲存並送出：%1$s</string>
     <string name="saved_rejected">已儲存，但 ATAK 拒絕送出這則訊息</string>
@@ -207,7 +207,7 @@
     <string name="sync_f_toi">受傷時間</string>
     <string name="sync_f_moi">受傷機轉</string>
     <string name="sync_f_notes">備註</string>
-    <string name="sync_f_responder">第一位處置者</string>
+    <string name="sync_f_responder">首位救護者</string>
     <string name="sync_f_incident">事故</string>
     <string name="sync_f_pos">位置</string>
     <string name="voided_by">%1$s 作廢，%2$s</string>
@@ -357,15 +357,15 @@
     </string-array>
     <string-array name="mechanism_labels">
         <item>砲擊</item>
-        <item>鈍性外傷</item>
-        <item>燒燙傷</item>
-        <item>墜落</item>
+        <item>鈍器傷</item>
+        <item>燒傷</item>
+        <item>摔落</item>
         <item>手榴彈</item>
         <item>槍傷</item>
-        <item>簡易爆炸裝置</item>
+        <item>土製炸彈</item>
         <item>地雷</item>
         <item>車禍</item>
-        <item>火箭推進榴彈</item>
+        <item>火箭彈</item>
         <item>其他</item>
     </string-array>
     <string-array name="avpu_labels">
