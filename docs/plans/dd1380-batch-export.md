@@ -1,0 +1,358 @@
+# DD Form 1380 batch export (phase B): requirements and plan
+
+Status: proposed (2026-12-19). Planning only; nothing is implemented. Open
+questions for the user are at the end. Phase A (one card) is
+`docs/plans/dd1380-export.md`; this plan expands its R7 and step B1.
+
+## Goal
+
+Export many casualty cards at once as DD Form 1380: one PDF with an index,
+or one ZIP of images with an index table. Use cases: handing a whole
+incident to an MTF or a higher echelon, keeping a paper record of a
+mass-casualty event, and sending all cards to a unit without the plugin.
+
+The single-card export stays as it is. A batch reuses its mapping
+(`Dd1380`), layout (`Dd1380Sheet`), words (`Dd1380Text`), Android painter
+and file actions (`Dd1380Export`).
+
+## What the code gives us today
+
+- `Dd1380.of(Casualty, Options)` builds a `Form` from a `Casualty`; it needs
+  no full `Card`. The card screen exports `copy(c)` from the store.
+- ADR 0001 phase 2b: `CasualtyStore` holds every `Casualty` in full, read
+  from the summaries (about 19 MB at 10,000 cards). `CardCache` (256 full
+  `Card`s) is not on the export path. So a batch never decodes a card event:
+  the memory risk is the drawing (Form, Sheet, bitmaps, PDF pages), not the
+  cards.
+- A changed card is a new `Casualty` object in the store, so holding the
+  references taken at the start of a batch keeps a consistent snapshot at no
+  copy cost.
+- `Dd1380Sheet(Form, Painter metrics)` lays out a form with a metrics-only
+  painter; `pageCount()` is then known without drawing (2 + continuation
+  pages).
+- `Dd1380Export.write` draws all pages of one card into one `PdfDocument` and
+  writes it; images are drawn one page at a time into a 200 dpi bitmap
+  (about 1067 × 1628 px, 6.9 MB ARGB) that is recycled after `compress`.
+- The form backgrounds are cached decoded (about 15 MB a side, one language
+  at a time) in a static map; the asset PNGs are 120–170 KB each.
+- The list (`Ui.fillList`) shows a card when `ListFilter.Snapshot.shows(...)`
+  lets it through, the search words match, and the board pick (A–E) allows it.
+  Rows have only a click handler (`ListAdapter.isEnabled` is false, no long
+  press): a select mode is new UI.
+- `baseName` uses the last 4 characters of the uid; in a batch these collide
+  (`…LD00001` and `…LD10001`). `freeName` only checks `.pdf`, `-front.` and
+  `-back.`.
+- ATAK refuses to send a Mission Package over the device preference
+  `filesharingSizeThresholdNoGo` (MB, default "20" in the 5.5.1 `atak-civ`
+  tree; to confirm in the 5.8 SDK).
+
+## Requirements
+
+### R1 Choosing the cards
+
+- R1.1 Three ways, all from the list screen:
+  1. **Shown now**: exactly the cards the list shows (current incident or all
+     incidents, the filter, the search and the board pick), in list order.
+  2. **Picked**: a select mode on the list. A new EXPORT button on the list
+     enters it; each row gets a check box; "all shown" and "none" buttons; a
+     count; and an "Export N" button. Search and filter still narrow the rows
+     while selecting; picks hidden by a narrower search stay picked and are
+     counted ("12 picked, 3 not shown").
+  3. **One incident**: from the overview's incident card, every card of that
+     incident, ignoring the list filter and search (the hidden dead and
+     handed-over cards are included).
+- R1.2 The selection is a snapshot taken when the user confirms: the list of
+  `Casualty` references in order. Cards that arrive or change during the
+  export are not in it; the index page says when the snapshot was taken.
+  A card removed during the export is still exported as it was.
+- R1.3 The confirm dialog states the count and what is left out: "312 cards.
+  Not included: 14 deceased hidden by the filter, 3 handed over." with a tap
+  to include them (same as the list footer's quick buttons).
+- R1.4 Withdrawn cards are never in a batch (they are not on the list).
+  Cards of a newer plugin version are included and marked (R5.3 of phase A).
+- R1.5 Order: list order (open first, by precedence, then time of injury; the
+  dead last), as `CasualtyStore.sorted()`. For "one incident", the same order.
+
+### R2 Output
+
+- R2.1 **PDF**: one file. Pages: the index (R3), then for each card its
+  front, back and continuation pages, Letter or A4 as in phase A. Every card
+  page footer is the phase A footer; the index pages carry the batch footer
+  (R3.4).
+- R2.2 **PNG / JPEG**: one ZIP. Entries:
+  `index.csv`, `index.pdf` (the index pages only, same as in the PDF), and
+  per card `NNNN-DD1380-CAS-<last 4 of uid>-front.png`, `-back.png`,
+  `-cont1.png`… where `NNNN` is the card's number in the index (zero padded
+  to the width of the count). The number keeps the order and makes names
+  unique.
+- R2.3 `index.csv`: UTF-8 with BOM, CRLF, one row per card: number, label,
+  name, unit, incident, EVAC (form value), status, time of injury (as on the
+  form), Battle Roster #, uid, pages (PDF) or file names (ZIP), newer-version
+  flag. Column headings in the form language. (Name and roster are health
+  record data: the CSV is inside the same file as the forms, so this adds no
+  new exposure.)
+- R2.4 File names (never the casualty's name or Battle Roster #):
+  `DD1380-BATCH-<count>-<yyyyMMdd-HHmmss>Z.pdf` or `.zip`; with parts,
+  `…Z-part1of3.pdf`. `-2`, `-3` are added when the name is taken (all batch
+  names checked, not only `.pdf`).
+- R2.5 A file is written under a temporary name (`….partial`) and renamed
+  when complete, so a stopped or failed export never leaves a file that looks
+  finished.
+
+### R3 Index pages
+
+- R3.1 First pages of the PDF (and `index.pdf` in a ZIP), on the same page
+  size as the cards. Heading: "DD Form 1380 batch", the selection ("Incident
+  X", "Shown in list: filter …, search '…'", or "Picked by hand"), card count,
+  snapshot time (Z), device callsign, plugin version.
+- R3.2 One row per card: number, label, EVAC, status, time of injury, first
+  page number in the PDF (ZIP: the file prefix). About 40 rows per page (to
+  measure on the layout); 500 cards make about 13 index pages.
+- R3.3 Page numbers need two passes: pass 1 builds each card's `Form` and a
+  metrics-only `Dd1380Sheet` to get `pageCount()`, keeps only the count
+  (an `int` per card), and drops the form; the index page count follows
+  from the card count. Pass 2 draws the index, then each card again from its
+  `Casualty`. Pass 1 at 10,000 cards is about 10,000 mappings and layouts
+  (to measure; expected a few seconds on the phone).
+- R3.4 Index footer: `Generated by CasualtyKit <version>, <count> cards, part
+  <i> of <n>, at <UTC time>`; in zh-TW for the Chinese form.
+- R3.5 Words in English and zh-TW in `Dd1380Text` (headings, column names,
+  status and EVAC names), as the form language.
+
+### R4 Size limits and parts
+
+- R4.1 At most 500 cards per file (phase A R7.4). More cards are split into
+  parts of equal size (1,200 cards → 3 parts of 400), each with its own index
+  of its own cards and "part i of n". All parts of one batch share the
+  snapshot time in their names.
+- R4.2 Byte sizes are not known yet and are measured in step B0: PDF bytes
+  per card page (depends on whether `PdfDocument` embeds the background once
+  per file or once per page), PNG and JPEG bytes per side. Rough bounds from
+  the reference images (200–340 KB per PNG side): a 500-card PNG ZIP is about
+  250–350 MB, which is too large to share or send. Plan figures below are
+  replaced by the B0 numbers.
+- R4.3 **Send as Mission Package**: each part must stay under the device's
+  `filesharingSizeThresholdNoGo` (read at run time, MB). For Send, parts are
+  sized by the smaller of 500 cards and the byte budget (90 % of the limit
+  divided by the measured bytes per card of that format, with continuation
+  pages counted from pass 1). Each part is its own Mission Package, offered
+  one after the other through `prepareSend` (contacts once, then the same
+  destination for every part if ATAK allows; otherwise once per part). When
+  even one part would exceed the limit, the dialog says so before anything is
+  written.
+- R4.4 **Share**: one share sheet with all parts (`ACTION_SEND_MULTIPLE`).
+  Above 50 MB in total the dialog warns that mail and messaging apps may
+  refuse the files.
+- R4.5 **Free space**: before starting, the estimate (B0 bytes per page ×
+  pages from pass 1) is checked against free space in `atak/export/`; below
+  estimate + 50 MB, the export does not start and says why.
+
+### R5 Memory and threading (500–10,000 cards)
+
+- R5.1 One batch job at a time per device, on one background thread
+  (`casualtykit-dd1380-batch`). A second request while one runs shows the
+  running job's progress instead.
+- R5.2 Per card: build the `Form`, lay out the `Sheet`, draw its pages,
+  drop both. Never hold more than one card's form, sheet or bitmap. The
+  snapshot holds only `Casualty` references (already in memory) and the page
+  counts from pass 1.
+- R5.3 Images: one page bitmap, reused for every page of the batch (same
+  size), compressed straight into the open ZIP entry (`ZipOutputStream`,
+  stored without recompression for PNG/JPEG); no temporary image files.
+- R5.4 PDF: `PdfDocument` is drawn page by page. Whether it keeps finished
+  pages in memory until `writeTo` is measured in B0 (heap and native memory
+  at 50, 200 and 500 cards). If memory grows with pages beyond a safe bound
+  (to set in B0, e.g. 150 MB native), parts become smaller for PDF; if that
+  makes parts too small to be useful, a streaming PDF writer is a later
+  decision (not in this plan).
+- R5.4a Since 2d15867 the single-card export
+  passes the single-card PDF through `PdfText.plain(byte[])` after
+  `writeTo` into a `ByteArrayOutputStream`, so the whole file is held in
+  memory two or three times over. For a batch PDF of tens of MB that is too
+  much on a 192 MB heap. B0 measures it; the batch writer either streams
+  `writeTo` to the `.partial` file and runs a streaming version of the
+  ToUnicode fix over that file, or keeps the byte-array path only when the
+  part is below a measured size. To settle in B0.
+- R5.5 Form backgrounds stay decoded once per language for the whole job;
+  the language cannot change within a batch.
+- R5.6 The list, map and card screens stay usable: the job runs at
+  background priority, takes no lock that the UI or the CoT path waits on
+  (reads `Casualty` references, not the store), and posts progress at most
+  every 250 ms. Done-when for this: list open, search per key and receive
+  latency during a 500-card export stay within the large-data bounds (LD6
+  figures: under 0.3 s per key, no ANR, no skipped-frames burst).
+- R5.7 The job keeps running when the pane is closed or the device screen
+  turns off (ATAK keeps the process); it does not survive ATAK being killed
+  (the `.partial` file is removed at the next start).
+
+### R6 Progress and cancel
+
+- R6.1 While a batch runs, the list screen shows a progress strip at the top:
+  "DD1380 export: 212 of 500 (part 1 of 2)", a bar, and Cancel. The
+  overview and card screens show a one-line strip with the same tap target.
+- R6.2 An Android notification with the same progress is not planned
+  (open question Q5).
+- R6.3 Cancel stops between cards (a card's pages are finished first, under
+  1 s); the `.partial` file of the current part is deleted. Parts already
+  finished are kept and listed (open question Q4).
+- R6.4 On finish: a dialog lists the files and their sizes, with Open, Share
+  and Send as in phase A (R3.4). On failure (out of space, write error):
+  the error, and finished parts are kept.
+
+### R7 Where files go
+
+- R7.1 `atak/export/dd1380/` as in phase A; batches are files directly in it
+  (no sub-folder), named per R2.4.
+- R7.2 Nothing is written elsewhere; no temporary files outside the export
+  folder.
+
+### R8 Form language and page size
+
+- R8.1 One language per batch (English official form or zh-TW), from the
+  dialog, defaulting to `casualtykit.dd1380_lang`; the index uses the same
+  language.
+- R8.2 Page size Letter or A4 from the dialog, defaulting to
+  `casualtykit.dd1380_page`; the ZIP images ignore it (phase A R1.3), but
+  `index.pdf` uses it.
+
+### R9 LAST 4 with many cards
+
+- R9.1 No per-batch LAST 4 entry: one typed number cannot belong to many
+  casualties. Each card's Last 4 comes from its Battle Roster # when that
+  follows the form's rule (phase A R2.12), otherwise blank, to be written by
+  hand.
+- R9.2 First responder Last 4: phase A always writes the device's "My last
+  4". In a batch most cards may have other first responders (cards received
+  from other devices). Proposed: fill it only on cards whose First Responder
+  name equals this device's callsign; otherwise blank (Q3).
+- R9.3 The index shows no Last 4.
+
+### R10 Privacy
+
+- R10.1 The phase A notice (once per device) also covers batches. The batch
+  confirm dialog adds one line: "This file holds the health records of N
+  people." Not stored state.
+- R10.2 No new ID data; file names hold no names or roster numbers (R2.4).
+
+### R11 Quality
+
+- R11.1 Core unit tests (R12).
+- R11.2 Phone measurements and the done-when of the step table.
+- R11.3 Debug op `dd1380batch` (count, format, part size) so device tests run
+  without the UI, logging pass 1 time, time per card, heap and native heap
+  every 50 cards, and file sizes.
+
+## Design
+
+- `core/…/Dd1380Batch.java` (plain Java):
+  - `Plan plan(List<Casualty> cards, Options o, Limits l)`: pass 1. Returns
+    per-card page counts, the parts (card ranges), index pages per part and
+    each card's first page number. `Limits` holds max cards per part and an
+    optional byte budget with bytes per page.
+  - `Index index(Plan p, int part, Dd1380Text w)`: the rows and heading of
+    one part's index, laid out in pages.
+  - `String csv(Plan p, int part, …)`: `index.csv` text.
+  - Entry names and batch file names (R2.2, R2.4).
+- `core/…/Dd1380IndexSheet.java`: draws index pages through the same
+  `Painter` as `Dd1380Sheet`, so the Java2D test painter and the Android
+  painter both draw it.
+- `app/…/atak/Dd1380Batch` job (in `Dd1380Export` or a new class
+  `Dd1380BatchJob`): one static running job; `start(snapshot, options,
+  action)`, `cancel()`, `progress()` with a listener the `Ui` registers while
+  a screen is shown. Writers: `PdfDocument` (pages streamed in, then
+  `writeTo` the `.partial` file) and `ZipOutputStream` (entries streamed).
+- `Ui`: EXPORT button on the list header (next to the filter), select mode
+  (check boxes on rows, a select bar replacing the A–E board while on),
+  incident export on the overview card, batch dialog (format, page size,
+  language, action, the count and what is left out), progress strip, finish
+  dialog.
+- `Dd1380Export.send` per part; `share` with all parts.
+
+## Tests
+
+Core (`core/src/test`, run in CI):
+
+- Plan: page counts with and without continuation; parts of 500 for 499,
+  500, 501, 1,200 and 10,000 cards (sizes equal, nothing lost or repeated,
+  order kept); byte-budget parts; first page numbers including index pages.
+- Index: rows per page; heading per selection type; zh-TW and English words;
+  a 3-card and a 120-card index drawn with the Java2D painter, reference
+  images under `docs/img/dd1380/` (`batch-index-*.png`), checked by eye once.
+- CSV: BOM, CRLF, quoting of commas, quotes and new lines in names and units,
+  Chinese text round trip.
+- Names: entry names unique for 10,000 cards whose uids share the last 4;
+  batch names never hold name or roster; `-2` when taken.
+- Scale: pass 1 for 10,000 generated cards (the large-data generator's
+  cards) finishes on a desktop JVM in a measured time, and retained heap
+  after it returns is the page-count array only (checked roughly with
+  `Runtime` before and after a GC).
+- LAST 4: batch forms have the roster-derived Last 4 or blank, never a
+  typed one; responder Last 4 per R9.2.
+
+Phone (R5CX12QZWLR, ATAK 5.8.0.12, test cards `CASKIT-E2E-LD…` only, user
+cards untouched and hash-checked as in the large-data plan):
+
+| Check | Pass when |
+|---|---|
+| B0 measure: PDF 50 / 200 / 500 cards; PNG, JPEG 50 cards | bytes per page, time per card, peak heap and native heap recorded |
+| 500 cards, PDF, Letter, English | one file, index pages correct, opens in a PDF viewer; no OOM, no ANR |
+| 500 cards, PDF, A4, zh-TW | same; Chinese index and forms |
+| List during export | search per key under 0.3 s, list open under 1 s, cards still received (debug lines) |
+| 1,200 cards | 3 parts of 400, each with its own index |
+| 10,000 cards, PDF | 20 parts; or stopped by the free-space check with a clear message |
+| Cancel at 50 % | `.partial` removed, finished parts kept, list unchanged |
+| Pane closed and reopened mid-export | progress strip back, file complete |
+| Send, PDF over the Mission Package limit | split into parts under the limit; each part received on a second device or TAK Server |
+| Share 2 parts | share sheet with both files |
+| Picked mode | 7 picked across a search change; exactly those 7, in list order |
+| One incident | all its cards, including hidden dead |
+| ATAK killed mid-export | `.partial` removed at next start; no other file changed |
+
+## Plan
+
+| Step | Work | Done when |
+|---|---|---|
+| B0 | Measure `PdfDocument` and image sizes on the phone (debug op on the single-card writer, looped) | numbers for R4.2 and R5.4 recorded in this file; part limits set |
+| B1 | Core: `Dd1380Batch` plan, parts, names, CSV + tests | core tests pass for 10,000 cards |
+| B2 | Core: index pages (`Dd1380IndexSheet`), words en + zh-TW, reference images | index images checked by eye |
+| B3 | App: batch job, PDF writer, `.partial` and rename, debug op `dd1380batch` | 500 cards in one PDF on the phone via the debug op; heap stays flat |
+| B4 | App: ZIP writer (images, `index.csv`, `index.pdf`) | 50-card PNG and JPEG ZIPs open on a PC |
+| B5 | UI: list EXPORT, select mode, incident export, batch dialog, progress strip, cancel, finish dialog; strings en + zh-TW | used end to end on the phone; list usable meanwhile |
+| B6 | Share and Send per part with the Mission Package byte budget | parts received; over-limit message shown |
+| B7 | User manual page (atak_docs) and phase A plan's B1 row pointing here | built with the other pages |
+
+Each step is its own commit, after the user's review. B0 changes no shipped
+behaviour (debug op only) and may be dropped from the commit if the user
+prefers to keep only the numbers.
+
+## Open questions
+
+The recommended answer is first.
+
+- **Q1 Output for images:** (a) one ZIP with images, `index.csv` and
+  `index.pdf`; (b) loose files in a sub-folder; (c) offer PDF only for
+  batches and drop PNG/JPEG there.
+- **Q2 Part size:** (a) at most 500 cards per part for save and share, and
+  for Send the smaller of 500 and the Mission Package byte limit; (b) 500
+  cards always, and Send refuses parts over the limit; (c) a part size the
+  user sets.
+- **Q3 First responder Last 4 in a batch:** (a) only on cards whose First
+  Responder equals this device's callsign; (b) on every card, as the single
+  export does now; (c) never in a batch.
+- **Q4 Cancel:** (a) keep finished parts, delete the part in progress;
+  (b) delete everything of the batch.
+- **Q5 Progress outside the pane:** (a) a strip on the plugin's screens
+  only; (b) also an Android notification with Cancel.
+- **Q6 What "shown now" means:** (a) exactly what the list shows, board pick
+  included, with the left-out counts in the dialog; (b) ignore the board pick
+  and the search, use only incident and filter.
+- **Q7 Index in a ZIP:** (a) both `index.csv` and `index.pdf`; (b) CSV only.
+- **Q8 Select mode entry:** (a) an EXPORT button on the list header that
+  opens a choice "shown now / pick cards"; (b) long press on a row starts
+  select mode.
+
+## Follow-ups seen while planning (not part of this plan)
+
+- The single-card export always writes "My last 4" as the first
+  responder's Last 4, also on cards another person made (same question as
+  Q3).
