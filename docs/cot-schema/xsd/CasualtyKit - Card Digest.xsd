@@ -1,0 +1,37 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  A digest of the cards a device holds, as a CoT event (ADR 0002).
+  type t-x-caskit-digest, sent to all and never put on the map. A device that receives one sends
+  again its cards in the buckets that differ from its own digest with the same n. detail holds:
+    __casualtykit_digest   the bucket count and hashes (required)
+  The point is the CoT unknown point (0, 0, 9999999). Element order is not significant.
+-->
+<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema" elementFormDefault="qualified">
+  <xs:include schemaLocation="event/point.xsd"/>
+  <xs:include schemaLocation="details/__casualtykit_digest.xsd"/>
+
+  <xs:element name="event">
+    <xs:complexType>
+      <xs:sequence>
+        <xs:element name="point" type="ck_event_point"/>
+        <xs:element name="detail">
+          <xs:complexType>
+            <xs:sequence>
+              <xs:any processContents="lax" minOccurs="0" maxOccurs="unbounded"/>
+            </xs:sequence>
+          </xs:complexType>
+        </xs:element>
+      </xs:sequence>
+      <xs:attribute name="version" type="xs:string" use="required" fixed="2.0"/>
+      <xs:attribute name="uid" type="xs:string" use="required">
+        <xs:annotation><xs:documentation>"CASKIT-DIGEST-" and the sending device's uid, with characters other than A-Z, a-z, 0-9, ".", "_" and "-" written as "_".</xs:documentation></xs:annotation>
+      </xs:attribute>
+      <xs:attribute name="type" type="xs:string" use="required" fixed="t-x-caskit-digest"/>
+      <xs:attribute name="how" type="xs:string" use="required"/>
+      <xs:attribute name="time" type="xs:dateTime" use="required"/>
+      <xs:attribute name="start" type="xs:dateTime" use="required"/>
+      <xs:attribute name="stale" type="xs:dateTime" use="required"/>
+      <xs:anyAttribute processContents="skip"/>
+    </xs:complexType>
+  </xs:element>
+</xs:schema>

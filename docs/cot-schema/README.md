@@ -9,6 +9,7 @@ schema per detail element under `xsd/details/`, and examples under `examples/`.
 |---|---|---|
 | Casualty card, CoT event `b-m-p-s-m` | `xsd/CasualtyKit - Casualty Card.xsd` | `casualty-card-v1.cot`, `casualty-card-v2.cot`, `casualty-card-v2-withdrawn.cot` |
 | 9-line MEDEVAC request, CoT event `b-r-f-h-c` | `xsd/CasualtyKit - 9-Line Request.xsd` | `nine-line.cot` |
+| Card digest, CoT event `t-x-caskit-digest` (ADR 0002) | `xsd/CasualtyKit - Card Digest.xsd` | `card-digest.cot` |
 | Settings file (`.pref`) | `xsd/CasualtyKit - Settings Preferences.xsd` | `casualtykit-settings.pref` |
 | `MANIFEST/manifest.xml` of a settings data package | `xsd/CasualtyKit - Settings Data Package Manifest.xsd` | `casualtykit-settings-manifest.xml` |
 
@@ -67,6 +68,7 @@ These are stated in the schema annotations and checked by `tools/Validate.java`:
 | `__casualtykit/@rev` = `rev0` + the sum of `vv/d/@n` | casualty card v2 |
 | the format of `f/@v` depends on `f/@n` (`pos`, `nat`, `ptype`, `toi`, `moi`) | casualty card v2 |
 | `detail` has `_medevac_` | 9-line |
+| `h` holds 4 hex digits for each of the `n` buckets | card digest |
 | no key twice; `time`, `language` and `nationality` values as in `xsd/CasualtyKit - Settings Preferences.xsd` | settings file |
 | `uid` and `name` present; one content with a `.pref` entry and `contentType` `ATAK Preferences` | manifest |
 

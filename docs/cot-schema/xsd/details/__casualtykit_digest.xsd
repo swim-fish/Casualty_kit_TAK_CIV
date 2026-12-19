@@ -1,0 +1,30 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- __casualtykit_digest, schema v1: a digest of the cards a device holds (ADR 0002). -->
+<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema" elementFormDefault="qualified">
+  <xs:element name="__casualtykit_digest">
+    <xs:annotation><xs:documentation>
+      Cards fall in n buckets by uid: the first 4 bytes of SHA-256 of the UTF-8 uid, as an unsigned
+      big-endian number, modulo n. For each card a 32-bit value is the first 4 bytes of SHA-256 of
+      uid + "#" + state, where state is the signed decimal of the first 4 bytes of SHA-256 of
+      uid + "\n" + the card's canonical form. A bucket's 32-bit sum s of these values (wrapping) is
+      written as the 16 bits (s XOR (s &gt;&gt;&gt; 16)) AND 0xffff. Only merged (v2) cards count,
+      withdrawn ones included.
+    </xs:documentation></xs:annotation>
+    <xs:complexType>
+      <xs:attribute name="v" use="required" fixed="1"/>
+      <xs:attribute name="n" use="required">
+        <xs:annotation><xs:documentation>Number of buckets: a power of two from 16 to 1024, about one bucket per 8 cards held.</xs:documentation></xs:annotation>
+        <xs:simpleType>
+          <xs:restriction base="xs:int">
+            <xs:enumeration value="16"/><xs:enumeration value="32"/><xs:enumeration value="64"/><xs:enumeration value="128"/>
+            <xs:enumeration value="256"/><xs:enumeration value="512"/><xs:enumeration value="1024"/>
+          </xs:restriction>
+        </xs:simpleType>
+      </xs:attribute>
+      <xs:attribute name="h" use="required">
+        <xs:annotation><xs:documentation>The n bucket hashes in bucket order, 4 lower-case hex digits each (4 x n characters).</xs:documentation></xs:annotation>
+        <xs:simpleType><xs:restriction base="xs:string"><xs:pattern value="([0-9a-f]{4}){16,1024}"/></xs:restriction></xs:simpleType>
+      </xs:attribute>
+    </xs:complexType>
+  </xs:element>
+</xs:schema>

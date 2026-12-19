@@ -98,6 +98,8 @@ final class DebugCommands extends BroadcastReceiver {
                 }, "casualtykit-verify").start();
                 return;
             }
+            // Send a digest now (ADR 0002), as the Settings button does.
+            if ("digest".equals(op)) { Log.i(TAG, "digest asked: " + (repo.sendDigest("debug") ? "sent" : "not sent")); return; }
             // "uid" here is a prefix: every casualty whose uid starts with it is removed from this device.
             if ("forgetprefix".equals(op) && uid != null && uid.length() >= 8) {
                 long t = android.os.SystemClock.uptimeMillis();

@@ -21,6 +21,8 @@
     casualtykit.time              local or zulu
     casualtykit.dd1380_page       letter or a4 (DD1380 export page size)
     casualtykit.dd1380_lang       en or zh-TW (DD1380 form language)
+    casualtykit.catch_up          5, 15 or 60 (minutes between catch-ups on missed cards) or off;
+                                  an unknown value reads as 15
     casualtykit.language          empty (follow the device), en or zh-TW
 
   Files: atak/config/prefs/casualtykit-settings-yyyyMMdd-HHmmss.pref when exported as .pref;
@@ -47,6 +49,7 @@
                             <xs:enumeration value="casualtykit.time"/>
                             <xs:enumeration value="casualtykit.dd1380_page"/>
                             <xs:enumeration value="casualtykit.dd1380_lang"/>
+                            <xs:enumeration value="casualtykit.catch_up"/>
                             <xs:enumeration value="casualtykit.language"/>
                           </xs:restriction>
                         </xs:simpleType>

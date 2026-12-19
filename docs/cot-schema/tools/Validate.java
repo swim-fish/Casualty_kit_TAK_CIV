@@ -28,7 +28,7 @@ public class Validate {
         sf.setProperty(XMLConstants.ACCESS_EXTERNAL_DTD, "");
         sf.setProperty(XMLConstants.ACCESS_EXTERNAL_SCHEMA, "file");
         Map<String, Schema> schemas = new HashMap<>();
-        for (String n : new String[] { "Casualty Card", "9-Line Request", "Settings Preferences", "Settings Data Package Manifest" })
+        for (String n : new String[] { "Casualty Card", "9-Line Request", "Card Digest", "Settings Preferences", "Settings Data Package Manifest" })
             schemas.put(n, sf.newSchema(new File(xsd, "CasualtyKit - " + n + ".xsd")));
         int failed = 0;
         for (String a : args) {
@@ -62,6 +62,7 @@ public class Validate {
             case "event":
                 if ("b-m-p-s-m".equals(root.getAttribute("type"))) return "Casualty Card";
                 if ("b-r-f-h-c".equals(root.getAttribute("type"))) return "9-Line Request";
+                if ("t-x-caskit-digest".equals(root.getAttribute("type"))) return "Card Digest";
             default: return null;
         }
     }
@@ -91,6 +92,10 @@ public class Validate {
             }
         } else if (kind.equals("9-Line Request")) {
             if (child(child(root, "detail"), "_medevac_") == null) errors.add("detail has no _medevac_");
+        } else if (kind.equals("Card Digest")) {
+            Element g = child(child(root, "detail"), "__casualtykit_digest");
+            if (g == null) errors.add("detail has no __casualtykit_digest");
+            else if (g.getAttribute("h").length() != 4 * Integer.parseInt(g.getAttribute("n"))) errors.add("h does not hold 4 hex digits for each of the n buckets");
         } else if (kind.equals("Settings Preferences")) {
             Set<String> seen = new HashSet<>();
             for (Element p : children(root, "preference")) for (Element e : children(p, "entry")) {

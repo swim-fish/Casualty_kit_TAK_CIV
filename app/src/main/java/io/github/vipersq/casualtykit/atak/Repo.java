@@ -57,6 +57,7 @@ import io.github.vipersq.casualtykit.core.crdt.Card;
 import io.github.vipersq.casualtykit.core.crdt.Entry;
 import io.github.vipersq.casualtykit.core.crdt.CardBridge;
 import io.github.vipersq.casualtykit.core.crdt.CardCot;
+import io.github.vipersq.casualtykit.core.crdt.Digest;
 import io.github.vipersq.casualtykit.core.store.CardStorage;
 import io.github.vipersq.casualtykit.core.store.Migration;
 import io.github.vipersq.casualtykit.core.store.CardCache;
@@ -493,6 +494,8 @@ class Repo implements CotServiceRemote.CotEventListener {
         link = new ServerLink();
         // A link already up does not report itself; look once ATAK has had time to connect.
         MapView.getMapView().postDelayed(flushIfConnected, 2 * FLUSH_DELAY_MS);
+        scheduleDigest(2 * FLUSH_DELAY_MS + DIGEST_AFTER_FLUSH_MS + jitter.nextInt(DIGEST_START_JITTER_MS), "start");
+        prefs().registerOnSharedPreferenceChangeListener(catchUpListener);
         // Markers ATAK already holds get their status icon. Only the icon: their card may be an
         // older copy, which is not merged here.
         MapView.getMapView().postDelayed(iconSweep, 400);
@@ -605,6 +608,10 @@ class Repo implements CotServiceRemote.CotEventListener {
         MapView.getMapView().removeCallbacks(requestsChanged);
         MapView.getMapView().removeCallbacks(flushIfConnected);
         MapView.getMapView().removeCallbacks(flush);
+        MapView.getMapView().removeCallbacks(digestTimer);
+        prefs().unregisterOnSharedPreferenceChangeListener(catchUpListener);
+        MapView.getMapView().removeCallbacks(answerPacer);
+        synchronized (answers) { answers.clear(); }
         MapView.getMapView().removeCallbacks(iconSweep);
         if (link != null) { link.dispose(); link = null; }
         if (debug != null) { debug.unregister(); debug = null; }
@@ -1275,6 +1282,7 @@ class Repo implements CotServiceRemote.CotEventListener {
     @Override
     public void onCotEvent(CotEvent ev, Bundle extras) {
         try {
+            if (ev != null && Digest.TYPE.equals(ev.getType())) { onDigest(ev); return; }
             if (ev == null || !CotCodec.TYPE_CASUALTY.equals(ev.getType()) || ev.getDetail() == null
                     || ev.getDetail().getFirstChildByName(0, CotCodec.DETAIL_CASUALTY) == null) return;
             final String xml = ev.toString();
@@ -1617,7 +1625,7 @@ class Repo implements CotServiceRemote.CotEventListener {
         Log.d(TAG, "received " + in.uid + ": news=" + news + " behind=" + behind + " moved=" + moved);
         if (other) cancelMove(in.uid);
         // Someone else holds all we hold, e.g. another device answered first: our answer is not needed.
-        if (!behind) cancelResend(merged.uid);
+        if (!behind) { cancelResend(merged.uid); dropAnswer(merged.uid); }
         if (news || merged.isVoided()) arrived(merged, behind);
         else if (behind) resend(merged.uid);
     }
@@ -1709,6 +1717,7 @@ class Repo implements CotServiceRemote.CotEventListener {
                 MapView mv = MapView.getMapView();
                 mv.removeCallbacks(flush);
                 mv.postDelayed(flush, FLUSH_DELAY_MS);
+                scheduleDigest(FLUSH_DELAY_MS + DIGEST_AFTER_FLUSH_MS + jitter.nextInt(DIGEST_START_JITTER_MS), "link up");
             } else {
                 Log.i(TAG, "server link down: " + server.getConnectString());
                 sendLog.down(System.currentTimeMillis());
@@ -1729,6 +1738,151 @@ class Repo implements CotServiceRemote.CotEventListener {
             for (String uid : again) sendAgain(uid);
         }
     };
+
+    // ------------------------------------------------------------------ catching up (ADR 0002)
+
+    /** A digest goes out this long after the {@link #flush} of a link that came up, plus jitter. */
+    private static final long DIGEST_AFTER_FLUSH_MS = 2000;
+    private static final int DIGEST_START_JITTER_MS = 5000;
+    /** The catch-up setting: 5, 15 (the default) or 60 minutes between digests while a link is up, or off. */
+    static String catchUp() { return prefs().getString(io.github.vipersq.casualtykit.core.SettingsFile.CATCH_UP, Digest.EVERY_DEFAULT); }
+
+    /** Set from the plugin's settings screen; the listener below plans the next digest. */
+    static void setCatchUp(String v) { prefs().edit().putString(io.github.vipersq.casualtykit.core.SettingsFile.CATCH_UP, v).apply(); }
+
+    private static android.content.SharedPreferences prefs() {
+        return android.preference.PreferenceManager.getDefaultSharedPreferences(MapView.getMapView().getContext());
+    }
+
+    /** The setting may also change from ATAK's preference screen or an imported settings file. Held here: preferences keep listeners weakly. */
+    private final android.content.SharedPreferences.OnSharedPreferenceChangeListener catchUpListener = (sp, key) -> {
+        if (io.github.vipersq.casualtykit.core.SettingsFile.CATCH_UP.equals(key)) catchUpChanged();
+    };
+
+    /** The next timed digest, from the setting, give or take an eighth of it; -1 when timed digests are off. */
+    private long nextTimedDigest() {
+        long every = Digest.everyMs(catchUp());
+        if (every <= 0) return -1;
+        int spread = (int) (every / 4);
+        return every - spread / 2 + jitter.nextInt(spread);
+    }
+
+    /** After the setting changed: plan the next timed digest from now, or drop it when off. */
+    void catchUpChanged() {
+        // A digest for a start or a link that came up stays planned; the timer follows it.
+        if (!started || !"timer".equals(nextDigestWhy)) return;
+        long next = nextTimedDigest();
+        if (next < 0) MapView.getMapView().removeCallbacks(digestTimer);
+        else scheduleDigest(next, "timer");
+        Log.d(TAG, "catch-up every " + catchUp() + (next < 0 ? "" : ", next in " + next / 1000 + " s"));
+    }
+    /** A digest is stale after this; it is never kept on the map. */
+    private static final long DIGEST_STALE_MS = 60_000L;
+    /** Answers to a digest start after up to this, so that another device may answer first. */
+    private static final int ANSWER_JITTER_MS = 3000;
+    /** At most 4 answers a second: 5 cards a second arrived intact in the large-data runs, 15 did not. */
+    private static final long ANSWER_PACE_MS = 250;
+    /** Cards to send again for a digest, in order; see {@link #answerPacer}. */
+    private final java.util.LinkedHashSet<String> answers = new java.util.LinkedHashSet<>();
+    private boolean pacing;
+    private String nextDigestWhy = "timer";
+
+    /** Send the next digest after {@code delay}; any digest already planned is replaced. */
+    private void scheduleDigest(long delay, String why) {
+        MapView mv = MapView.getMapView();
+        mv.removeCallbacks(digestTimer);
+        nextDigestWhy = why;
+        mv.postDelayed(digestTimer, delay);
+    }
+
+    private final Runnable digestTimer = new Runnable() {
+        @Override public void run() {
+            if (!started) return;
+            sendDigest(nextDigestWhy);
+            nextDigestWhy = "timer";
+            long next = nextTimedDigest();
+            if (next >= 0) scheduleDigest(next, "timer");
+        }
+    };
+
+    /** Whether a TAK Server link is up. */
+    boolean linkUp() {
+        ServerLink l = link;
+        return started && l != null && l.isConnected();
+    }
+
+    /**
+     * Send a digest of the cards held here, so that devices find what this one missed and send it
+     * (ADR 0002). Not sent without a server link. Returns whether it was sent.
+     */
+    boolean sendDigest(String why) {
+        if (!linkUp()) { Log.d(TAG, "no digest (" + why + "): no server link"); return false; }
+        Map<String, Integer> states = states();
+        Digest d = Digest.of(states, Digest.bucketsFor(states.size()));
+        boolean sent = publishExternal(d.toCot(MapView.getDeviceUid(), System.currentTimeMillis(), DIGEST_STALE_MS), true);
+        Log.i(TAG, "digest sent (" + why + "): " + states.size() + " cards in " + d.n + " buckets");
+        return sent;
+    }
+
+    /** {@link Digest#state} of every card that merges, by uid, from the summaries. */
+    private Map<String, Integer> states() {
+        Map<String, Integer> out = new HashMap<>();
+        for (Map.Entry<String, Summary> e : summaries.entrySet()) if (e.getValue().merges) out.put(e.getKey(), e.getValue().state);
+        return out;
+    }
+
+    private void onDigest(CotEvent ev) {
+        if (Digest.uidFor(MapView.getDeviceUid()).equals(ev.getUID())) return;
+        final String xml = ev.toString();
+        final String from = ev.getUID();
+        Runnable r = new Runnable() { @Override public void run() { answer(from, Digest.fromCot(xml)); } };
+        if (whenLoaded(r)) return;
+        r.run();
+    }
+
+    /** Queue our cards in the buckets where the received digest differs from ours. */
+    private void answer(String from, Digest theirs) {
+        if (theirs == null || !started) return;
+        Map<String, Integer> states = states();
+        List<Integer> differ = Digest.of(states, theirs.n).differing(theirs);
+        if (differ.isEmpty()) { Log.d(TAG, "digest from " + from + ": same cards"); return; }
+        java.util.Set<Integer> buckets = new java.util.HashSet<>(differ);
+        int queued = 0;
+        synchronized (answers) {
+            for (String uid : states.keySet()) if (buckets.contains(Digest.bucket(uid, theirs.n)) && answers.add(uid)) queued++;
+        }
+        Log.i(TAG, "digest from " + from + ": " + differ.size() + " of " + theirs.n + " buckets differ, " + queued + " card(s) to send");
+        startPacer(ANSWER_JITTER_MS == 0 ? 0 : jitter.nextInt(ANSWER_JITTER_MS));
+    }
+
+    private void startPacer(long delay) {
+        synchronized (answers) {
+            if (pacing || answers.isEmpty()) return;
+            pacing = true;
+        }
+        MapView.getMapView().postDelayed(answerPacer, delay);
+    }
+
+    /** Sends the queued answers one at a time, {@link #ANSWER_PACE_MS} apart. */
+    private final Runnable answerPacer = new Runnable() {
+        @Override public void run() {
+            String uid = null;
+            synchronized (answers) {
+                java.util.Iterator<String> it = answers.iterator();
+                if (it.hasNext()) { uid = it.next(); it.remove(); }
+                if (uid == null || !started) { pacing = false; return; }
+            }
+            sendAgain(uid);
+            MapView.getMapView().postDelayed(this, ANSWER_PACE_MS);
+        }
+    };
+
+    /** Drop a queued answer: a copy holding all we hold of this card has arrived. */
+    private void dropAnswer(String uid) {
+        synchronized (answers) {
+            if (answers.remove(uid)) Log.d(TAG, "answer for " + uid + " not needed: a copy with everything we hold arrived");
+        }
+    }
 
     private final Runnable flushIfConnected = new Runnable() {
         @Override public void run() {

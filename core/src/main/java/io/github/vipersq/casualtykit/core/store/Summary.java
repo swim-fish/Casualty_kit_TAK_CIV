@@ -29,7 +29,7 @@ import io.github.vipersq.casualtykit.core.crdt.Entry;
  */
 public final class Summary {
     /** Raised whenever the encoding or what a summary holds changes; older summaries are made again. */
-    public static final int VERSION = 2;
+    public static final int VERSION = 3;
 
     /** How every encoded summary of this {@link #VERSION} begins. */
     public static String prefix() { W w = new W(); w.s("S" + VERSION); return w.out.toString(); }
@@ -51,6 +51,10 @@ public final class Summary {
     public final boolean conflict;
     /** Every handover on the card, for the teams and places offered next time. */
     public final List<Handover> handovers;
+    /** True for a card that merges; only those have a {@link #state}. */
+    public final boolean merges;
+    /** {@link io.github.vipersq.casualtykit.core.crdt.Digest#state} of the card, for the digest (ADR 0002). */
+    public final int state;
 
     /** One handover: when, to which team, at which place. */
     public static final class Handover {
@@ -62,7 +66,7 @@ public final class Summary {
     }
 
     private Summary(Casualty casualty, boolean voided, boolean nationalityMissing, String handedTo, String handedBy,
-                    boolean conflict, List<Handover> handovers) {
+                    boolean conflict, List<Handover> handovers, boolean merges, int state) {
         this.casualty = casualty;
         this.voided = voided;
         this.nationalityMissing = nationalityMissing;
@@ -70,17 +74,20 @@ public final class Summary {
         this.handedBy = handedBy;
         this.conflict = conflict;
         this.handovers = Collections.unmodifiableList(handovers);
+        this.merges = merges;
+        this.state = state;
     }
 
     /** The summary of a card that merges. */
     public static Summary of(Card card) {
-        if (card.isVoided()) return new Summary(null, true, false, "", "", false, new ArrayList<Handover>());
+        int state = io.github.vipersq.casualtykit.core.crdt.Digest.state(card);
+        if (card.isVoided()) return new Summary(null, true, false, "", "", false, new ArrayList<Handover>(), true, state);
         Entry last = Card.latest(card.handovers());
         List<Handover> hs = new ArrayList<>();
         for (Entry e : card.live(Entry.HANDOVER)) hs.add(new Handover(e.time, e.get("to"), e.get("at")));
         return new Summary(CardBridge.project(card), false, !card.has(CardBridge.NATIONALITY),
                 last == null ? "" : last.get("to"), last == null || last.dot == null ? "" : last.dot.device,
-                !conflicts(card).isEmpty(), hs);
+                !conflicts(card).isEmpty(), hs, true, state);
     }
 
     /**
@@ -99,7 +106,7 @@ public final class Summary {
 
     /** The summary of an earlier or a newer version's casualty: no handovers, no conflicts. */
     public static Summary of(Casualty c) {
-        return new Summary(c, false, false, "", "", false, new ArrayList<Handover>());
+        return new Summary(c, false, false, "", "", false, new ArrayList<Handover>(), false, 0);
     }
 
     /** Names of what people have to settle on a card: fields, {@code status}, {@code precedence}, handovers. */
@@ -145,6 +152,7 @@ public final class Summary {
         w.b(voided); w.b(nationalityMissing); w.s(handedTo); w.s(handedBy); w.b(conflict);
         w.i(handovers.size());
         for (Handover h : handovers) { w.l(h.time); w.s(h.to); w.s(h.at); }
+        w.b(merges); w.i(state);
         Casualty c = casualty;
         w.b(c != null);
         if (c != null) {
@@ -187,6 +195,8 @@ public final class Summary {
             int nh = r.i();
             List<Handover> hs = new ArrayList<>(nh);
             for (int k = 0; k < nh; k++) hs.add(new Handover(r.l(), r.s(), r.s()));
+            boolean merges = r.b();
+            int state = r.i();
             Casualty c = null;
             if (r.b()) {
                 c = new Casualty();
@@ -227,7 +237,7 @@ public final class Summary {
                 if (natMissing) Nationalities.applyMissing(c);
             }
             if (!r.atEnd()) return null;
-            return new Summary(c, voided, natMissing, handedTo, handedBy, conflict, hs);
+            return new Summary(c, voided, natMissing, handedTo, handedBy, conflict, hs, merges, state);
         } catch (RuntimeException e) {
             return null;
         }

@@ -148,6 +148,10 @@ reply.
 - **LD5 No catch-up after reconnect.** Edits sent while A was offline were
   not received in the 60 s after link-up (TAK Server does not replay them;
   inference).
+  *Closed (2026-12-19) by ADR 0002 (card digests). The phone confirmed the
+  server does not replay: 0 of 4 missed changes in 3 min after reconnect;
+  the first digest exchange then fetched all 4. See "LD4 and LD5 on the
+  physical phone".*
 - **LD6 List open over 2 s and ~1.8 s per key on broad search at S4.**
   *Closed (2026-12-16) by ADR 0001 phase 2b: on the phone, 30–39 ms to
   open the list and 9–35 ms per key with 10,000 cards; see "LD3 and LD6 on
@@ -272,7 +276,9 @@ Not closed by these runs:
 
 Phone R5CX12QZWLR, ATAK 5.8.0.12, local TAK Server (localhost only) through
 `adb reverse`, sims SIM-ALPHA/BRAVO/CHARLIE. Evidence:
-`build/e2e/ld/phone11-ld5/`.
+`build/e2e/ld/phone11-ld5/`. The sims have no plugin, so the other side of
+a digest exchange was scripted with the core `Digest` class (the same code
+the plugin runs).
 
 **LD4**, heavy card (100 vitals, 40 treatments, 30 wounds), four opens per
 build and one timeline open:
@@ -283,3 +289,21 @@ build and one timeline open:
 | Choreographer skipped frames | 59–62 per open | no line (under its threshold) |
 | Screen settled | +0.57..0.82 s | +0.22..0.48 s |
 | Timeline (142 rows) settled | +0.39..0.57 s | +0.11..0.30 s |
+
+**LD5**, card digests (ADR 0002):
+
+| Check | Result |
+|---|---|
+| Gap, before the change | 3 edits and 1 new card sent while the phone was offline: 0 received in 3 min after reconnect |
+| Start digest | `11 cards in 16 buckets` (the user's v1 card does not take part); all summaries remade once for version 3 |
+| Catch-up | 4 of 16 buckets differed; 6 cards came back, the 4 missed ones `news=true` 1.4–2.7 s after the digest; the next exchange found no difference |
+| Phone answering | a digest missing 4 cards: `4 of 16 buckets differ, 5 card(s) to send`; first send 1.41 s later, then 200–303 ms apart; only test cards sent |
+| Answer not needed | 3 queued answers dropped when equal copies arrived first (9 of 12 sent) |
+| Card made offline | sent by the existing link-back resend; the next digest found no difference |
+| Fast feed, 60 at 15/s | all 60 arrived this time, so nothing to repair; a digest found no difference |
+| Removed here, then digest | 3 cards removed on the phone came back at the next exchange (expected, see ADR 0002) |
+| Digest events on the map | no map item for `CASKIT-DIGEST-*` uids; marker counts equal card counts |
+| Setting 「補齊頻率」 | Fast: `catch-up every 5, next in 286 s`; Default: `every 15, next in 790 s` |
+
+Not covered: a second device with the plugin answering (scripted instead),
+0.6.1 receiving a digest, and a fast feed that actually lost cards.

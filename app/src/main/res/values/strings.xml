@@ -639,6 +639,12 @@
     <string name="dd1380_format">Format</string>
     <string name="dd1380_page">DD1380 page size</string>
     <string name="dd1380_page_note">Page size applies to PDF; images show the card area only.</string>
+    <string name="catch_up_title">Missed cards</string>
+    <string name="catch_up_every">Catch up</string>
+    <string name="catch_up_note">Cards that changed while this device was offline are fetched from the devices online when the server link comes back, and then as often as set here. Faster finds a missed card sooner but sends more over the network. Use the button to do it now.</string>
+    <string name="catch_up_button">Catch up with online devices</string>
+    <string name="catch_up_sent">Asked the online devices; missed cards arrive over the next minute.</string>
+    <string name="catch_up_no_link">No TAK Server link.</string>
     <string name="dd1380_lang">DD1380 form language</string>
     <string name="dd1380_lang_en">English (official form)</string>
     <string name="dd1380_lang_zh">Chinese (unofficial translation)</string>
@@ -663,5 +669,7 @@
     <string-array name="dd1380_page_entries"><item>Letter</item><item>A4</item></string-array>
     <string-array name="dd1380_page_values"><item>letter</item><item>a4</item></string-array>
     <string-array name="dd1380_lang_entries"><item>English (official form)</item><item>Chinese (unofficial translation)</item></string-array>
+    <string-array name="catch_up_entries"><item>Fast (every 5 min)</item><item>Default (every 15 min)</item><item>Slow (every 60 min)</item><item>Off (only when the link comes back)</item></string-array>
+    <string-array name="catch_up_values" translatable="false"><item>5</item><item>15</item><item>60</item><item>off</item></string-array>
     <string-array name="dd1380_lang_values" translatable="false"><item>en</item><item>zh-TW</item></string-array>
 </resources>

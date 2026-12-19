@@ -52,6 +52,7 @@ import io.github.vipersq.casualtykit.core.Injury;
 import io.github.vipersq.casualtykit.core.Nationalities;
 import io.github.vipersq.casualtykit.core.NineLine;
 import io.github.vipersq.casualtykit.core.SettingsFile;
+import io.github.vipersq.casualtykit.core.crdt.Digest;
 import io.github.vipersq.casualtykit.core.Readout;
 import io.github.vipersq.casualtykit.core.Tccc;
 import io.github.vipersq.casualtykit.core.Treatment;
@@ -947,6 +948,7 @@ class Ui {
             case SettingsFile.TIME: return s(R.string.time_display);
             case SettingsFile.DD1380_PAGE: return s(R.string.dd1380_page);
             case SettingsFile.DD1380_LANG: return s(R.string.dd1380_lang);
+            case SettingsFile.CATCH_UP: return s(R.string.catch_up_every);
             default: return s(R.string.language);
         }
     }
@@ -963,6 +965,9 @@ class Ui {
         if (SettingsFile.TIME.equals(key)) return "zulu".equals(v) ? s(R.string.time_zulu) : s(R.string.time_local);
         if (SettingsFile.DD1380_PAGE.equals(key)) return "a4".equals(v) ? "A4" : "Letter";
         if (SettingsFile.DD1380_LANG.equals(key)) return dd1380Langs()[Dd1380Text.of(v).chinese() ? 1 : 0];
+        if (SettingsFile.CATCH_UP.equals(key)) {
+            return arr(R.array.catch_up_entries)[everyIndex(v)];
+        }
         if (SettingsFile.LANGUAGE.equals(key)) {
             int i = java.util.Arrays.asList(Lang.TAGS).indexOf(v);
             String[] names = { s(R.string.language_follow), s(R.string.language_en), s(R.string.language_zh_tw) };
@@ -1133,6 +1138,9 @@ class Ui {
     }
 
     /** The DD1380 form languages in picker order: English, then zh-TW. */
+    /** The catch-up choice shown for a setting; an unknown value is the default, as {@link Digest#everyMs} reads it. */
+    private static int everyIndex(String v) { int i = java.util.Arrays.asList(Digest.EVERY).indexOf(v); return i < 0 ? 1 : i; }
+
     private String[] dd1380Langs() { return new String[] { s(R.string.dd1380_lang_en), s(R.string.dd1380_lang_zh) }; }
 
     /**
@@ -1451,6 +1459,17 @@ class Ui {
                 secondary(s(R.string.share_import), this::importDialog)), margins(0, 6, 0, 0));
         share.addView(secondary(s(R.string.share_send), () -> exportDialog(true)), margins(0, 6, 0, 0));
         col.addView(share);
+
+        // Ask the devices online to send what this one missed (ADR 0002); also done on its own.
+        LinearLayout catchUp = card(s(R.string.catch_up_title));
+        // Changes in place, so the screen keeps where it was scrolled to.
+        catchUp.addView(picker(s(R.string.catch_up_every), arr(R.array.catch_up_entries),
+                everyIndex(Repo.catchUp()),
+                i -> Repo.setCatchUp(Digest.EVERY[i])));
+        catchUp.addView(text(s(R.string.catch_up_note), 12, false, Style.MUTED));
+        catchUp.addView(secondary(s(R.string.catch_up_button),
+                () -> toast(s(repo.sendDigest("button") ? R.string.catch_up_sent : R.string.catch_up_no_link))), margins(0, 6, 0, 0));
+        col.addView(catchUp);
 
         // Cards an earlier version left here, which merge only once they are updated.
         final int old = repo.oldFormatCount();

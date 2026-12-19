@@ -65,6 +65,14 @@
         android:entryValues="@array/dd1380_lang_values"
         android:title="@string/dd1380_lang" />
 
+    <!-- Same key as SettingsFile.CATCH_UP; shared in settings packages (ADR 0002). -->
+    <com.atakmap.android.gui.PanListPreference
+        android:key="casualtykit.catch_up"
+        android:defaultValue="15"
+        android:entries="@array/catch_up_entries"
+        android:entryValues="@array/catch_up_values"
+        android:title="@string/catch_up_every" />
+
     <!-- Same key as Dd1380Export.KEY_MY_LAST4; personal, never in a settings file. -->
     <com.atakmap.android.gui.PanEditTextPreference
         android:key="casualtykit.my_last4"

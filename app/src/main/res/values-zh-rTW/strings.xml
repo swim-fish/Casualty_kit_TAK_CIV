@@ -604,6 +604,12 @@
     <string name="dd1380_format">格式</string>
     <string name="dd1380_page">DD1380 紙張尺寸</string>
     <string name="dd1380_page_note">紙張尺寸只影響 PDF；圖片只含卡片範圍。</string>
+    <string name="catch_up_title">漏收的傷患卡</string>
+    <string name="catch_up_every">補齊頻率</string>
+    <string name="catch_up_note">這台裝置離線期間有變動的傷患卡，會在伺服器連線恢復時向線上裝置補齊，之後依這裡設定的頻率定期補齊。頻率越快，越早補回漏收的卡，但網路傳輸量也越大。按下按鈕可立即補齊。</string>
+    <string name="catch_up_button">向線上裝置補齊傷患卡</string>
+    <string name="catch_up_sent">已向線上裝置比對，漏收的傷患卡會在一分鐘內陸續送達。</string>
+    <string name="catch_up_no_link">沒有 TAK 伺服器連線。</string>
     <string name="dd1380_lang">DD1380 表單語言</string>
     <string name="dd1380_lang_en">英文（官方表單）</string>
     <string name="dd1380_lang_zh">中文（非官方翻譯）</string>
@@ -625,4 +631,5 @@
     <string name="dd1380_my_last4_value">我的 LAST 4（首位救護者）：%1$s</string>
     <string name="dd1380_my_last4_edit">修改我的 LAST 4…</string>
     <string name="dd1380_settings_note">紙張尺寸會隨其他設定一起分享。「我的 LAST 4」用於表單的 FIRST RESPONDER 欄，只存在本機，不會寫進設定檔。</string>
+    <string-array name="catch_up_entries"><item>快速（每 5 分鐘）</item><item>預設（每 15 分鐘）</item><item>延遲（每 60 分鐘）</item><item>關閉（只在連線恢復時）</item></string-array>
 </resources>

@@ -140,6 +140,17 @@ class CotSchemaTest {
     }
 
     @Test
+    void cardDigestMatchesTheSchema() throws Exception {
+        java.util.Map<String, Integer> states = new java.util.TreeMap<>();
+        states.put("CASKIT-EXAMPLE-0002", io.github.vipersq.casualtykit.core.crdt.Digest.state(mergedCard()));
+        io.github.vipersq.casualtykit.core.crdt.Digest d = io.github.vipersq.casualtykit.core.crdt.Digest.of(states, 16);
+        String xml = d.toCot("ANDROID-0000000000000001", T0 + 960000, 60000);
+        valid("Card Digest", xml);
+        example("card-digest.cot", xml);
+        assertThrows(org.xml.sax.SAXException.class, () -> valid("Card Digest", xml.replace("n=\"16\"", "n=\"24\"")));
+    }
+
+    @Test
     void nineLineMatchesTheSchema() throws Exception {
         NineLine n = NineLine.fromCasualties("MED.13.113000", Arrays.asList(legacyCard()), 25.0341200, 121.5650100);
         n.uid = "CASKIT-9L-EXAMPLE-0001"; n.updated = T0 + 300000; n.callsign = "MEDIC-1"; n.freq = "38.90";
@@ -165,6 +176,7 @@ class CotSchemaTest {
         s.put(SettingsFile.LANGUAGE, "zh-TW");
         s.put(SettingsFile.DD1380_PAGE, "a4");
         s.put(SettingsFile.DD1380_LANG, "zh-TW");
+        s.put(SettingsFile.CATCH_UP, "60");
         valid("Settings Preferences", SettingsFile.write(s));
     }
 

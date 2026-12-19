@@ -28,11 +28,13 @@ public final class SettingsFile {
             /** DD1380 export page size, "letter" or "a4". "My last 4" is personal and never in a file. */
             DD1380_PAGE = "casualtykit.dd1380_page",
             /** DD1380 form language, "en" or "zh-TW". */
-            DD1380_LANG = "casualtykit.dd1380_lang";
+            DD1380_LANG = "casualtykit.dd1380_lang",
+            /** How often to catch up on missed cards while a link is up: "5", "15", "60" (minutes) or "off" (ADR 0002). */
+            CATCH_UP = "casualtykit.catch_up";
 
     /** The settings a file can carry, in the order they are shown. */
     public static final List<String> KEYS = Collections.unmodifiableList(Arrays.asList(
-            INCIDENT, TEAMS, PLACES, NATIONALITY, TIME, DD1380_PAGE, DD1380_LANG, LANGUAGE));
+            INCIDENT, TEAMS, PLACES, NATIONALITY, TIME, DD1380_PAGE, DD1380_LANG, CATCH_UP, LANGUAGE));
 
     /** ATAK applies this block to its default preferences, whatever the app's package. */
     static final String DEFAULT_BLOCK = "com.atakmap.app_preferences";
