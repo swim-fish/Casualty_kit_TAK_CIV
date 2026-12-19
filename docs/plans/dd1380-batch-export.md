@@ -125,12 +125,13 @@ and file actions (`Dd1380Export`).
   parts of equal size (1,200 cards → 3 parts of 400), each with its own index
   of its own cards and "part i of n". All parts of one batch share the
   snapshot time in their names.
-- R4.2 Byte sizes are not known yet and are measured in step B0: PDF bytes
-  per card page (depends on whether `PdfDocument` embeds the background once
-  per file or once per page), PNG and JPEG bytes per side. Rough bounds from
-  the reference images (200–340 KB per PNG side): a 500-card PNG ZIP is about
-  250–350 MB, which is too large to share or send. Plan figures below are
-  replaced by the B0 numbers.
+- R4.2 Byte sizes, measured in B0 (2026-12-19, see "B0 results"): a PDF
+  embeds each form background once per file (about 528 KB), then about
+  1.6 KB per page in English; 500 cards make about 2.5 MB. Images at 200 dpi
+  are about 350 KB per PNG and 290 KB per JPEG, about 845 KB and 690 KB per
+  card: a 500-card ZIP is about 420 MB (PNG) or 345 MB (JPEG), too large to
+  share or send, so for image ZIPs bytes, not the 500-card cap, set the
+  part size wherever a byte limit applies (R4.3, R4.4).
 - R4.3 **Send as Mission Package**: each part must stay under the device's
   `filesharingSizeThresholdNoGo` (read at run time, MB). For Send, parts are
   sized by the smaller of 500 cards and the byte budget (90 % of the limit
@@ -159,20 +160,23 @@ and file actions (`Dd1380Export`).
 - R5.3 Images: one page bitmap, reused for every page of the batch (same
   size), compressed straight into the open ZIP entry (`ZipOutputStream`,
   stored without recompression for PNG/JPEG); no temporary image files.
-- R5.4 PDF: `PdfDocument` is drawn page by page. Whether it keeps finished
-  pages in memory until `writeTo` is measured in B0 (heap and native memory
-  at 50, 200 and 500 cards). If memory grows with pages beyond a safe bound
-  (to set in B0, e.g. 150 MB native), parts become smaller for PDF; if that
-  makes parts too small to be useful, a streaming PDF writer is a later
-  decision (not in this plan).
+- R5.4 PDF: `PdfDocument` is drawn page by page and keeps finished pages in
+  native memory until `close` (B0: about 15 KB per page, 18 MB for 1,200
+  pages of 500 cards; a zh-TW form adds 22–25 MB once for the font). That is
+  far below the 150 MB bound, so 500 cards per PDF part stands. The Java
+  heap limit on the phone is 256 MB; drawing 500 cards peaked at 101 MB and
+  fell back after GC.
 - R5.4a Since 2d15867 the single-card export
   passes the single-card PDF through `PdfText.plain(byte[])` after
   `writeTo` into a `ByteArrayOutputStream`, so the whole file is held in
   memory two or three times over. For a batch PDF of tens of MB that is too
-  much on a 192 MB heap. B0 measures it; the batch writer either streams
-  `writeTo` to the `.partial` file and runs a streaming version of the
-  ToUnicode fix over that file, or keeps the byte-array path only when the
-  part is below a measured size. To settle in B0.
+  much on a 192 MB heap. B0 measured it: the byte-array path adds about
+  10 MB heap for a 1.6 MB zh-TW file and took 0.05–1.6 s (1.6 s for the
+  2.5 MB 500-card English PDF, which needed no change, more than half the
+  job). Settled: the batch writer streams `writeTo` to the `.partial` file
+  and keeps the byte-array `PdfText.plain` for parts up to 8 MB; above that
+  it leaves the file as written and logs it (a streaming fix is a later
+  step if real parts ever reach that size).
 - R5.5 Form backgrounds stay decoded once per language for the whole job;
   the language cannot change within a batch.
 - R5.6 The list, map and card screens stay usable: the job runs at
@@ -312,7 +316,7 @@ cards untouched and hash-checked as in the large-data plan):
 
 | Step | Work | Done when |
 |---|---|---|
-| B0 | Measure `PdfDocument` and image sizes on the phone (debug op on the single-card writer, looped) | numbers for R4.2 and R5.4 recorded in this file; part limits set |
+| B0 | Measure `PdfDocument` and image sizes on the phone (debug op on the single-card writer, looped) | numbers for R4.2 and R5.4 recorded in this file; part limits set. *Done 2026-12-19: see "B0 results".* |
 | B1 | Core: `Dd1380Batch` plan, parts, names, CSV + tests | core tests pass for 10,000 cards |
 | B2 | Core: index pages (`Dd1380IndexSheet`), words en + zh-TW, reference images | index images checked by eye |
 | B3 | App: batch job, PDF writer, `.partial` and rename, debug op `dd1380batch` | 500 cards in one PDF on the phone via the debug op; heap stays flat |
@@ -350,6 +354,32 @@ The recommended answer is first.
 - **Q8 Select mode entry:** (a) an EXPORT button on the list header that
   opens a choice "shown now / pick cards"; (b) long press on a row starts
   select mode.
+
+## B0 results (phone R5CX12QZWLR, 2026-12-19)
+
+Debug op `dd1380measure` (`Dd1380Measure`), 500 test cards: a fifth heavy
+(30 vitals, 12 treatments, 8 wounds, 900-character NOTES), a fifth with
+700-character NOTES, the rest light. Evidence in `build/e2e/b0/`.
+
+| Run | Cards | Pages | Time | Heap start→peak (MB, limit 256) | Native start→peak→after close | Bytes | Per page | `PdfText.plain` |
+|---|---|---|---|---|---|---|---|---|
+| PDF Letter en | 50 | 120 | 0.4 s | 59→68 | 237→238→235 | 724,027 | 6,033 | unchanged, 48 ms |
+| PDF Letter en | 200 | 480 | 1.0 s | 59→88 | 238→246→239 | 1,312,933 | 2,735 | unchanged, 260 ms |
+| PDF Letter zh-TW | 200 | 480 | 1.3 s | 59→93 | 245→278→270 | 1,612,301 | 3,358 | rewritten, 473 ms |
+| PDF Letter en | 500 | 1,200 | 3.0 s | 59→101 | 237→261→239 | 2,492,298 | 2,076 | unchanged, 1,582 ms |
+| PNG ZIP en | 50 | 120 | 9.6 s | 59→62 | 277→297 | 42,242,608 | 352,021 | – |
+| JPEG ZIP en | 50 | 120 | 2.2 s | 59→63 | 250–296→443–451 | 34,557,440 | 287,978 | – |
+
+Every file opened without repair; the ZIPs' 120 images decoded. Findings:
+
+- PDF parts of 500 cards are safe in memory and small (R4.2, R5.4).
+- Image ZIPs are limited by bytes: about 59 PNG or 72 JPEG cards per 50 MB.
+- JPEG encoding raised native memory by 150–200 MB once (not per image)
+  until the next GC. The measuring op made a new bitmap per page; B3/B4
+  reuse one bitmap (R5.3) and B4 measures native memory again.
+- No skipped frames or ANR were logged during the runs, but the runs were
+  short (2–10 s) and the list was not open; R5.6 is still to be checked in
+  B5. The Mission Package limit was not read on this device; B6 reads it.
 
 ## Decisions (2026-12-19)
 

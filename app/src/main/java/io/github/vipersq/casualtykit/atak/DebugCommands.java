@@ -107,6 +107,21 @@ final class DebugCommands extends BroadcastReceiver {
                 Log.i(TAG, "removed from this device " + n + " cards starting " + uid + " in " + (android.os.SystemClock.uptimeMillis() - t) + " ms");
                 return;
             }
+            // DD1380 batch plan step B0: many cards into one PDF or one ZIP of images, with time and
+            // memory every 25 cards. "uid" is a prefix; "n" how many cards; written as DD1380-B0-*.
+            if ("dd1380measure".equals(op) && uid != null && uid.length() >= 8) {
+                final java.util.List<Casualty> cards = new java.util.ArrayList<>();
+                int want = i.getIntExtra("n", 50);
+                for (Casualty x : repo.store.sorted()) if (x.uid != null && x.uid.startsWith(uid) && cards.size() < want) cards.add(x);
+                final String fmt = i.getStringExtra("fmt"), page = i.getStringExtra("page");
+                final String lang = i.hasExtra("lang") ? i.getStringExtra("lang") : Dd1380Export.lang();
+                final boolean plain = i.getBooleanExtra("plain", true);
+                new Thread(() -> {
+                    try { Dd1380Measure.run(cards, fmt, "a4".equals(page), lang, plain); }
+                    catch (Throwable e) { Log.e(TAG, "dd1380measure failed", e); }
+                }, "casualtykit-dd1380-b0").start();
+                return;
+            }
             if (op == null || uid == null) { Log.w(TAG, "need op and uid"); return; }
             if (op.equals("withdraw")) { repo.withdraw(uid); Log.i(TAG, "withdrew " + uid); return; }
             if (op.equals("forget")) { repo.delete(uid); Log.i(TAG, "removed from this device " + uid); return; }
