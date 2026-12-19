@@ -6,6 +6,7 @@ import java.io.ByteArrayOutputStream;
 import java.io.File;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
+import java.nio.file.Path;
 import java.util.Locale;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
@@ -13,6 +14,7 @@ import java.util.zip.Deflater;
 import java.util.zip.Inflater;
 
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
 
 class PdfTextTest {
 
@@ -69,14 +71,15 @@ class PdfTextTest {
 
     /**
      * Many pages, each a content stream and a page object, with stream data that looks like an
-     * object header at a line start: every object is found once and the offsets stay right.
+     * object header at a line start; {@code pad} more bytes of data per stream.
      */
-    @Test void aLongPdfWithObjectLikeStreamDataIsWrittenRight() throws Exception {
+    static byte[] longPdf(int pages, int pad) {
         byte[] z = deflate(MAP.getBytes(StandardCharsets.ISO_8859_1));
-        int pages = 3000;
         ByteArrayOutputStream out = new ByteArrayOutputStream();
         int size = 4 + 2 * pages;
         int[] at = new int[size];
+        StringBuilder filler = new StringBuilder();
+        while (filler.length() < pad) filler.append("0.5 w 10 20 m 30 40 l S\n");
         write(out, "%PDF-1.4\n%\u00d3\u00eb\u00e9\u00e1\n");
         at[1] = out.size(); write(out, "1 0 obj\n<</Producer (Skia/PDF m148)>>\nendobj\n");
         at[2] = out.size(); write(out, "2 0 obj\n<</Type /Font /Subtype /Type0 /ToUnicode 3 0 R>>\nendobj\n");
@@ -84,7 +87,7 @@ class PdfTextTest {
         out.write(z, 0, z.length); write(out, "\nendstream\nendobj\n");
         for (int p = 0; p < pages; p++) {
             int c = 4 + 2 * p, g = c + 1;
-            String data = "BT /F1 9 Tf (x) Tj ET\n" + (size + 7) + " 0 obj\nq Q\n";
+            String data = "BT /F1 9 Tf (x) Tj ET\n" + (size + 7) + " 0 obj\nq Q\nendobj\n" + filler;
             at[c] = out.size(); write(out, c + " 0 obj\n<</Length " + data.length() + ">> stream\n" + data + "\nendstream\nendobj\n");
             at[g] = out.size(); write(out, g + " 0 obj\n<</Type /Page /Contents " + c + " 0 R>>\nendobj\n");
         }
@@ -93,8 +96,13 @@ class PdfTextTest {
         for (int i = 1; i < size; i++) sb.append(String.format(Locale.US, "%010d 00000 n \n", at[i]));
         sb.append("trailer\n<</Size ").append(size).append("\n/Root 1 0 R>>\nstartxref\n").append(x).append("\n%%EOF\n");
         write(out, sb.toString());
+        return out.toByteArray();
+    }
 
-        byte[] again = PdfText.plain(out.toByteArray());
+    /** Every object is found once and the offsets stay right, even with object-like stream data. */
+    @Test void aLongPdfWithObjectLikeStreamDataIsWrittenRight() throws Exception {
+        int pages = 3000, size = 4 + 2 * pages;
+        byte[] again = PdfText.plain(longPdf(pages, 0));
         checkOffsets(again);
         String s = new String(again, StandardCharsets.ISO_8859_1);
         int xref = s.lastIndexOf("\nxref\n");
@@ -102,8 +110,59 @@ class PdfTextTest {
         int n = 0;
         while (m.find()) n++;
         assertEquals(size - 1, n);
-        assertFalse(s.contains("\n" + (size + 7) + " 0 obj\nq Q\nendobj"));
         assertTrue(s.contains("/Size " + size));
+        assertTrue(s.contains("\n" + (size + 7) + " 0 obj\nq Q\nendobj\n"), "stream data kept as it was");
+    }
+
+    /** The file pass writes the same bytes as the in-memory one, and nothing when nothing changes. */
+    @Test void theFilePassMatchesTheArrayPass(@TempDir Path dir) throws Exception {
+        for (byte[] in : new byte[][] { pdf(MAP), longPdf(500, 200) }) {
+            File src = dir.resolve("in.pdf").toFile(), dst = dir.resolve("out.pdf").toFile();
+            Files.write(src.toPath(), in);
+            assertTrue(PdfText.plain(src, dst));
+            assertArrayEquals(PdfText.plain(in), Files.readAllBytes(dst.toPath()));
+            assertTrue(dst.delete());
+        }
+        File same = dir.resolve("same.pdf").toFile(), none = dir.resolve("none.pdf").toFile();
+        Files.write(same.toPath(), pdf(MAP.replace("2F29", "5C0F").replace("<10> <12> <2F8E>", "<10> <12> <0041>")));
+        assertFalse(PdfText.plain(same, none));
+        assertFalse(none.exists());
+        Files.write(same.toPath(), "hello".getBytes(StandardCharsets.ISO_8859_1));
+        assertFalse(PdfText.plain(same, none));
+        assertFalse(none.exists());
+    }
+
+    /** An indirect stream length is not followed: the file is left as it is. */
+    @Test void anIndirectLengthLeavesTheFileAlone() {
+        byte[] in = new String(pdf(MAP), StandardCharsets.ISO_8859_1).replaceFirst("/Length (\\d+)>>", "/Length 9 0 R>>")
+                .getBytes(StandardCharsets.ISO_8859_1);
+        assertSame(in, PdfText.plain(in));
+    }
+
+    /** A 40 MB file goes through with little heap: only the ToUnicode objects are held. */
+    @Test void aLargeFileNeedsLittleHeap(@TempDir Path dir) throws Exception {
+        File src = dir.resolve("big.pdf").toFile(), dst = dir.resolve("big-out.pdf").toFile();
+        Files.write(src.toPath(), longPdf(4000, 10_000));
+        assertTrue(src.length() > 40_000_000L, "size " + src.length());
+        long before = Dd1380BatchTest.used();
+        long t0 = System.nanoTime();
+        Runtime r = Runtime.getRuntime();
+        long[] peak = { 0 };
+        Thread watch = new Thread(() -> {
+            while (!Thread.currentThread().isInterrupted()) {
+                peak[0] = Math.max(peak[0], r.totalMemory() - r.freeMemory());
+                try { Thread.sleep(2); } catch (InterruptedException e) { return; }
+            }
+        });
+        watch.start();
+        assertTrue(PdfText.plain(src, dst));
+        watch.interrupt();
+        watch.join();
+        long ms = (System.nanoTime() - t0) / 1_000_000;
+        System.out.println("file pass, " + src.length() / 1_000_000 + " MB: " + ms + " ms, heap peak +" + (peak[0] - before) / 1_000_000 + " MB");
+        assertTrue(peak[0] - before < 64_000_000L, "heap grew by " + (peak[0] - before));
+        checkOffsets(Files.readAllBytes(dst.toPath()));
+        assertEquals(src.length() - Files.size(dst.toPath()) < 1_000 && src.length() - Files.size(dst.toPath()) > -1_000, true);
     }
 
     @Test void aPdfThatNeedsNothingIsLeftAlone() {

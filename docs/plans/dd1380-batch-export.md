@@ -173,11 +173,12 @@ and file actions (`Dd1380Export`).
   much on a 192 MB heap. B0 measured it: the byte-array path adds about
   10 MB heap for a 1.6 MB zh-TW file and took 0.05–1.6 s (1.6 s for the
   2.5 MB 500-card English PDF, which needed no change, more than half the
-  job). Settled: the batch writer streams `writeTo` to the `.partial` file
-  and keeps the byte-array `PdfText.plain` for parts up to 4 MB (lowered
-  from 8 MB after "B0 at scale": 4.5 MB took 6 s, 8.4 MB 27 s); above that
-  it leaves the file as written and logs it (a streaming fix is a later
-  step if real parts ever reach that size).
+  job). Settled: the batch writer streams `writeTo` to the `.partial` file,
+  then runs `PdfText.plain(File, File)` from it to a second file that
+  replaces it when the text layer changed. That pass reads the file once
+  and copies byte ranges, so it needs no size threshold (P2, see "P2
+  results"; the 4 MB threshold set before it is dropped). The single-card
+  export keeps `PdfText.plain(byte[])`, which runs the same scan.
 - R5.5 Form backgrounds stay decoded once per language for the whole job;
   the language cannot change within a batch.
 - R5.6 The list, map and card screens stay usable: the job runs at
@@ -479,7 +480,32 @@ as fast. A zh-TW 500-card file (1,200 pages) run through the fixed `plain`
 on the host had 0 characters in U+2F00–2FDF or U+F900–FAFF (4,722 before)
 and opened without repair. The 4 MB threshold in R5.4a no longer guards
 time; it still guards heap, since the byte-array pass holds the file about
-five times over. A streaming pass (P2) would remove it.
+five times over. P2 below removes it.
+
+### `PdfText.plain` from file to file (P2)
+
+`PdfText.plain(File, File)` reads the PDF once, object by object, through a
+64 KB window, skips stream data by its length, and writes the copy by byte
+ranges; only the ToUnicode objects are held. `plain(byte[])` runs the same
+scan over the array. It leaves alone a file it cannot rewrite safely,
+including one with an indirect stream length. On the desktop JVM a 40 MB
+file took 0.14 s with the heap up 11 MB. The debug op now uses it, and its
+kept file is the rewritten one. Phone, 10,000 cards stored (post-GC heap
+171 MB, as in "B0 at scale"), evidence in `build/e2e/b0-p2/`:
+
+| Run | `plain` | Total | ms/card | Peak heap | Before (B0 at scale) |
+|---|---|---|---|---|---|
+| en, part 500, 500 cards | 88 ms, unchanged | 1.74 s | 3.48 | 220 MB | `plain` 1,838 ms, total 3.39 s |
+| en, one file, 5,000 cards | 328 ms, unchanged | 12.4 s | 2.47 | 219 MB | `plain` 479 s at heap 251 MB, total 494 s |
+| en, one file, 10,000 cards | 561 ms, unchanged | 24.1 s | 2.41 | 219 MB | OutOfMemoryError in `plain` |
+| zh-TW, part 500, 2,000 cards | 115–122 ms per part, rewritten | 7.4 s | 3.70 | 219 MB | `plain` up to 2,354 ms per part, total 15.9 s |
+
+During the 10,000-card pass the heap went from 186 to 217 MB; no array of
+the file's size was made. A kept zh-TW 1,000-card file (2,400 pages, the
+rewritten one) opened without repair and had 0 characters in U+2F00–2FDF
+or U+F900–FAFF; a kept English 10,000-card file (40 MB, 24,000 pages)
+opened without repair. Parts of 500 cards stay the rule for sharing (R4.1),
+but the text-layer pass no longer limits the file size.
 
 ## B1 notes (2026-12-19)
 

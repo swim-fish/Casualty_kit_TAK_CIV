@@ -13,7 +13,6 @@ import io.github.vipersq.casualtykit.core.PdfText;
 
 import java.io.BufferedOutputStream;
 import java.io.File;
-import java.io.FileInputStream;
 import java.io.FileOutputStream;
 import java.io.OutputStream;
 import java.util.List;
@@ -103,17 +102,18 @@ final class Dd1380Measure {
             }
             Log.i(TAG, "b0 closed; " + mem());
             if (plain) {
-                // The single-card path: the whole file in memory, then PdfText.plain.
+                // The batch path: PdfText.plain from the file to a new file, which replaces it when
+                // the text layer changed; keep=true keeps the rewritten file.
                 long t2 = SystemClock.uptimeMillis();
+                peak();
+                File again = new File(dir, file.getName() + ".plain");
                 try {
-                    byte[] in = new byte[(int) file.length()];
-                    try (FileInputStream f = new FileInputStream(file)) { int off = 0, n; while (off < in.length && (n = f.read(in, off, in.length - off)) > 0) off += n; }
-                    Log.i(TAG, "b0 read back; " + mem());
+                    boolean changed = PdfText.plain(file, again);
                     peak();
-                    byte[] out = PdfText.plain(in);
-                    peak();
-                    Log.i(TAG, "b0 plain " + (out == in ? "unchanged" : out.length + " bytes") + " in " + (SystemClock.uptimeMillis() - t2) + " ms; " + mem());
+                    if (changed && !(file.delete() && again.renameTo(file))) throw new IllegalStateException("could not replace " + file);
+                    Log.i(TAG, "b0 plain " + (changed ? file.length() + " bytes" : "unchanged") + " in " + (SystemClock.uptimeMillis() - t2) + " ms; " + mem());
                 } catch (OutOfMemoryError e) {
+                    again.delete();
                     Log.w(TAG, "b0 plain ran out of memory after " + (SystemClock.uptimeMillis() - t2) + " ms; " + mem());
                 }
             }
