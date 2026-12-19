@@ -1,6 +1,6 @@
 # DD Form 1380 batch export (phase B): requirements and plan
 
-Status: accepted (2026-12-19). Planning only; nothing is implemented. The
+Status: accepted (2026-12-19); B0 to B2 done, B3 onward to do. The
 user's answers to the open questions are under "Decisions" at the end. Phase A (one card) is
 `docs/plans/dd1380-export.md`; this plan expands its R7 and step B1.
 
@@ -106,8 +106,8 @@ and file actions (`Dd1380Export`).
   X", "Shown in list: filter …, search '…'", or "Picked by hand"), card count,
   snapshot time (Z), device callsign, plugin version.
 - R3.2 One row per card: number, label, EVAC, status, time of injury, first
-  page number in the PDF (ZIP: the file prefix). About 40 rows per page (to
-  measure on the layout); 500 cards make about 13 index pages.
+  page number in the PDF (ZIP: the file prefix). 43 rows per page (B2
+  layout); 500 cards make 12 index pages.
 - R3.3 Page numbers need two passes: pass 1 builds each card's `Form` and a
   metrics-only `Dd1380Sheet` to get `pageCount()`, keeps only the count
   (an `int` per card), and drops the form; the index page count follows
@@ -318,8 +318,8 @@ cards untouched and hash-checked as in the large-data plan):
 | Step | Work | Done when |
 |---|---|---|
 | B0 | Measure `PdfDocument` and image sizes on the phone (debug op on the single-card writer, looped) | numbers for R4.2 and R5.4 recorded in this file; part limits set. *Done 2026-12-19: see "B0 results".* |
-| B1 | Core: `Dd1380Batch` plan, parts, names, CSV + tests | core tests pass for 10,000 cards |
-| B2 | Core: index pages (`Dd1380IndexSheet`), words en + zh-TW, reference images | index images checked by eye |
+| B1 | Core: `Dd1380Batch` plan, parts, names, CSV + tests | core tests pass for 10,000 cards. *Done 2026-12-19: see "B1 notes".* |
+| B2 | Core: index pages (`Dd1380IndexSheet`), words en + zh-TW, reference images | index images checked by eye. *Done 2026-12-19: see "B2 notes".* |
 | B3 | App: batch job, PDF writer, `.partial` and rename, debug op `dd1380batch` | 500 cards in one PDF on the phone via the debug op; heap stays flat |
 | B4 | App: ZIP writer (images, `index.csv`, `index.pdf`) | 50-card PNG and JPEG ZIPs open on a PC |
 | B5 | UI: list EXPORT, select mode, incident export, batch dialog, progress strip, cancel, finish dialog; strings en + zh-TW | used end to end on the phone; list usable meanwhile |
@@ -480,6 +480,49 @@ on the host had 0 characters in U+2F00–2FDF or U+F900–FAFF (4,722 before)
 and opened without repair. The 4 MB threshold in R5.4a no longer guards
 time; it still guards heap, since the byte-array pass holds the file about
 five times over. A streaming pass (P2) would remove it.
+
+## B1 notes (2026-12-19)
+
+`core/.../Dd1380Batch.java`, tested by `Dd1380BatchTest`:
+
+- `plan(cards, pages, newer, limits, snapshot)` copies the list (the
+  snapshot), asks each card's page count once (pass 1) and keeps an `int`
+  and a `boolean` per card. Without a byte limit the parts are the fewest of
+  at most 500 cards, of equal size; with one (Send) they are equal when equal
+  parts fit, otherwise filled in order. A card larger than the budget gets a
+  part of its own and `fits()` is false, so B6 can say so before writing.
+- Pass 1 for 10,000 cards (a fifth with continuation pages) took 1.4 s on
+  the desktop JVM with the real layout and kept about 0.6 MB.
+- Index pages: `INDEX_ROWS` comes from the index layout (43 rows, B2).
+- Card numbers count over the whole batch, so a card keeps its number and
+  entry name in whichever part it lands.
+- `index.csv`: a cell a spreadsheet would read as a formula (`=`, `+`, `-`,
+  `@` first) gets a leading apostrophe, since names and units are typed.
+  The zh-TW headings use the plugin's existing words (事故, 受傷時間,
+  後送順序) and the form's EVAC values (緊急、優先、一般).
+- `options(base, card, callsign, myLast4, newer)` gives each card's form
+  options: never a typed Last 4 (R9.1) and the responder Last 4 only on the
+  device's own cards (R9.2, Q3).
+
+## B2 notes (2026-12-19)
+
+`core/.../Dd1380IndexSheet.java`, tested by `Dd1380IndexSheetTest`:
+
+- Index pages are drawn in the card area and framed like a continuation
+  page, so the app places them on Letter or A4 as it places a card.
+- Heading: title with "INDEX i of n", the selection line
+  (`Dd1380Text.byIncident`, `byList`, `byHand`), "N cards, part i of n",
+  and the snapshot time, device callsign and plugin version. Columns: No.,
+  Label, EVAC, Status, Time of injury, Page. A thin rule every 5 rows; a
+  card from a newer plugin version is marked "newer" after its label.
+- In a ZIP's `index.pdf` the numbers are zero padded, as the entry name
+  prefix, and the last column counts the card's image files instead of a
+  page number.
+- zh-TW: words as the zh-TW form and the plugin use them, times in Taiwan
+  time, and the "unofficial translation" line at the foot.
+- Reference images: `docs/img/dd1380/batch-index-3-1.png` (English, list
+  selection), `batch-index-120-1..3.png` (three index pages) and
+  `batch-index-3-zh-1.png` (zh-TW, ZIP mode).
 
 ## Decisions (2026-12-19)
 

@@ -150,9 +150,8 @@ public final class Dd1380 {
         f.last4 = last4(c.rosterId, o.last4);
         f.sex = Casualty.sexOf(c.sex);
         if (c.timeOfInjury > 0) {
-            // The zh-TW form: dates as yyyy-MM-dd and every time in Taiwan time, without a zone letter.
-            f.date = w.chinese() ? fmt("yyyy-MM-dd", c.timeOfInjury, TAIPEI) : fmt("dd-MMM-yy", c.timeOfInjury, o.zone).toUpperCase(Locale.US);
-            f.time = w.chinese() ? hm(c.timeOfInjury, w, o) : hm(c.timeOfInjury, w, o) + zoneLetter(o.zone);
+            f.date = date(c.timeOfInjury, w, o);
+            f.time = time(c.timeOfInjury, w, o);
         }
         f.service = service(c);
         f.unit = c.unit.trim();
@@ -262,6 +261,20 @@ public final class Dd1380 {
         f.footer = String.format(Locale.US, w.footer, o.version, c.label(), c.uid,
                 fmt("yyyy-MM-dd HH:mm", o.now, w.chinese() ? TAIPEI : TimeZone.getTimeZone("UTC"))) + (o.newer ? w.footerNewer : "");
         return f;
+    }
+
+    // The zh-TW form: dates as yyyy-MM-dd and every time in Taiwan time, without a zone letter.
+    private static String date(long t, Dd1380Text w, Options o) {
+        return w.chinese() ? fmt("yyyy-MM-dd", t, TAIPEI) : fmt("dd-MMM-yy", t, o.zone).toUpperCase(Locale.US);
+    }
+
+    private static String time(long t, Dd1380Text w, Options o) { return w.chinese() ? hm(t, w, o) : hm(t, w, o) + zoneLetter(o.zone); }
+
+    /** The time of injury as the form writes DATE and TIME, joined by a space; empty when not known. */
+    static String injuryTime(Casualty c, Options o) {
+        if (c.timeOfInjury <= 0) return "";
+        Dd1380Text w = Dd1380Text.of(o.lang);
+        return date(c.timeOfInjury, w, o) + " " + time(c.timeOfInjury, w, o);
     }
 
     static Evac evac(Tccc.Precedence p) {
