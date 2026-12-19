@@ -240,7 +240,10 @@ final class Dd1380Export {
                     doc.finishPage(page);
                 }
                 File file = new File(dir, base + ".pdf");
-                try (OutputStream o = new FileOutputStream(file)) { doc.writeTo(o); }
+                // Copied or searched text names 小, not the Kangxi radical Android's writer may name.
+                java.io.ByteArrayOutputStream pdf = new java.io.ByteArrayOutputStream();
+                doc.writeTo(pdf);
+                try (OutputStream o = new FileOutputStream(file)) { o.write(io.github.vipersq.casualtykit.core.PdfText.plain(pdf.toByteArray())); }
                 out.add(file);
             } finally {
                 doc.close();
