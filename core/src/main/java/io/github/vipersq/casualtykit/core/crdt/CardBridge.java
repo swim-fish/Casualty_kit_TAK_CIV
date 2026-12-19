@@ -87,6 +87,28 @@ public final class CardBridge {
     public static Entry entryOf(Card card, Treatment t) { return find(card, record(t)); }
     public static Entry entryOf(Card card, Injury i) { return find(card, record(i)); }
 
+    /**
+     * The live records of one kind of a card, looked up by what a row shows, for a screen that
+     * lists many rows: {@link #entryOf} reads the whole card for every row (LD4).
+     */
+    public static final class Records {
+        private final Map<String, Entry> byKey;
+        private Records(Map<String, Entry> byKey) { this.byKey = byKey; }
+        public Entry of(Vitals v) { return get(record(v)); }
+        public Entry of(Treatment t) { return get(record(t)); }
+        public Entry of(Injury i) { return get(record(i)); }
+        private Entry get(Entry row) { return byKey.get(row.kind + "\u0000" + key(row)); }
+    }
+
+    /** {@link Records} of these kinds ({@link Entry#VITALS}, {@link Entry#TX}, {@link Entry#WOUND}, {@link Entry#BURN}) on {@code card}. */
+    public static Records records(Card card, String... kinds) {
+        // The first of equal keys, as entryOf finds it.
+        Map<String, Entry> m = new LinkedHashMap<>();
+        for (String kind : kinds)
+            for (Entry e : card.live(kind)) { String k = kind + "\u0000" + key(e); if (!m.containsKey(k)) m.put(k, e); }
+        return new Records(m);
+    }
+
     private static Entry find(Card card, Entry row) {
         String k = key(row);
         for (Entry e : card.live(row.kind)) if (key(e).equals(k)) return e;

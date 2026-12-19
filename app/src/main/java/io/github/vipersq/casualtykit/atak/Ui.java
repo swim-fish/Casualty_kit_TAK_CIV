@@ -2035,10 +2035,11 @@ class Ui {
                 injBox.addView(burnLegend());
                 if (!bt.any()) injBox.addView(text(s(R.string.no_burns), 13, false, Style.MUTED));
             }
+            final CardBridge.Records injRecs = CardBridge.records(seen, Entry.WOUND, Entry.BURN);
             for (int n = 0; n < c.injuries.size(); n++) {
                 final Injury i = c.injuries.get(n);
                 if (burnMode && !i.isBurn()) continue;
-                String who = by(seen, CardBridge.entryOf(seen, i));
+                String who = by(seen, injRecs.of(i));
                 View row = removable((burnMode ? injuryLabel(i) : (n + 1) + ".  " + injuryLabel(i)) + who, () -> { c.injuries.remove(i); drawInj[0].run(); });
                 // In the burn view a row opens the same dialog as tapping its region.
                 if (burnMode) row.setOnClickListener(v -> burnDialog(c, i.location, i.view, i.x, i.y, drawInj[0]));
@@ -2100,9 +2101,10 @@ class Ui {
         drawVit[0] = () -> {
             vitBox.removeAllViews();
             if (c.vitals.isEmpty()) vitBox.addView(text(s(R.string.no_vitals_dot), 13, false, Style.MUTED));
+            final CardBridge.Records vitRecs = CardBridge.records(seen, Entry.VITALS);
             for (final Vitals v : c.vitals) {
                 List<String> al = repo.alerts.check(v);
-                Entry rec = CardBridge.entryOf(seen, v);
+                Entry rec = vitRecs.of(v);
                 View line = timedRow(v.time, v.summary() + by(seen, rec),
                         () -> timeDialog(s(R.string.edit_time_title), v.time, t -> { v.time = t; Collections.sort(c.vitals, VITALS_BY_TIME); drawVit[0].run(); }),
                         () -> { c.vitals.remove(v); drawVit[0].run(); });
@@ -2129,8 +2131,9 @@ class Ui {
             txBox.removeAllViews();
             if (c.treatments.isEmpty()) txBox.addView(text(s(R.string.no_treatments), 13, false, Style.MUTED));
             long now = System.currentTimeMillis();
+            final CardBridge.Records txRecs = CardBridge.records(seen, Entry.TX);
             for (final Treatment t : c.treatments) {
-                Entry rec = CardBridge.entryOf(seen, t);
+                Entry rec = txRecs.of(t);
                 txBox.addView(timedRow(t.time, t.group + "  " + treatmentLabel(t) + by(seen, rec),
                         () -> timeDialog(s(R.string.edit_time_title), t.time, at -> { t.time = at; Collections.sort(c.treatments, TX_BY_TIME); drawTx[0].run(); }),
                         () -> { c.treatments.remove(t); drawTx[0].run(); }));
@@ -2331,14 +2334,15 @@ class Ui {
             if (!c.mechanismOther.isEmpty()) moi.append(moi.length() == 0 ? "" : s(R.string.list_sep)).append(c.mechanismOther);
             ev.add(new Event(c.timeOfInjury, Style.RED, s(R.string.timeline_injury), moi.toString(), ""));
         }
+        CardBridge.Records vitRecs = CardBridge.records(seen, Entry.VITALS), txRecs = CardBridge.records(seen, Entry.TX);
         for (Vitals v : c.vitals) {
-            Entry rec = CardBridge.entryOf(seen, v);
+            Entry rec = vitRecs.of(v);
             List<String> al = repo.alerts.check(v);
             String what = v.summary() + (al.isEmpty() ? "" : "\n" + s(R.string.alert_line, join(al))) + corrected(seen, rec);
             ev.add(new Event(v.time, Style.GREEN, s(R.string.timeline_vitals), what, author(seen, rec)));
         }
         for (Treatment t : c.treatments) {
-            Entry rec = CardBridge.entryOf(seen, t);
+            Entry rec = txRecs.of(t);
             ev.add(new Event(t.time, Style.BLUE, s(R.string.timeline_tx), t.group + "  " + treatmentLabel(t) + corrected(seen, rec), author(seen, rec)));
         }
         // Wounds and burns carry no time of their own: they are placed when they were recorded.

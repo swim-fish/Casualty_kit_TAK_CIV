@@ -561,4 +561,30 @@ class CardBridgeTest {
         assertEquals("", Casualty.sexOf("X"));
         assertEquals("", Casualty.sexOf(null));
     }
+
+    @Test void theRecordIndexFindsWhatEntryOfFinds() {
+        // A heavy card as in the large-data runs: 100 vitals, 40 treatments, 30 wounds (LD4).
+        Casualty c = new Casualty();
+        c.uid = "CASKIT-E2E-LD-HEAVY";
+        for (int k = 0; k < 100; k++) c.vitals.add(new Vitals(T + k * 60_000L).pulse(80 + k % 40).bp(110, 70).rr(16).spo2(97));
+        for (int k = 0; k < 40; k++) c.treatments.add(new Treatment(T + k * 90_000L, Tccc.March.C, Treatment.FLUID, "LR 250 ml " + k));
+        for (int k = 0; k < 30; k++) c.injuries.add(new Injury("L thigh", "GSW " + k));
+        Card card = CardBridge.fromLegacy(c);
+        Casualty shown = CardBridge.project(card);
+        long t0 = System.nanoTime();
+        CardBridge.Records v = CardBridge.records(card, Entry.VITALS), tx = CardBridge.records(card, Entry.TX),
+                inj = CardBridge.records(card, Entry.WOUND, Entry.BURN);
+        int found = 0;
+        for (Vitals x : shown.vitals) { assertSame(CardBridge.entryOf(card, x), v.of(x)); if (v.of(x) != null) found++; }
+        for (Treatment x : shown.treatments) { assertSame(CardBridge.entryOf(card, x), tx.of(x)); if (tx.of(x) != null) found++; }
+        for (Injury x : shown.injuries) { assertSame(CardBridge.entryOf(card, x), inj.of(x)); if (inj.of(x) != null) found++; }
+        assertEquals(170, found);
+        long t1 = System.nanoTime();
+        for (Vitals x : shown.vitals) CardBridge.entryOf(card, x);
+        long t2 = System.nanoTime();
+        CardBridge.Records again = CardBridge.records(card, Entry.VITALS);
+        for (Vitals x : shown.vitals) again.of(x);
+        long t3 = System.nanoTime();
+        System.out.println("LD4 lookups for 100 vitals: entryOf " + (t2 - t1) / 1000 + " us, index " + (t3 - t2) / 1000 + " us (check " + (t1 - t0) / 1000 + " us)");
+    }
 }

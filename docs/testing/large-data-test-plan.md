@@ -141,6 +141,10 @@ reply.
   physical phone".*
 - **LD4 Heavy card open sits at 3 s** with 132–177 skipped frames on
   every open.
+  *Closed (2026-12-19): the card screen looked up each row's record by
+  reading the whole card again; it now builds one index per section
+  (`CardBridge.records`). On the phone 499–526 ms → 129–151 ms; see "LD4
+  and LD5 on the physical phone".*
 - **LD5 No catch-up after reconnect.** Edits sent while A was offline were
   not received in the 60 s after link-up (TAK Server does not replay them;
   inference).
@@ -264,3 +268,18 @@ Not closed by these runs:
   is the card screen, not storage; it stays open.
 - The emulator was not rerun; its numbers above stay as recorded.
 
+## LD4 and LD5 on the physical phone (2026-12-19)
+
+Phone R5CX12QZWLR, ATAK 5.8.0.12, local TAK Server (localhost only) through
+`adb reverse`, sims SIM-ALPHA/BRAVO/CHARLIE. Evidence:
+`build/e2e/ld/phone11-ld5/`.
+
+**LD4**, heavy card (100 vitals, 40 treatments, 30 wounds), four opens per
+build and one timeline open:
+
+| | Before (0.7 de210ad1+) | After (record index) |
+|---|---|---|
+| `card … built in` | 499–526 ms | 129–151 ms |
+| Choreographer skipped frames | 59–62 per open | no line (under its threshold) |
+| Screen settled | +0.57..0.82 s | +0.22..0.48 s |
+| Timeline (142 rows) settled | +0.39..0.57 s | +0.11..0.30 s |
