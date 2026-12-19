@@ -248,4 +248,27 @@ class Dd1380Test {
         assertEquals("止痛藥劑量", Dd1380Text.CHINESE.field("Analgesic amount"));
         assertEquals("Analgesic amount", Dd1380Text.ENGLISH.field("Analgesic amount"));
     }
+
+    @Test void notesWrappedByWidthFillTheLine() {
+        // Proportional: CJK 8.5 pt, capitals 6, other Latin 4.5, space 2.4.
+        Dd1380.Measure m = t -> {
+            float w = 0;
+            for (char ch : t.toCharArray()) w += Dd1380.wide(ch) ? 8.5f : Character.isUpperCase(ch) ? 6f : ch == ' ' ? 2.4f : 4.5f;
+            return w;
+        };
+        String notes = "（Pressure dressing）；上背部破片傷，無明顯氣胸徵象。Patient alert, GCS 15, pain 7/10. 1445 給予 TXA 2 g IV，1450 口服止痛藥。";
+        java.util.List<String> lines = Dd1380.wrap(notes, m, 200f);
+        assertEquals(notes.replace(" ", ""), String.join("", lines).replace(" ", ""));
+        for (int i = 0; i < lines.size(); i++) {
+            assertTrue(m.width(lines.get(i)) <= 200f, lines.get(i));
+            if (i + 1 == lines.size()) break;
+            // The next line's first word or character would not have fitted.
+            String next = lines.get(i + 1);
+            int k = 1;
+            if (!Dd1380.wide(next.charAt(0))) while (k < next.length() && next.charAt(k) != ' ' && !Dd1380.wide(next.charAt(k))) k++;
+            assertTrue(m.width(lines.get(i) + " " + next.substring(0, k)) > 200f || "\u3002\uff0c\u3001\uff1b\uff09".indexOf(next.charAt(Math.min(k, next.length() - 1))) >= 0,
+                    "line " + i + " could hold more: " + lines.get(i) + " | " + next);
+        }
+        assertFalse(String.join("|", lines).matches(".*[A-Za-z]\\|[A-Za-z].*"), "a Latin word was split: " + lines);
+    }
 }

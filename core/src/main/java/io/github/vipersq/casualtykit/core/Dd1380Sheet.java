@@ -86,7 +86,8 @@ public final class Dd1380Sheet {
     }
 
     static final int INK = 0xFF0D2A6B, MARK = 0xFFB00020, FOOT = 0xFF555555;
-    static final float VALUE = 8.5f, MIN = 5f, BOX = 9f;
+    public static final float VALUE = 8.5f;
+    static final float MIN = 5f, BOX = 9f;
 
     private final Dd1380.Form f;
     /** Values that did not fit their field at the smallest size; they go on the continuation. */

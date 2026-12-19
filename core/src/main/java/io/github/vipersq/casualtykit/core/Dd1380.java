@@ -27,6 +27,12 @@ public final class Dd1380 {
     public enum Limb { R_ARM, L_ARM, R_LEG, L_LEG }
 
     /** How the form is filled; the defaults suit a test. */
+    /** Measures text as the form draws NOTES, in points. */
+    public interface Measure { float width(String s); }
+
+    /** Usable width of the back's NOTES box at 8.5 pt, in points (the box is 356 pt wide). */
+    public static final float NOTES_PT = 348f;
+
     public static final class Options {
         /** Times are written in this zone; UTC is written with Z, any other zone with L. */
         public TimeZone zone = TimeZone.getTimeZone("UTC");
@@ -44,6 +50,11 @@ public final class Dd1380 {
         public long now;
         /** NOTES box size: lines of about this many characters (a CJK character counts as two). */
         public int notesLines = 8, notesWidth = 70;
+        /**
+         * The width of a NOTES line as it will be drawn (8.5 pt). When set, notes wrap by this
+         * measure to {@link #NOTES_PT} instead of counting characters, so lines fill the box.
+         */
+        public Measure measure;
         /** Form language, {@link Dd1380Text#EN} or {@link Dd1380Text#ZH_TW}: the printed labels and the words CasualtyKit adds. */
         public String lang = Dd1380Text.EN;
     }
@@ -329,7 +340,7 @@ public final class Dd1380 {
     /** Wraps the notes to the box; what does not fit goes to the continuation. */
     private static void fitNotes(Form f, List<String> notes, Options o) {
         List<String> lines = new ArrayList<>();
-        for (String n : notes) lines.addAll(wrap(n, o.notesWidth));
+        for (String n : notes) lines.addAll(o.measure != null ? wrap(n, o.measure, NOTES_PT) : wrap(n, o.notesWidth));
         if (lines.size() <= o.notesLines) { f.notes.addAll(lines); return; }
         f.notes.addAll(lines.subList(0, o.notesLines - 1));
         f.notes.add(f.text.seeContinuation);
@@ -346,6 +357,23 @@ public final class Dd1380 {
             int cols = 0, cut = 0;
             while (cut < rest.length() && cols + (wide(rest.charAt(cut)) ? 2 : 1) <= width) cols += wide(rest.charAt(cut++)) ? 2 : 1;
             int at = breakAt(rest, Math.max(1, cut), 0);
+            out.add(rest.substring(0, at).trim());
+            rest = rest.substring(at).trim();
+        }
+        if (!rest.isEmpty()) out.add(rest);
+        if (out.isEmpty()) out.add("");
+        return out;
+    }
+
+    /** Wraps by measured width, breaking as {@link #breakAt} does. */
+    static List<String> wrap(String text, Measure m, float width) {
+        List<String> out = new ArrayList<>();
+        String rest = text.trim();
+        while (m.width(rest) > width) {
+            int lo = 1, hi = rest.length();
+            // The longest start that fits; widths grow with length.
+            while (lo < hi) { int mid = (lo + hi + 1) / 2; if (m.width(rest.substring(0, mid)) <= width) lo = mid; else hi = mid - 1; }
+            int at = breakAt(rest, lo, 0);
             out.add(rest.substring(0, at).trim());
             rest = rest.substring(at).trim();
         }

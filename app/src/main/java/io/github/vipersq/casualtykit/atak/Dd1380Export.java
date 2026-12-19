@@ -100,6 +100,11 @@ final class Dd1380Export {
         o.newer = newer;
         o.version = version();
         o.now = System.currentTimeMillis();
+        // NOTES fill the box as drawn, not by a character count (lines ended up to 60 pt short).
+        final Paint measure = new Paint(Paint.ANTI_ALIAS_FLAG | Paint.SUBPIXEL_TEXT_FLAG);
+        measure.setTypeface(Typeface.DEFAULT);
+        measure.setTextSize(Dd1380Sheet.VALUE);
+        o.measure = measure::measureText;
         return Dd1380.of(c, o);
     }
 
