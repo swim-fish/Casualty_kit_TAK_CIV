@@ -755,6 +755,9 @@ class Repo implements CotServiceRemote.CotEventListener {
     /** A copy of the card as it is now, for a screen to open on and hand back to {@link #save}. */
     synchronized Card snapshot(String uid) { return current(uid).copy(); }
 
+    /** The card was written by a newer plugin version: shown as it describes itself, never merged. */
+    synchronized boolean isNewer(String uid) { return newer.contains(uid); }
+
     /** Names of what people have to settle on a card: fields, {@code status} and {@code precedence}. */
     synchronized List<String> conflicts(String uid) {
         Card card = cards.get(uid);

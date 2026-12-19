@@ -51,6 +51,7 @@ public class CasualtyKitPlugin implements IPlugin {
         PluginContextProvider ctxProvider = serviceController.getService(PluginContextProvider.class);
         pluginContext = ctxProvider.getPluginContext();
         pluginContext.setTheme(R.style.ATAKPluginTheme);
+        Dd1380Export.plugin = pluginContext;
         uiService = serviceController.getService(IHostUIService.class);
 
         toolIcon = (LayerDrawable) pluginContext.getResources().getDrawable(R.drawable.ic_tool).mutate();

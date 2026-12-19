@@ -186,7 +186,7 @@ public final class Dd1380 {
                         if (!kind.isEmpty() || !type.isEmpty())
                             notes.add("TQ" + kind + (type.isEmpty() ? "" : ": " + type) + (time.isEmpty() ? "" : " " + time));
                     }
-                    if (!type.isEmpty()) tqTypes.add(type);
+                    add(tqTypes, type);
                     break;
                 }
                 case Treatment.DRESSING_HEMOSTATIC: f.dressingHemostatic = true; add(dressing, detail); break;
@@ -335,34 +335,58 @@ public final class Dd1380 {
     /** Wraps at spaces where it can; a CJK character counts as two columns. */
     static List<String> wrap(String text, int width) {
         List<String> out = new ArrayList<>();
-        StringBuilder line = new StringBuilder();
-        int cols = 0, lastSpace = -1;
-        for (int i = 0; i < text.length(); i++) {
-            char ch = text.charAt(i);
-            int w = wide(ch) ? 2 : 1;
-            if (cols + w > width && line.length() > 0) {
-                if (lastSpace > 0 && ch != ' ') {
-                    String carry = line.substring(lastSpace + 1);
-                    out.add(line.substring(0, lastSpace).trim());
-                    line.setLength(0); line.append(carry); cols = columns(carry);
-                } else {
-                    out.add(line.toString().trim());
-                    line.setLength(0); cols = 0;
-                }
-                lastSpace = -1;
-                if (ch == ' ') continue;
-            }
-            if (ch == ' ') lastSpace = line.length();
-            line.append(ch); cols += w;
+        String rest = text.trim();
+        while (columns(rest) > width) {
+            int cols = 0, cut = 0;
+            while (cut < rest.length() && cols + (wide(rest.charAt(cut)) ? 2 : 1) <= width) cols += wide(rest.charAt(cut++)) ? 2 : 1;
+            int at = breakAt(rest, Math.max(1, cut), 0);
+            out.add(rest.substring(0, at).trim());
+            rest = rest.substring(at).trim();
         }
-        if (line.toString().trim().length() > 0) out.add(line.toString().trim());
+        if (!rest.isEmpty()) out.add(rest);
         if (out.isEmpty()) out.add("");
         return out;
     }
 
+    /** Closing punctuation that must not start a line, and opening punctuation that must not end one. */
+    private static final String NO_START = "\u3002\uff0c\u3001\uff1b\uff1a\uff01\uff1f\uff09\u300d\u300f\u3011\u3015\u300b\u3009\u2026\uff0e,.;:!?)]}%\uff05";
+    private static final String NO_END = "\uff08\u300c\u300e\u3010\u3014\u300a\u3008([{";
+
+    /**
+     * Where to break {@code s} when the line can hold the characters before {@code cut}. Latin
+     * text breaks at the last space; CJK text may break between any two characters, but a closing
+     * mark such as "\u3002" is not put at the start of a line (it takes the word before it along)
+     * and an opening mark is not left at the end. Never returns {@code min} or less, unless that is
+     * {@code cut}.
+     */
+    static int breakAt(String s, int cut, int min) {
+        if (cut <= 0 || cut >= s.length()) return cut;
+        char next = s.charAt(cut), prev = s.charAt(cut - 1);
+        if (!wide(next) && !wide(prev)) {
+            if (next == ' ') return cut;
+            // Inside a Latin word: break before it, where a space or a CJK character comes first.
+            int w = cut;
+            while (w > min && s.charAt(w - 1) != ' ' && !wide(s.charAt(w - 1))) w--;
+            if (w <= min) return cut;
+            while (w - 1 > min && NO_END.indexOf(s.charAt(w - 1)) >= 0) w--;
+            return w;
+        }
+        int at = cut;
+        if (NO_START.indexOf(next) >= 0) {
+            // Closing marks stay together ("\uff09\uff1b"), then the word or character before them goes along.
+            int b = cut;
+            while (b > min && NO_START.indexOf(s.charAt(b - 1)) >= 0) b--;
+            int w = b;
+            while (w > min && s.charAt(w - 1) != ' ' && !wide(s.charAt(w - 1))) w--;
+            at = w < b ? w : b - 1;
+        }
+        while (at - 1 > min && NO_END.indexOf(s.charAt(at - 1)) >= 0) at--;
+        return at > min ? at : cut;
+    }
+
     private static int columns(String s) { int n = 0; for (int i = 0; i < s.length(); i++) n += wide(s.charAt(i)) ? 2 : 1; return n; }
 
-    private static boolean wide(char ch) {
+    static boolean wide(char ch) {
         Character.UnicodeBlock b = Character.UnicodeBlock.of(ch);
         return b == Character.UnicodeBlock.CJK_UNIFIED_IDEOGRAPHS || b == Character.UnicodeBlock.CJK_SYMBOLS_AND_PUNCTUATION
                 || b == Character.UnicodeBlock.HALFWIDTH_AND_FULLWIDTH_FORMS || b == Character.UnicodeBlock.HIRAGANA

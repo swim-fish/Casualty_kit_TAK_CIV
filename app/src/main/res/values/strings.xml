@@ -630,4 +630,33 @@
     <string name="share_applied">%1$d settings applied</string>
     <string name="share_empty">(empty)</string>
     <string name="share_list_value">%1$d: %2$s</string>
+    <!-- DD Form 1380 export (docs/plans/dd1380-export.md) -->
+    <string name="dd1380_export">Export DD1380…</string>
+    <string name="dd1380_title">DD Form 1380 (TCCC Card)</string>
+    <string name="dd1380_title_card">DD1380: %1$s</string>
+    <string name="dd1380_notice">The file holds the casualty\'s health data. Files are saved unencrypted in atak/export/dd1380/; share them only with people who treat or evacuate the casualty, and delete them when no longer needed. Exporting does not change or send the card.</string>
+    <string name="dd1380_dialog_note">Exports the card as this screen shows it, unsaved changes included. The card is not changed or sent.</string>
+    <string name="dd1380_format">Format</string>
+    <string name="dd1380_page">DD1380 page size</string>
+    <string name="dd1380_page_note">Page size applies to PDF; images show the card area only.</string>
+    <string name="dd1380_action">Then</string>
+    <string name="dd1380_save">Save</string>
+    <string name="dd1380_share">Share</string>
+    <string name="dd1380_send">Send (Mission Package)</string>
+    <string name="dd1380_last4">Casualty LAST 4 (optional)</string>
+    <string name="dd1380_last4_hint">4 digits, for this file only; never saved or sent</string>
+    <string name="dd1380_last4_invalid">LAST 4 must be 4 digits.</string>
+    <string name="dd1380_preview">Front side</string>
+    <string name="dd1380_do">Export</string>
+    <string name="dd1380_working">Making the DD1380 file…</string>
+    <string name="dd1380_failed">DD1380 export failed: %1$s</string>
+    <string name="dd1380_saved">DD1380 saved</string>
+    <string name="dd1380_saved_in">Saved in %1$s:</string>
+    <string name="dd1380_open">Open</string>
+    <string name="dd1380_my_last4">My LAST 4 (first responder)</string>
+    <string name="dd1380_my_last4_value">My LAST 4 (first responder): %1$s</string>
+    <string name="dd1380_my_last4_edit">Change my LAST 4…</string>
+    <string name="dd1380_settings_note">Page size is shared with the other settings. My LAST 4 fills the FIRST RESPONDER line; it stays on this device and is never in a settings file.</string>
+    <string-array name="dd1380_page_entries"><item>Letter</item><item>A4</item></string-array>
+    <string-array name="dd1380_page_values"><item>letter</item><item>a4</item></string-array>
 </resources>

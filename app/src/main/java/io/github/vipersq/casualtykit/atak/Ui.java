@@ -944,6 +944,7 @@ class Ui {
             case SettingsFile.PLACES: return s(R.string.handover_places);
             case SettingsFile.NATIONALITY: return s(R.string.nationality_default);
             case SettingsFile.TIME: return s(R.string.time_display);
+            case SettingsFile.DD1380_PAGE: return s(R.string.dd1380_page);
             default: return s(R.string.language);
         }
     }
@@ -958,6 +959,7 @@ class Ui {
             return s(R.string.share_list_value, l.size(), sb + (l.size() > 3 ? "…" : ""));
         }
         if (SettingsFile.TIME.equals(key)) return "zulu".equals(v) ? s(R.string.time_zulu) : s(R.string.time_local);
+        if (SettingsFile.DD1380_PAGE.equals(key)) return "a4".equals(v) ? "A4" : "Letter";
         if (SettingsFile.LANGUAGE.equals(key)) {
             int i = java.util.Arrays.asList(Lang.TAGS).indexOf(v);
             String[] names = { s(R.string.language_follow), s(R.string.language_en), s(R.string.language_zh_tw) };
@@ -1032,6 +1034,152 @@ class Ui {
     }
 
     /** Lists the files that can be imported, newest first; choosing one shows what would change. */
+    /** Export one card as DD Form 1380 (docs/plans/dd1380-export.md R4). Shows the privacy note once. */
+    private void dd1380Dialog(final Casualty c) {
+        if (!Dd1380Export.noticeSeen()) {
+            new AlertDialog.Builder(dialogContext()).setTitle(s(R.string.dd1380_title))
+                    .setMessage(s(R.string.dd1380_notice))
+                    .setNegativeButton(s(R.string.cancel), null)
+                    .setPositiveButton(s(R.string.ok), (d, w) -> { Dd1380Export.setNoticeSeen(); dd1380Dialog(c); })
+                    .show();
+            return;
+        }
+        Context dc = dialogContext();
+        LinearLayout l = new LinearLayout(dc);
+        l.setOrientation(LinearLayout.VERTICAL);
+        l.setPadding(px(16), px(8), px(16), px(8));
+        TextView note = new TextView(dc);
+        note.setText(s(R.string.dd1380_dialog_note));
+        note.setTextSize(12);
+        l.addView(note);
+
+        final RadioGroup fmt = radios(dc, l, s(R.string.dd1380_format), new String[] { "PDF", "PNG", "JPEG" }, Dd1380Export.lastFormat());
+        final RadioGroup page = radios(dc, l, s(R.string.dd1380_page), new String[] { "Letter", "A4" }, Dd1380Export.a4() ? 1 : 0);
+        TextView pageNote = new TextView(dc);
+        pageNote.setText(s(R.string.dd1380_page_note));
+        pageNote.setTextSize(11);
+        l.addView(pageNote);
+        final RadioGroup action = radios(dc, l, s(R.string.dd1380_action),
+                new String[] { s(R.string.dd1380_save), s(R.string.dd1380_share), s(R.string.dd1380_send) }, Dd1380Export.lastAction());
+
+        TextView l4 = new TextView(dc);
+        l4.setText(s(R.string.dd1380_last4));
+        l4.setPadding(0, px(8), 0, 0);
+        l.addView(l4);
+        final EditText last4 = new EditText(dc);
+        last4.setInputType(InputType.TYPE_CLASS_NUMBER);
+        last4.setFilters(new android.text.InputFilter[] { new android.text.InputFilter.LengthFilter(4) });
+        last4.setHint(s(R.string.dd1380_last4_hint));
+        l.addView(last4);
+
+        // A preview of the front, drawn off the UI thread (R4.3).
+        TextView pv = new TextView(dc);
+        pv.setText(s(R.string.dd1380_preview));
+        pv.setPadding(0, px(8), 0, px(4));
+        l.addView(pv);
+        final android.widget.ImageView preview = new android.widget.ImageView(dc);
+        preview.setAdjustViewBounds(true);
+        preview.setBackgroundColor(0xFFFFFFFF);
+        l.addView(preview, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+        final boolean newer = repo.isNewer(c.uid);
+        new Thread(() -> {
+            try {
+                android.graphics.Bitmap b = Dd1380Export.bitmap(ctx, Dd1380Export.sheet(ctx, Dd1380Export.form(c, "", newer)), 0, 110f);
+                root.post(() -> preview.setImageBitmap(b));
+            } catch (Exception e) { Log.e("CasualtyKit", "DD1380 preview failed", e); }
+        }, "casualtykit-dd1380-preview").start();
+
+        ScrollView sv = new ScrollView(dc);
+        sv.addView(l);
+        final AlertDialog dlg = new AlertDialog.Builder(dc).setTitle(s(R.string.dd1380_title_card, c.label())).setView(sv)
+                .setNegativeButton(s(R.string.cancel), null)
+                .setPositiveButton(s(R.string.dd1380_do), (d, w) -> {
+                    final String l4v = last4.getText().toString().trim();
+                    if (!l4v.isEmpty() && !l4v.matches("\\d{4}")) { toast(s(R.string.dd1380_last4_invalid)); return; }
+                    final int fi = checked(fmt), ai = checked(action);
+                    final boolean a4 = checked(page) == 1;
+                    Dd1380Export.setLast(fi, ai);
+                    Dd1380Export.setA4(a4);
+                    final Dd1380Export.Format f = Dd1380Export.Format.values()[fi];
+                    toast(s(R.string.dd1380_working));
+                    new Thread(() -> {
+                        try {
+                            final List<File> files = Dd1380Export.write(ctx, c, Dd1380Export.form(c, l4v, newer), f, a4, Dd1380Export.folder());
+                            root.post(() -> dd1380Done(c, files, f, ai));
+                        } catch (Exception e) {
+                            Log.e("CasualtyKit", "DD1380 export failed", e);
+                            root.post(() -> toast(s(R.string.dd1380_failed, String.valueOf(e.getMessage()))));
+                        }
+                    }, "casualtykit-dd1380").start();
+                }).create();
+        // Done only closes the keyboard here: the format and action are still to be checked.
+        last4.setImeOptions(android.view.inputmethod.EditorInfo.IME_ACTION_DONE | android.view.inputmethod.EditorInfo.IME_FLAG_NO_EXTRACT_UI);
+        last4.setSingleLine(true);
+        dlg.show();
+    }
+
+    /**
+     * The keyboard's Done key does what the dialog's OK button does, as the keyboard can cover the
+     * buttons. (Shrinking the dialog instead left no room for the field on a phone held sideways.)
+     */
+    private static void doneIsOk(final AlertDialog d, EditText e) {
+        e.setImeOptions(android.view.inputmethod.EditorInfo.IME_ACTION_DONE | android.view.inputmethod.EditorInfo.IME_FLAG_NO_EXTRACT_UI);
+        e.setSingleLine(true);
+        e.setOnEditorActionListener((v, id, ev) -> {
+            if (id != android.view.inputmethod.EditorInfo.IME_ACTION_DONE) return false;
+            android.widget.Button ok = d.getButton(AlertDialog.BUTTON_POSITIVE);
+            if (ok != null) ok.performClick();
+            return true;
+        });
+    }
+
+    /** After the files are written: say where, then share or send them (R3.2-R3.4). */
+    private void dd1380Done(Casualty c, List<File> files, Dd1380Export.Format f, int action) {
+        String subject = "DD1380 " + c.label();
+        try {
+            if (action == 1) { Dd1380Export.share(files, f, subject); return; }
+            if (action == 2) {
+                String name = files.get(0).getName().replaceAll("(-front)?\\.[a-z]+$", "");
+                if (!Dd1380Export.send(files, name)) toast(s(R.string.dd1380_failed, "Mission Package"));
+                return;
+            }
+        } catch (Exception e) {
+            Log.e("CasualtyKit", "DD1380 share failed", e);
+            toast(s(R.string.dd1380_failed, String.valueOf(e.getMessage())));
+            return;
+        }
+        StringBuilder names = new StringBuilder();
+        for (File x : files) names.append("\n").append(x.getName());
+        new AlertDialog.Builder(dialogContext()).setTitle(s(R.string.dd1380_saved))
+                .setMessage(s(R.string.dd1380_saved_in, files.get(0).getParent()) + names)
+                .setNegativeButton(s(R.string.ok), null)
+                .setPositiveButton(s(R.string.dd1380_open), (d, w) -> {
+                    try { Dd1380Export.open(files.get(0), f); }
+                    catch (Exception e) { toast(s(R.string.dd1380_failed, String.valueOf(e.getMessage()))); }
+                }).show();
+    }
+
+    /** A titled row of radio buttons in a dialog; the index is kept as each button's id. */
+    private RadioGroup radios(Context dc, LinearLayout into, String title, String[] labels, int checked) {
+        TextView t = new TextView(dc);
+        t.setText(title);
+        t.setPadding(0, px(8), 0, 0);
+        into.addView(t);
+        RadioGroup g = new RadioGroup(dc);
+        g.setOrientation(LinearLayout.HORIZONTAL);
+        for (int i = 0; i < labels.length; i++) {
+            RadioButton b = new RadioButton(dc);
+            b.setText(labels[i]);
+            b.setId(1000 + i);
+            g.addView(b);
+        }
+        g.check(1000 + Math.max(0, Math.min(labels.length - 1, checked)));
+        into.addView(g);
+        return g;
+    }
+
+    private static int checked(RadioGroup g) { return Math.max(0, g.getCheckedRadioButtonId() - 1000); }
+
     private void importDialog() {
         final List<File> files = PrefShare.candidates();
         if (files.isEmpty()) {
@@ -1249,6 +1397,32 @@ class Ui {
         placeCard.addView(secondary(s(R.string.handover_teams_edit), () -> listDialog(s(R.string.handover_places), s(R.string.hint_handover_places),
                 HandoverList.places(), HandoverList::setPlaces)), margins(0, 6, 0, 0));
         col.addView(placeCard);
+
+        LinearLayout dd = card(s(R.string.dd1380_title));
+        // Both change in place, so the screen keeps where it was scrolled to.
+        dd.addView(picker(s(R.string.dd1380_page), new String[] { "Letter", "A4" }, Dd1380Export.a4() ? 1 : 0, i -> Dd1380Export.setA4(i == 1)));
+        String mine = Dd1380Export.myLast4();
+        final TextView mineView = text(s(R.string.dd1380_my_last4_value, mine.isEmpty() ? s(R.string.share_empty) : mine), 15, true, Style.TEXT);
+        dd.addView(mineView);
+        dd.addView(text(s(R.string.dd1380_settings_note), 12, false, Style.MUTED));
+        dd.addView(secondary(s(R.string.dd1380_my_last4_edit), () -> {
+            Context dc = dialogContext();
+            final EditText e = new EditText(dc);
+            e.setInputType(InputType.TYPE_CLASS_NUMBER);
+            e.setFilters(new android.text.InputFilter[] { new android.text.InputFilter.LengthFilter(4) });
+            e.setText(Dd1380Export.myLast4());
+            AlertDialog dlg = new AlertDialog.Builder(dc).setTitle(s(R.string.dd1380_my_last4)).setView(e)
+                    .setNegativeButton(s(R.string.cancel), null)
+                    .setPositiveButton(s(R.string.ok), (d, w) -> {
+                        String v = e.getText().toString().trim();
+                        if (!v.isEmpty() && !v.matches("\\d{4}")) { toast(s(R.string.dd1380_last4_invalid)); return; }
+                        Dd1380Export.setMyLast4(v);
+                        mineView.setText(s(R.string.dd1380_my_last4_value, v.isEmpty() ? s(R.string.share_empty) : v));
+                    }).create();
+            doneIsOk(dlg, e);
+            dlg.show();
+        }), margins(0, 6, 0, 0));
+        col.addView(dd);
 
         // Settings shared as an ATAK preference file or data package, so a team uses one set of lists.
         LinearLayout share = card(s(R.string.share_title));
@@ -2091,6 +2265,7 @@ class Ui {
                     MapItem mi = MapView.getMapView().getRootGroup().deepFindUID(c.uid);
                     if (mi != null) ATAKUtilities.scaleToFit(mi); else toast(s(R.string.save_first));
                 })), margins(0, 6, 0, 0));
+        if (!isNew) col.addView(secondary(s(R.string.dd1380_export), () -> { apply.run(); dd1380Dialog(copy(c)); }), margins(0, 6, 0, 0));
         if (!isNew) {
             col.addView(danger(s(R.string.delete_card), () -> new AlertDialog.Builder(dialogContext())
                     .setTitle(s(R.string.delete_title, c.label()))

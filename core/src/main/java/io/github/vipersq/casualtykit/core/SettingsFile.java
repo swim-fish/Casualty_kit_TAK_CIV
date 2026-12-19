@@ -24,11 +24,13 @@ public final class SettingsFile {
 
     public static final String LANGUAGE = "casualtykit.language", TIME = "casualtykit.time",
             NATIONALITY = "casualtykit.nationality", INCIDENT = "casualtykit.incident",
-            TEAMS = "casualtykit.handover_teams", PLACES = "casualtykit.handover_places";
+            TEAMS = "casualtykit.handover_teams", PLACES = "casualtykit.handover_places",
+            /** DD1380 export page size, "letter" or "a4". "My last 4" is personal and never in a file. */
+            DD1380_PAGE = "casualtykit.dd1380_page";
 
     /** The settings a file can carry, in the order they are shown. */
     public static final List<String> KEYS = Collections.unmodifiableList(Arrays.asList(
-            INCIDENT, TEAMS, PLACES, NATIONALITY, TIME, LANGUAGE));
+            INCIDENT, TEAMS, PLACES, NATIONALITY, TIME, DD1380_PAGE, LANGUAGE));
 
     /** ATAK applies this block to its default preferences, whatever the app's package. */
     static final String DEFAULT_BLOCK = "com.atakmap.app_preferences";

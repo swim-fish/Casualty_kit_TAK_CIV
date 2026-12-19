@@ -186,8 +186,21 @@ class Dd1380Test {
     }
 
     @Test void chineseTextWrapsByWidth() {
-        assertEquals(Arrays.asList("傷患意識清楚", "，左腿出血"), Dd1380.wrap("傷患意識清楚，左腿出血", 12));
+        // A closing mark never starts a line: the character before it goes along.
+        assertEquals(Arrays.asList("傷患意識清", "楚，左腿出血"), Dd1380.wrap("傷患意識清楚，左腿出血", 12));
+        // ...and a number before it goes along whole.
+        assertEquals(Arrays.asList("傷患於", "1420。止血"), Dd1380.wrap("傷患於 1420。止血", 10));
+        // Two closing marks together: neither starts a line, and the word before them goes along.
+        assertEquals(Arrays.asList("加壓包紮（Pressure", "dressing）；上背部"), Dd1380.wrap("加壓包紮（Pressure dressing）；上背部", 28));
+        assertEquals(Arrays.asList("左腿出", "血）；止血"), Dd1380.wrap("左腿出血）；止血", 10));
+        // CJK text breaks between characters, not back at the last space.
+        assertEquals(Arrays.asList("TQ 左腿止血帶", "已綁好"), Dd1380.wrap("TQ 左腿止血帶已綁好", 13));
+        // An opening mark does not end a line.
+        assertEquals(Arrays.asList("左腿出血", "「止血帶」"), Dd1380.wrap("左腿出血「止血帶」", 10));
         assertEquals(Arrays.asList("one two", "three"), Dd1380.wrap("one two three", 8));
+        // A Latin word after CJK text is not cut in the middle.
+        assertEquals(Arrays.asList("無滲血。", "Vitals", "stable"), Dd1380.wrap("無滲血。Vitals stable", 12));
+        assertEquals(Arrays.asList("無滲血。Vitals", "stable"), Dd1380.wrap("無滲血。Vitals stable", 14));
         Casualty c = new Casualty();
         c.name = "林小明"; c.notes = "在車旁發現";
         Dd1380.Form f = Dd1380.of(c, opts());

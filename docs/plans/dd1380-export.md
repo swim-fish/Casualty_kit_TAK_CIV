@@ -96,11 +96,13 @@ lacks stays blank for a hand entry. See the mapping table below.
 ### R3 Where the file goes
 
 - R3.1 Save to `atak/export/dd1380/` with the name
-  `DD1380-CAS-<last 4 of uid>-<yyyyMMdd-HHmm>Z.<ext>`. The name never holds
+  `DD1380-CAS-<last 4 of uid>-<yyyyMMdd-HHmmss>Z.<ext>`, with `-2`, `-3`...
+  added if an earlier export already has that name. The name never holds
   the casualty's name or the Battle Roster # (which may hold ID digits).
 - R3.2 Share with the Android share sheet (mail, messaging, file apps).
 - R3.3 Send with ATAK as a Mission Package to contacts or a TAK Server,
-  as settings sharing already does (`PrefShare`, `MissionPackageApi`).
+  as settings sharing already does (`PrefShare`, `MissionPackageApi`). The
+  contact list comes first (`prepareSend`), so cancelling it builds no package.
 - R3.4 After saving, show the path and offer to open the file.
 
 ### R4 UI
@@ -197,20 +199,41 @@ position, 9-line data, patient type, editor, revision.
 ## Design
 
 - `core/…/Dd1380.java`: `Dd1380.Form of(Casualty c, Options o)` builds a plain
-  model: strings per field, ticked boxes, injury marks in form coordinates,
-  table rows, overflow lines. No Android classes, so it is unit tested.
-- `app/…/atak/Dd1380Renderer.java`: draws a `Form` on an Android `Canvas` in
-  page points. The body figures reuse the outline paths of `BodyMapView`
-  (moved to a shared drawer) scaled into the two figure boxes.
-  - PDF: `android.graphics.pdf.PdfDocument` (API 19+, no new dependency;
-    fonts drawn on the canvas are embedded, so CJK text works).
-  - PNG/JPEG: the same drawing on a `Bitmap` at 200 dpi, `Bitmap.compress`.
-- `app/…/atak/Dd1380Export.java`: file naming, writing under
-  `atak/export/dd1380/` through `IOProviderFactory`, share intent through a
-  `FileProvider` (or ATAK's own provider, to be checked), Mission Package
-  send through `MissionPackageApi` as in `PrefShare`.
-- `Ui`: button, dialog, preview. Work runs on a background thread; the result
-  is posted back to the UI thread.
+  model: strings per field, ticked boxes, injury marks, table rows, overflow
+  lines. No Android classes, so it is unit tested.
+- `core/…/Dd1380Sheet.java`: draws a `Form` on the official form through a small
+  `Painter` interface (background, line, outline, text, text width), in the
+  form's own page points. Field positions are the fields of the official
+  fillable PDF (`DD_Form_1380_TCCC_Card_Jun_2014.pdf`), so values land where a
+  hand writes them. Values shrink to fit; a value that does not fit at the
+  smallest size is cut with "…" and listed in full on the continuation page.
+  Cut tables and vitals get a "see continuation" marker on the form.
+- The blank form is the official PDF rendered at 300 dpi (card area, grey) as
+  two app assets, `app/src/main/assets/dd1380/front.png` and `back.png`. The
+  official body figures stay on the form (user decision, 2026-12-18).
+- `core/…/Dd1380Figure.java`: moves an injury mark from the app's body diagram
+  onto the official figures by body region. Each app region (head, neck, chest,
+  abdomen, pelvis, and per side upper arm, forearm, hand, thigh, lower leg,
+  foot; back view likewise) has a segment on the official figure between two
+  landmarks taken from the official PDF's injury check boxes (shoulder to
+  elbow, elbow to wrist, hip to knee...). A mark keeps its place along and
+  across the region, so it lands on the same body part as on the card screen,
+  also where the official arm slants. The card screen's own diagram
+  (`BodyMapView`) is unchanged; step 3 needed no shared drawer.
+- A plain-Java `Painter` (Java2D) in the core tests draws the three fixture
+  cards; with `CASUALTYKIT_WRITE_DD1380=1` they are written to
+  `docs/img/dd1380/` as the reference images (R6.2).
+- `app/…/atak/Dd1380Export.java`: the Android `Painter`;
+  - PDF: `android.graphics.pdf.PdfDocument` (no new dependency; text drawn on
+    the canvas is embedded, so CJK text works), Letter as on the form, A4 with
+    the card centred (R1.2).
+  - PNG/JPEG: the card area at 200 dpi, `Bitmap.compress` (JPEG 90).
+  - Files under `atak/export/dd1380/`; share through ATAK's
+    `FileProviderHelper`; Mission Package through `MissionPackageApi`.
+- `Ui`: button on the card screen, dialog with a front preview, settings card
+  (page size, my LAST 4). Work runs on a background thread. Debug op `dd1380`.
+- Settings: `casualtykit.dd1380_page` is in `SettingsFile.KEYS` (shared);
+  `casualtykit.my_last4` is not (personal), checked by a test.
 
 ## Plan
 
@@ -219,8 +242,8 @@ position, 9-line data, patient type, editor, revision.
 | 0 | Decide Q1–Q6 with the user | done (Decisions) |
 | 1 | New card field `sex` (R8): card, CRDT, CoT, XSD, spec, editor UI | core tests and XSD test pass; 0.6.1 round trip keeps it (phone or emulator) |
 | 2 | `Dd1380` mapping in core + tests | tests pass for the 3 fixtures |
-| 3 | Shared body outline drawer (from `BodyMapView`) | card screen looks the same |
-| 4 | `Dd1380Renderer` + PDF (Letter, A4) | fixture PDFs match the official layout by eye |
+| 3 | Injury marks on the official figure (`Dd1380Figure`); no shared drawer needed | marks land on the same body part as on the card screen |
+| 4 | `Dd1380Sheet` + Android painter + PDF (Letter, A4) | fixture PDFs match the official layout by eye |
 | 5 | PNG / JPEG (card area), continuation page | fixture images kept in `docs/img/dd1380/` |
 | 6 | `Dd1380Export`: save, share, Mission Package | all three work on the phone |
 | 7 | UI: button, dialog, preview, settings (page size, my last 4), strings en + zh-TW | used end to end on the phone, both page sizes |

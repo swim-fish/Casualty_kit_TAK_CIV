@@ -595,4 +595,31 @@
     <string name="share_applied">已套用 %1$d 項設定</string>
     <string name="share_empty">（空白）</string>
     <string name="share_list_value">%1$d 項：%2$s</string>
+    <!-- DD Form 1380 匯出 -->
+    <string name="dd1380_export">匯出 DD1380…</string>
+    <string name="dd1380_title">DD Form 1380（TCCC 傷患卡）</string>
+    <string name="dd1380_title_card">DD1380：%1$s</string>
+    <string name="dd1380_notice">檔案含傷患的健康資料，會以未加密的方式存在 atak/export/dd1380/。只分享給負責治療或後送這位傷患的人，用完請刪除。匯出不會修改或傳送傷患卡。</string>
+    <string name="dd1380_dialog_note">依目前畫面內容匯出，包含尚未儲存的修改。傷患卡不會被修改或傳送。</string>
+    <string name="dd1380_format">格式</string>
+    <string name="dd1380_page">DD1380 紙張尺寸</string>
+    <string name="dd1380_page_note">紙張尺寸只影響 PDF；圖片只含卡片範圍。</string>
+    <string name="dd1380_action">完成後</string>
+    <string name="dd1380_save">儲存</string>
+    <string name="dd1380_share">分享</string>
+    <string name="dd1380_send">傳送（Mission Package）</string>
+    <string name="dd1380_last4">傷患 LAST 4（選填）</string>
+    <string name="dd1380_last4_hint">4 位數字，只用於這個檔案，不會儲存或傳送</string>
+    <string name="dd1380_last4_invalid">LAST 4 必須是 4 位數字。</string>
+    <string name="dd1380_preview">正面預覽</string>
+    <string name="dd1380_do">匯出</string>
+    <string name="dd1380_working">正在產生 DD1380 檔案…</string>
+    <string name="dd1380_failed">DD1380 匯出失敗：%1$s</string>
+    <string name="dd1380_saved">DD1380 已儲存</string>
+    <string name="dd1380_saved_in">已存到 %1$s：</string>
+    <string name="dd1380_open">開啟</string>
+    <string name="dd1380_my_last4">我的 LAST 4（首位救護者）</string>
+    <string name="dd1380_my_last4_value">我的 LAST 4（首位救護者）：%1$s</string>
+    <string name="dd1380_my_last4_edit">修改我的 LAST 4…</string>
+    <string name="dd1380_settings_note">紙張尺寸會隨其他設定一起分享。「我的 LAST 4」用於表單的 FIRST RESPONDER 欄，只存在本機，不會寫進設定檔。</string>
 </resources>

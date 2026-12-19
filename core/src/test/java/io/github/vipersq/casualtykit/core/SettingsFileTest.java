@@ -57,4 +57,17 @@ class SettingsFileTest {
                 + "<entry key=\"casualtykit.incident\" class=\"class java.lang.String\">&x;</entry></preference></preferences>";
         assertThrows(Exception.class, () -> read(xxe));
     }
+
+    @Test
+    void theDd1380PageSizeIsSharedButMyLast4IsNot() {
+        assertTrue(SettingsFile.KEYS.contains(SettingsFile.DD1380_PAGE));
+        assertFalse(SettingsFile.KEYS.contains("casualtykit.my_last4"), "personal, never in a settings file");
+        java.util.Map<String, String> m = new java.util.LinkedHashMap<>();
+        m.put(SettingsFile.DD1380_PAGE, "a4");
+        m.put("casualtykit.my_last4", "1234");
+        String file = SettingsFile.write(m);
+        assertTrue(file.contains("casualtykit.dd1380_page"));
+        assertFalse(file.contains("my_last4"));
+        assertFalse(file.contains("1234"));
+    }
 }
