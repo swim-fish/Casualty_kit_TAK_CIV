@@ -44,6 +44,8 @@ public final class Dd1380 {
         public long now;
         /** NOTES box size: lines of about this many characters (a CJK character counts as two). */
         public int notesLines = 8, notesWidth = 70;
+        /** Form language, {@link Dd1380Text#EN} or {@link Dd1380Text#ZH_TW}: the printed labels and the words CasualtyKit adds. */
+        public String lang = Dd1380Text.EN;
     }
 
     /** One tourniquet box on the front: TYPE and TIME. */
@@ -84,6 +86,8 @@ public final class Dd1380 {
         // both sides
         public String battleRoster = "";
         public Evac evac;
+        /** The language the form is drawn in. */
+        public Dd1380Text text = Dd1380Text.ENGLISH;
         // front
         public String name = "", last4 = "", sex = "", date = "", time = "", service = "", unit = "", allergies = "";
         public final Set<Tccc.Mechanism> mechanisms = EnumSet.noneOf(Tccc.Mechanism.class);
@@ -127,14 +131,17 @@ public final class Dd1380 {
 
     public static Form of(Casualty c, Options o) {
         Form f = new Form();
+        final Dd1380Text w = Dd1380Text.of(o.lang);
+        f.text = w;
         f.battleRoster = c.rosterId.trim();
         f.evac = evac(c.precedence);
         f.name = c.name.trim();
         f.last4 = last4(c.rosterId, o.last4);
         f.sex = Casualty.sexOf(c.sex);
         if (c.timeOfInjury > 0) {
-            f.date = fmt("dd-MMM-yy", c.timeOfInjury, o.zone).toUpperCase(Locale.US);
-            f.time = fmt("HHmm", c.timeOfInjury, o.zone) + zoneLetter(o.zone);
+            // The zh-TW form: dates as yyyy-MM-dd and every time in Taiwan time, without a zone letter.
+            f.date = w.chinese() ? fmt("yyyy-MM-dd", c.timeOfInjury, TAIPEI) : fmt("dd-MMM-yy", c.timeOfInjury, o.zone).toUpperCase(Locale.US);
+            f.time = w.chinese() ? hm(c.timeOfInjury, w, o) : hm(c.timeOfInjury, w, o) + zoneLetter(o.zone);
         }
         f.service = service(c);
         f.unit = c.unit.trim();
@@ -145,17 +152,17 @@ public final class Dd1380 {
 
         List<String> notes = new ArrayList<>();
         // Blood type first (R2.11); status and withdrawn next, so they never go to the continuation.
-        if (!c.bloodType.trim().isEmpty()) notes.add("Blood type: " + c.bloodType.trim());
-        if (c.status.isDead()) notes.add("Status: " + c.status.name());
-        if (o.withdrawn) notes.add("WITHDRAWN: this card was withdrawn.");
+        if (!c.bloodType.trim().isEmpty()) notes.add(w.bloodType + c.bloodType.trim());
+        if (c.status.isDead()) notes.add(w.status + w.status(c.status));
+        if (o.withdrawn) notes.add(w.withdrawn);
         if (!c.notes.trim().isEmpty()) for (String l : c.notes.trim().split("\\r?\\n")) notes.add(l);
 
         for (Injury i : c.injuries) {
             String label = i.isBurn() && i.burnPct >= 0 ? Burns.fmt(i.burnPct) + "%" : "";
             if (i.onDiagram()) f.marks.add(new Mark(i.view, i.x, i.y, label));
-            else notes.add("Injury: " + i.summary());
+            else notes.add(w.injury + i.summary());
         }
-        if (c.tbsaEstimate >= 0) notes.add("Burned area (estimate): " + Burns.fmt(Math.min(100, c.tbsaEstimate)) + "% TBSA");
+        if (c.tbsaEstimate >= 0) notes.add(String.format(Locale.US, w.burnedArea, Burns.fmt(Math.min(100, c.tbsaEstimate))));
 
         vitals(f, c, o);
         List<Treatment> tx = new ArrayList<>(c.treatments);
@@ -165,7 +172,7 @@ public final class Dd1380 {
         List<Row> fluids = new ArrayList<>(), blood = new ArrayList<>(), analgesics = new ArrayList<>(), antibiotics = new ArrayList<>(), otherMeds = new ArrayList<>();
         List<String> tqTypes = new ArrayList<>(), dressing = new ArrayList<>(), airway = new ArrayList<>(), breathing = new ArrayList<>(), other = new ArrayList<>();
         for (Treatment t : tx) {
-            String code = t.code.trim().toUpperCase(Locale.US), detail = t.detail.trim(), time = t.time > 0 ? fmt("HHmm", t.time, o.zone) : "";
+            String code = t.code.trim().toUpperCase(Locale.US), detail = t.detail.trim(), time = t.time > 0 ? hm(t.time, w, o) : "";
             switch (code) {
                 case Treatment.TQ_EXTREMITY: case Treatment.TQ_JUNCTIONAL: case Treatment.TQ_TRUNCAL: {
                     if (code.equals(Treatment.TQ_EXTREMITY)) f.tqExtremity = true;
@@ -176,15 +183,15 @@ public final class Dd1380 {
                     String type = onLimb ? detail.substring(m.end()).trim() : detail;
                     if (onLimb) {
                         Limb limb = Limb.valueOf(m.group(1).toUpperCase(Locale.US) + "_" + m.group(2).toUpperCase(Locale.US));
-                        if (f.tourniquets.containsKey(limb)) notes.add("TQ " + limbText(limb) + ": " + type + " " + time);
+                        if (f.tourniquets.containsKey(limb)) notes.add(w.tq + " " + w.limb(limb) + w.colon + type + " " + time);
                         else f.tourniquets.put(limb, new Tq(type, time));
                     } else {
                         // No limb box: the time goes in NOTES. The quick-add site word is the box, not a type.
                         Matcher site = SITE.matcher(detail);
                         if (site.find()) type = detail.substring(site.end()).trim();
-                        String kind = code.equals(Treatment.TQ_JUNCTIONAL) ? " junctional" : code.equals(Treatment.TQ_TRUNCAL) ? " truncal" : "";
+                        String kind = code.equals(Treatment.TQ_JUNCTIONAL) ? w.tqJunctional : code.equals(Treatment.TQ_TRUNCAL) ? w.tqTruncal : "";
                         if (!kind.isEmpty() || !type.isEmpty())
-                            notes.add("TQ" + kind + (type.isEmpty() ? "" : ": " + type) + (time.isEmpty() ? "" : " " + time));
+                            notes.add(w.tq + kind + (type.isEmpty() ? "" : w.colon + type) + (time.isEmpty() ? "" : " " + time));
                     }
                     add(tqTypes, type);
                     break;
@@ -212,7 +219,7 @@ public final class Dd1380 {
                     String d = detail.toUpperCase(Locale.US);
                     boolean both = d.contains("BOTH") || d.contains("BILAT");
                     boolean r = both || d.startsWith("R") || d.contains("RIGHT"), l = both || d.startsWith("L") || d.contains("LEFT");
-                    if (!r && !l) add(other, "Eye shield " + detail);
+                    if (!r && !l) add(other, w.eyeShield + detail);
                     f.eyeShieldR |= r; f.eyeShieldL |= l;
                     break;
                 }
@@ -225,7 +232,7 @@ public final class Dd1380 {
                         case R: add(breathing, what); break;
                         case C: fluids.add(row(what, "", time)); break;
                         case MEDS: otherMeds.add(row(what, "", time)); break;
-                        default: notes.add("Treatment: " + what + (time.isEmpty() ? "" : " " + time));
+                        default: notes.add(w.treatment + what + (time.isEmpty() ? "" : " " + time));
                     }
                 }
             }
@@ -241,9 +248,8 @@ public final class Dd1380 {
         f.responderName = c.firstResponder.trim();
         f.responderLast4 = LAST4.matcher(o.responderLast4.trim()).matches() ? o.responderLast4.trim() : "";
         fitNotes(f, notes, o);
-        f.footer = "Generated by CasualtyKit " + o.version + " from " + c.label() + " (" + c.uid + ") at "
-                + fmt("yyyy-MM-dd HH:mm", o.now, TimeZone.getTimeZone("UTC")) + "Z"
-                + (o.newer ? " - card from a newer plugin version, shown as it describes itself" : "");
+        f.footer = String.format(Locale.US, w.footer, o.version, c.label(), c.uid,
+                fmt("yyyy-MM-dd HH:mm", o.now, w.chinese() ? TAIPEI : TimeZone.getTimeZone("UTC"))) + (o.newer ? w.footerNewer : "");
         return f;
     }
 
@@ -288,11 +294,11 @@ public final class Dd1380 {
             shown.add(all.get(0));
             shown.addAll(all.subList(all.size() - (VITALS_COLUMNS - 1), all.size()));
             f.cut.add("vitals");
-            f.continuation.add("Signs & Symptoms (all " + all.size() + "):");
-            for (Vitals v : all) f.continuation.add("  " + (v.time > 0 ? fmt("HHmm", v.time, o.zone) : "----") + "  " + v.summary());
+            f.continuation.add(String.format(Locale.US, f.text.vitalsAll, all.size()));
+            for (Vitals v : all) f.continuation.add("  " + (v.time > 0 ? hm(v.time, f.text, o) : "----") + "  " + v.summary());
         }
         for (Vitals v : shown) {
-            f.vitals.add(new VitalsColumn(v.time > 0 ? fmt("HHmm", v.time, o.zone) : "",
+            f.vitals.add(new VitalsColumn(v.time > 0 ? hm(v.time, f.text, o) : "",
                     str(v.pulse), v.systolic == null && v.diastolic == null ? "" : str(v.systolic) + "/" + str(v.diastolic),
                     str(v.respRate), str(v.spo2), v.avpu == null ? "" : v.avpu.name().substring(0, 1), str(v.pain)));
         }
@@ -316,7 +322,7 @@ public final class Dd1380 {
         for (int i = 0; i < all.size() && i < max; i++) into.add(all.get(i));
         if (all.size() <= max) return;
         f.cut.add(key);
-        f.continuation.add(title + " (all " + all.size() + "):");
+        f.continuation.add(String.format(Locale.US, f.text.rowsAll, f.text.field(title), all.size()));
         for (Row r : all) f.continuation.add("  " + (r.time.isEmpty() ? "----" : r.time) + "  " + (r.name + " " + r.amount + " " + r.route).replaceAll("\\s+", " ").trim());
     }
 
@@ -326,9 +332,9 @@ public final class Dd1380 {
         for (String n : notes) lines.addAll(wrap(n, o.notesWidth));
         if (lines.size() <= o.notesLines) { f.notes.addAll(lines); return; }
         f.notes.addAll(lines.subList(0, o.notesLines - 1));
-        f.notes.add("(see continuation)");
+        f.notes.add(f.text.seeContinuation);
         f.cut.add("notes");
-        f.continuation.add("NOTES (all):");
+        f.continuation.add(f.text.notesAll);
         for (String l : lines) f.continuation.add("  " + l);
     }
 
@@ -394,8 +400,6 @@ public final class Dd1380 {
                 || b == Character.UnicodeBlock.BOPOMOFO || b == Character.UnicodeBlock.CJK_UNIFIED_IDEOGRAPHS_EXTENSION_A;
     }
 
-    private static String limbText(Limb l) { return l.name().charAt(0) + " " + l.name().substring(2).toLowerCase(Locale.US); }
-
     private static void add(List<String> list, String s) { if (s != null && !s.trim().isEmpty() && !list.contains(s.trim())) list.add(s.trim()); }
 
     private static String join(List<String> parts) {
@@ -405,6 +409,12 @@ public final class Dd1380 {
     }
 
     private static String str(Integer v) { return v == null ? "" : v.toString(); }
+
+    /** Taiwan time, for the zh-TW form. */
+    static final TimeZone TAIPEI = TimeZone.getTimeZone("Asia/Taipei");
+
+    /** A clock time as the form's language writes it: HHmm in the chosen zone, or HH:mm in Taiwan time. */
+    private static String hm(long t, Dd1380Text w, Options o) { return w.chinese() ? fmt("HH:mm", t, TAIPEI) : fmt("HHmm", t, o.zone); }
 
     private static String zoneLetter(TimeZone z) { return z.getRawOffset() == 0 && !z.useDaylightTime() ? "Z" : "L"; }
 

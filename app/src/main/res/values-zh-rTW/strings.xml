@@ -604,6 +604,9 @@
     <string name="dd1380_format">格式</string>
     <string name="dd1380_page">DD1380 紙張尺寸</string>
     <string name="dd1380_page_note">紙張尺寸只影響 PDF；圖片只含卡片範圍。</string>
+    <string name="dd1380_lang">DD1380 表單語言</string>
+    <string name="dd1380_lang_en">英文（官方表單）</string>
+    <string name="dd1380_lang_zh">中文（非官方翻譯）</string>
     <string name="dd1380_action">完成後</string>
     <string name="dd1380_save">儲存</string>
     <string name="dd1380_share">分享</string>

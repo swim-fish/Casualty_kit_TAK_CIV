@@ -8,7 +8,7 @@
   String.
 
   This schema describes what CasualtyKit writes. When reading, CasualtyKit is more lenient:
-  it takes the six keys below from any block and ignores every other key and block, so a full
+  it takes the eight keys below from any block and ignores every other key and block, so a full
   ATAK preference export that contains them can be imported too.
 
   Value formats (XSD 1.0 cannot tie a value to its key):
@@ -19,6 +19,8 @@
     casualtykit.nationality       NATIONALITY or NATIONALITY:CC, for example NONUS_CIVILIAN:TW;
                                   an unknown value reads as US_MILITARY
     casualtykit.time              local or zulu
+    casualtykit.dd1380_page       letter or a4 (DD1380 export page size)
+    casualtykit.dd1380_lang       en or zh-TW (DD1380 form language)
     casualtykit.language          empty (follow the device), en or zh-TW
 
   Files: atak/config/prefs/casualtykit-settings-yyyyMMdd-HHmmss.pref when exported as .pref;
@@ -43,6 +45,8 @@
                             <xs:enumeration value="casualtykit.handover_places"/>
                             <xs:enumeration value="casualtykit.nationality"/>
                             <xs:enumeration value="casualtykit.time"/>
+                            <xs:enumeration value="casualtykit.dd1380_page"/>
+                            <xs:enumeration value="casualtykit.dd1380_lang"/>
                             <xs:enumeration value="casualtykit.language"/>
                           </xs:restriction>
                         </xs:simpleType>

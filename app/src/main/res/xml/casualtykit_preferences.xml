@@ -57,6 +57,14 @@
         android:title="@string/dd1380_page"
         android:summary="@string/dd1380_page_note" />
 
+    <!-- Same key as SettingsFile.DD1380_LANG; shared in settings packages. -->
+    <com.atakmap.android.gui.PanListPreference
+        android:key="casualtykit.dd1380_lang"
+        android:defaultValue="en"
+        android:entries="@array/dd1380_lang_entries"
+        android:entryValues="@array/dd1380_lang_values"
+        android:title="@string/dd1380_lang" />
+
     <!-- Same key as Dd1380Export.KEY_MY_LAST4; personal, never in a settings file. -->
     <com.atakmap.android.gui.PanEditTextPreference
         android:key="casualtykit.my_last4"

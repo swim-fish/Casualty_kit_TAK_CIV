@@ -1,7 +1,10 @@
 package io.github.vipersq.casualtykit.core;
 
 import java.util.ArrayList;
+import java.util.Collections;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 
 /**
  * Draws a filled {@link Dd1380.Form} onto the official DD Form 1380 (JUN 2014). Coordinates are the
@@ -17,7 +20,10 @@ public final class Dd1380Sheet {
 
     /** What the sheet needs from a drawing surface. Points, origin top left, colours as ARGB. */
     public interface Painter {
-        /** The blank form side ("front" or "back") stretched over {@link #BG}. */
+        /**
+         * The blank form side stretched over {@link #BG}: "front" or "back" for the English form, or
+         * the language folder and side ("zh-TW/front") for a translated one.
+         */
         void background(String side, float x0, float y0, float x1, float y1);
         void line(float x0, float y0, float x1, float y1, float width, int argb);
         /** A closed outline, stroked only. */
@@ -35,6 +41,49 @@ public final class Dd1380Sheet {
     public static final float LETTER_W = 612f, LETTER_H = 792f, A4_W = 595f, A4_H = 842f;
     /** The card's centre across the Letter page; on A4 the card is moved to the page centre (R1.2). */
     public static final float CARD_CENTRE_X = (31.5f + 400.5f) / 2f;
+
+    /**
+     * Places that differ on the zh-TW form, which lays out Mechanism of Injury and the C / A / B
+     * treatment rows anew (atak_docs tools/dd1380_zh.py): check boxes by their top left, fields by
+     * their rectangle. Kept equal to assets/dd1380/zh-TW/layout.json by Dd1380SheetTest.
+     */
+    static final Map<String, float[]> ZH_LAYOUT;
+    static {
+        Map<String, float[]> zh = new HashMap<>();
+        zh.put("name", new float[] { 107.3f, 101.4f, 284.0f, 112.4f });
+        zh.put("mechanismOther", new float[] { 323.7f, 187.8f, 397.4f, 198.8f });
+        zh.put("moi.ARTILLERY", new float[] { 43.7f, 174.6f });
+        zh.put("moi.BLUNT", new float[] { 102.7f, 174.6f });
+        zh.put("moi.BURN", new float[] { 161.7f, 174.6f });
+        zh.put("moi.FALL", new float[] { 220.7f, 174.6f });
+        zh.put("moi.GRENADE", new float[] { 279.7f, 174.6f });
+        zh.put("moi.GSW", new float[] { 338.7f, 174.6f });
+        zh.put("moi.IED", new float[] { 43.7f, 188.8f });
+        zh.put("moi.LANDMINE", new float[] { 102.7f, 188.8f });
+        zh.put("moi.MVC", new float[] { 161.7f, 188.8f });
+        zh.put("moi.RPG", new float[] { 220.7f, 188.8f });
+        zh.put("moi.OTHER", new float[] { 279.7f, 188.8f });
+        zh.put("tqExtremity", new float[] { 156.7f, 102.0f });
+        zh.put("tqJunctional", new float[] { 200.2f, 102.0f });
+        zh.put("tqTruncal", new float[] { 245.2f, 102.0f });
+        zh.put("dressingHemostatic", new float[] { 156.7f, 116.6f });
+        zh.put("dressingPressure", new float[] { 200.2f, 116.6f });
+        zh.put("dressingOther", new float[] { 243.7f, 116.6f });
+        zh.put("airwayIntact", new float[] { 88.0f, 131.2f });
+        zh.put("npa", new float[] { 150.0f, 131.2f });
+        zh.put("cric", new float[] { 231.4f, 131.2f });
+        zh.put("etTube", new float[] { 88.0f, 145.6f });
+        zh.put("sga", new float[] { 178.3f, 145.6f });
+        zh.put("o2", new float[] { 88.0f, 160.6f });
+        zh.put("needleD", new float[] { 131.5f, 160.6f });
+        zh.put("chestTube", new float[] { 185.0f, 160.6f });
+        zh.put("chestSeal", new float[] { 228.5f, 160.6f });
+        zh.put("tqType", new float[] { 301.7f, 100.5f, 397.0f, 111.5f });
+        zh.put("dressingType", new float[] { 301.7f, 115.1f, 397.0f, 126.1f });
+        zh.put("airwayType", new float[] { 301.7f, 144.1f, 397.0f, 155.1f });
+        zh.put("breathingType", new float[] { 301.7f, 159.1f, 397.0f, 170.1f });
+        ZH_LAYOUT = Collections.unmodifiableMap(zh);
+    }
 
     static final int INK = 0xFF0D2A6B, MARK = 0xFFB00020, FOOT = 0xFF555555;
     static final float VALUE = 8.5f, MIN = 5f, BOX = 9f;
@@ -60,7 +109,7 @@ public final class Dd1380Sheet {
         measuring = false;
         List<String> all = new ArrayList<>(f.continuation);
         if (!overflow.isEmpty()) {
-            all.add("Fields cut on the form (full text):");
+            all.add(f.text.fieldsCut);
             for (String o : overflow) all.add("  " + o);
         }
         contPages = paginate(all, metrics);
@@ -81,10 +130,10 @@ public final class Dd1380Sheet {
     // ---------------------------------------------------------------- front
 
     void front(Painter p) {
-        p.background(FRONT, BG[0], BG[1], BG[2], BG[3]);
+        p.background(side(FRONT), BG[0], BG[1], BG[2], BG[3]);
         field(p, "Battle Roster #", f.battleRoster, 198.4f, 67.6f, 341.7f, 79.6f);
         evac(p, 152.0f, 207.0f, 265.9f, 84.8f);
-        field(p, "Name", f.name, 107.3f, 101.4f, 295.1f, 112.4f);
+        field(p, "Name", f.name, at("name", 107.3f, 101.4f, 295.1f, 112.4f));
         field(p, "Last 4", f.last4, 343.5f, 101.4f, 397.4f, 112.4f);
         if (Casualty.MALE.equals(f.sex)) tick(p, 62.1f, 121.1f, BOX);
         if (Casualty.FEMALE.equals(f.sex)) tick(p, 88.4f, 121.1f, BOX);
@@ -96,8 +145,8 @@ public final class Dd1380Sheet {
 
         float[][] moi = { { 43.7f, 174.6f }, { 114.9f, 174.6f }, { 162.8f, 174.6f }, { 208.2f, 174.6f }, { 250.1f, 174.6f },
                 { 316.7f, 174.6f }, { 364.7f, 174.6f }, { 43.7f, 188.8f }, { 114.9f, 188.8f }, { 163.4f, 188.8f }, { 208.2f, 188.8f } };
-        for (Tccc.Mechanism m : f.mechanisms) tick(p, moi[m.ordinal()][0], moi[m.ordinal()][1], BOX);
-        field(p, "Mechanism, other", f.mechanismOther, 268.1f, 187.8f, 397.4f, 198.8f);
+        for (Tccc.Mechanism m : f.mechanisms) tick(p, at("moi." + m.name(), moi[m.ordinal()]), BOX);
+        field(p, "Mechanism, other", f.mechanismOther, at("mechanismOther", 268.1f, 187.8f, 397.4f, 198.8f));
 
         marks(p);
         tq(p, Dd1380.Limb.R_ARM, 74.9f, 237.5f, 252.7f);
@@ -118,7 +167,7 @@ public final class Dd1380Sheet {
             field(p, "AVPU", v.avpu, x0, 556.6f, x1, 567.6f);
             field(p, "Pain", v.pain, x0, 574.9f, x1, 585.9f);
         }
-        if (f.cut.contains("vitals")) note(p, "first and latest 3 shown; all on the continuation", 220f, 460.5f);
+        if (f.cut.contains("vitals")) note(p, f.text.vitalsCut, 220f, 460.5f);
         footer(p);
     }
 
@@ -149,29 +198,29 @@ public final class Dd1380Sheet {
     // ---------------------------------------------------------------- back
 
     void back(Painter p) {
-        p.background(BACK, BG[0], BG[1], BG[2], BG[3]);
+        p.background(side(BACK), BG[0], BG[1], BG[2], BG[3]);
         field(p, "Battle Roster #", f.battleRoster, 201.8f, 53.7f, 345.0f, 65.7f);
         evac(p, 155.3f, 210.3f, 269.2f, 71.8f);
 
-        if (f.tqExtremity) tick(p, 78.7f, 105.3f, BOX);
-        if (f.tqJunctional) tick(p, 145.1f, 105.3f, BOX);
-        if (f.tqTruncal) tick(p, 217.5f, 105.3f, BOX);
-        field(p, "TQ type", f.tqType, 301.7f, 104.3f, 397.0f, 115.3f);
-        if (f.dressingHemostatic) tick(p, 107.3f, 123.9f, BOX);
-        if (f.dressingPressure) tick(p, 182.5f, 123.9f, BOX);
-        if (f.dressingOther) tick(p, 245.9f, 123.9f, BOX);
-        field(p, "Dressing type", f.dressingType, 301.7f, 122.9f, 397.0f, 133.9f);
-        if (f.airwayIntact) tick(p, 56.3f, 143.9f, BOX);
-        if (f.npa) tick(p, 100.5f, 143.9f, BOX);
-        if (f.cric) tick(p, 140.4f, 143.9f, BOX);
-        if (f.etTube) tick(p, 182.5f, 143.9f, BOX);
-        if (f.sga) tick(p, 245.9f, 143.9f, BOX);
-        field(p, "Airway type", f.airwayType, 301.7f, 142.9f, 397.0f, 153.9f);
-        if (f.o2) tick(p, 56.3f, 163.9f, BOX);
-        if (f.needleD) tick(p, 86.8f, 163.9f, BOX);
-        if (f.chestTube) tick(p, 150.9f, 163.9f, BOX);
-        if (f.chestSeal) tick(p, 227.8f, 163.9f, BOX);
-        field(p, "Breathing type", f.breathingType, 301.7f, 162.9f, 397.0f, 173.9f);
+        if (f.tqExtremity) tick(p, at("tqExtremity", 78.7f, 105.3f), BOX);
+        if (f.tqJunctional) tick(p, at("tqJunctional", 145.1f, 105.3f), BOX);
+        if (f.tqTruncal) tick(p, at("tqTruncal", 217.5f, 105.3f), BOX);
+        field(p, "TQ type", f.tqType, at("tqType", 301.7f, 104.3f, 397.0f, 115.3f));
+        if (f.dressingHemostatic) tick(p, at("dressingHemostatic", 107.3f, 123.9f), BOX);
+        if (f.dressingPressure) tick(p, at("dressingPressure", 182.5f, 123.9f), BOX);
+        if (f.dressingOther) tick(p, at("dressingOther", 245.9f, 123.9f), BOX);
+        field(p, "Dressing type", f.dressingType, at("dressingType", 301.7f, 122.9f, 397.0f, 133.9f));
+        if (f.airwayIntact) tick(p, at("airwayIntact", 56.3f, 143.9f), BOX);
+        if (f.npa) tick(p, at("npa", 100.5f, 143.9f), BOX);
+        if (f.cric) tick(p, at("cric", 140.4f, 143.9f), BOX);
+        if (f.etTube) tick(p, at("etTube", 182.5f, 143.9f), BOX);
+        if (f.sga) tick(p, at("sga", 245.9f, 143.9f), BOX);
+        field(p, "Airway type", f.airwayType, at("airwayType", 301.7f, 142.9f, 397.0f, 153.9f));
+        if (f.o2) tick(p, at("o2", 56.3f, 163.9f), BOX);
+        if (f.needleD) tick(p, at("needleD", 86.8f, 163.9f), BOX);
+        if (f.chestTube) tick(p, at("chestTube", 150.9f, 163.9f), BOX);
+        if (f.chestSeal) tick(p, at("chestSeal", 227.8f, 163.9f), BOX);
+        field(p, "Breathing type", f.breathingType, at("breathingType", 301.7f, 162.9f, 397.0f, 173.9f));
 
         rows(p, "Fluid", f.fluids, new float[] { 198.3f, 216.5f }, 248.9f, 293.1f, 300.0f, 344.2f);
         rows(p, "Blood product", f.blood, new float[] { 235.0f, 253.1f }, 248.9f, 293.1f, 300.0f, 344.2f);
@@ -182,10 +231,10 @@ public final class Dd1380Sheet {
         StringBuilder cut = new StringBuilder();
         String[][] tables = { { "fluids", "Fluid" }, { "blood", "Blood" }, { "analgesics", "Analgesic" },
                 { "antibiotics", "Antibiotic" }, { "otherMeds", "Other med" } };
-        for (String[] t : tables) if (f.cut.contains(t[0])) cut.append(cut.length() == 0 ? "" : ", ").append(t[1]);
+        for (String[] t : tables) if (f.cut.contains(t[0])) cut.append(cut.length() == 0 ? "" : f.text.listSep).append(f.text.field(t[1]));
         if (cut.length() > 0) {
-            String m = "more " + cut + ": see continuation";
-            if (p.textWidth("(" + m + ")", 6f, false) > 105f) m = "more rows: see continuation";
+            String m = String.format(f.text.moreTables, cut);
+            if (p.textWidth("(" + m + ")", 6f, false) > 105f) m = f.text.moreRows;
             note(p, m, 251f, 97.5f);
         }
 
@@ -267,8 +316,8 @@ public final class Dd1380Sheet {
         p.line(31.5f, 589.5f, 400.5f, 589.5f, 0.72f, black);
         p.line(31.5f, 49.5f, 31.5f, 589.5f, 0.72f, black);
         p.line(400.5f, 49.5f, 400.5f, 589.5f, 0.72f, black);
-        p.text("TCCC CARD - CONTINUATION " + (index + 1) + " of " + contPages.size(), 40f, 64f, 11f, true, black);
-        String who = (f.battleRoster.isEmpty() ? "" : "BATTLE ROSTER #: " + f.battleRoster + "   ") + (f.name.isEmpty() ? "" : "NAME: " + f.name);
+        p.text(String.format(f.text.contTitle, index + 1, contPages.size()), 40f, 64f, 11f, true, black);
+        String who = (f.battleRoster.isEmpty() ? "" : f.text.contRoster + f.battleRoster + "   ") + (f.name.isEmpty() ? "" : f.text.contName + f.name);
         fitted(p, "Continuation header", who, 40f, 79f, 352f, 9f);
         p.line(31.5f, 84f, 400.5f, 84f, 0.5f, black);
         float y = CONT_TOP + CONT_SIZE;
@@ -277,7 +326,8 @@ public final class Dd1380Sheet {
             p.text(line, 40f, y, CONT_SIZE, head, head ? black : INK);
             y += CONT_LEAD;
         }
-        p.text("DD Form 1380, JUN 2014 (Continuation)", 32.6f, 600f, 10.5f, true, black);
+        p.text(f.text.contFooter, 32.6f, 600f, 10.5f, true, black);
+        if (!f.text.unofficial.isEmpty()) p.text(f.text.unofficial, 400.5f - p.textWidth(f.text.unofficial, 5.6f, false), 598.5f, 5.6f, false, FOOT);
         footer(p);
     }
 
@@ -290,7 +340,23 @@ public final class Dd1380Sheet {
         p.text(f.footer, 32f, 619f, size, false, FOOT);
     }
 
-    private void note(Painter p, String s, float x, float baseline) { p.text("(" + s + ")", x, baseline, 6f, false, MARK); }
+    private void note(Painter p, String s, float x, float baseline) {
+        String shown = f.text.chinese() ? s.startsWith("（") ? s : "（" + s + "）" : "(" + s + ")";
+        p.text(shown, x, baseline, 6f, false, MARK);
+    }
+
+    /** The background image name of a side in the form's language. */
+    private String side(String side) { return f.text.chinese() ? f.text.lang + "/" + side : side; }
+
+    /** A place on the form in its language: the zh-TW layout where it differs, else the English one. */
+    private float[] at(String key, float... english) {
+        float[] zh = f.text.chinese() ? ZH_LAYOUT.get(key) : null;
+        return zh != null ? zh : english;
+    }
+
+    private static void tick(Painter p, float[] xy, float size) { tick(p, xy[0], xy[1], size); }
+
+    private void field(Painter p, String name, String value, float[] r) { field(p, name, value, r[0], r[1], r[2], r[3]); }
 
     /** An X filling a check box whose top left is (x, y). */
     private static void tick(Painter p, float x, float y, float size) {
@@ -311,7 +377,7 @@ public final class Dd1380Sheet {
         while (size > MIN && p.textWidth(value, size, false) > width) size -= 0.25f;
         String shown = value;
         if (p.textWidth(value, size, false) > width) {
-            if (measuring) overflow.add(name + ": " + value);
+            if (measuring) overflow.add(f.text.field(name) + f.text.colon + value);
             int n = value.length();
             while (n > 1 && p.textWidth(value.substring(0, n) + "…", size, false) > width) n--;
             shown = value.substring(0, n) + "…";

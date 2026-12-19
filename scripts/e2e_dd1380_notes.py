@@ -12,7 +12,7 @@ from the PDF text layer:
 and lists lines that end more than 12 pt short of the page's widest NOTES line.
 
     python scripts/e2e_dd1380_notes.py [--serial R5CX12QZWLR] [--out build/e2e/dd1380/script]
-        [--cases FILE] [--page letter|a4] [--no-png] [--keep-files]
+        [--cases FILE] [--page letter|a4] [--lang en|zh-TW] [--no-png] [--keep-files]
     python scripts/e2e_dd1380_notes.py --check-pdf FILE.pdf --notes-file NOTES.txt
 
 The phone must be unlocked, with ATAK running and the debug build of the plugin loaded. The script
@@ -248,7 +248,7 @@ def run(a):
             pdf = None
             for fmt in ["pdf"] + ([] if a.no_png else ["png"]):
                 t0 = d.now()
-                d.broadcast(op="dd1380", uid=a.uid, fmt=fmt, page=a.page)
+                d.broadcast(op="dd1380", uid=a.uid, fmt=fmt, page=a.page, lang=a.lang)
                 _, log = d.wait_log(t0, r"dd1380 %s .*file\(s\)|dd1380 failed" % re.escape(a.uid))
                 if any("dd1380 failed" in l for l in log):
                     raise RuntimeError("export failed:\n" + "\n".join(log))
@@ -299,6 +299,7 @@ def main():
     p.add_argument("--uid", default="CASKIT-E2E-DDNOTES")
     p.add_argument("--cases", help="UTF-8 file of notes cases separated by lines of ---")
     p.add_argument("--page", default="letter", choices=["letter", "a4"])
+    p.add_argument("--lang", default="en", choices=["en", "zh-TW"], help="form language")
     p.add_argument("--no-png", action="store_true", help="export PDF only")
     p.add_argument("--keep-files", action="store_true", help="leave the export files on the phone")
     p.add_argument("--check-pdf", help="only check this PDF, with --notes-file")

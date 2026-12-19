@@ -639,6 +639,9 @@
     <string name="dd1380_format">Format</string>
     <string name="dd1380_page">DD1380 page size</string>
     <string name="dd1380_page_note">Page size applies to PDF; images show the card area only.</string>
+    <string name="dd1380_lang">DD1380 form language</string>
+    <string name="dd1380_lang_en">English (official form)</string>
+    <string name="dd1380_lang_zh">Chinese (unofficial translation)</string>
     <string name="dd1380_action">Then</string>
     <string name="dd1380_save">Save</string>
     <string name="dd1380_share">Share</string>
@@ -659,4 +662,6 @@
     <string name="dd1380_settings_note">Page size is shared with the other settings. My LAST 4 fills the FIRST RESPONDER line; it stays on this device and is never in a settings file.</string>
     <string-array name="dd1380_page_entries"><item>Letter</item><item>A4</item></string-array>
     <string-array name="dd1380_page_values"><item>letter</item><item>a4</item></string-array>
+    <string-array name="dd1380_lang_entries"><item>English (official form)</item><item>Chinese (unofficial translation)</item></string-array>
+    <string-array name="dd1380_lang_values" translatable="false"><item>en</item><item>zh-TW</item></string-array>
 </resources>

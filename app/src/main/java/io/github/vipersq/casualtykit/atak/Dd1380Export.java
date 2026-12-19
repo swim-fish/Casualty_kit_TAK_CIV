@@ -37,6 +37,7 @@ import java.util.TimeZone;
 import io.github.vipersq.casualtykit.core.Casualty;
 import io.github.vipersq.casualtykit.core.Dd1380;
 import io.github.vipersq.casualtykit.core.Dd1380Sheet;
+import io.github.vipersq.casualtykit.core.Dd1380Text;
 import io.github.vipersq.casualtykit.core.SettingsFile;
 
 /**
@@ -71,6 +72,9 @@ final class Dd1380Export {
 
     static boolean a4() { return "a4".equals(prefs().getString(SettingsFile.DD1380_PAGE, "letter")); }
     static void setA4(boolean a4) { prefs().edit().putString(SettingsFile.DD1380_PAGE, a4 ? "a4" : "letter").apply(); }
+    /** Form language, "en" (the default, the official form) or "zh-TW"; shared in settings packages. */
+    static String lang() { return Dd1380Text.of(prefs().getString(SettingsFile.DD1380_LANG, Dd1380Text.EN)).lang; }
+    static void setLang(String lang) { prefs().edit().putString(SettingsFile.DD1380_LANG, Dd1380Text.of(lang).lang).apply(); }
     static String myLast4() { return prefs().getString(KEY_MY_LAST4, ""); }
     static void setMyLast4(String v) { prefs().edit().putString(KEY_MY_LAST4, v == null ? "" : v.trim()).apply(); }
     static boolean noticeSeen() { return prefs().getBoolean(KEY_NOTICE, false); }
@@ -87,8 +91,9 @@ final class Dd1380Export {
     }
 
     /** The form for a card, with times as the screens show them (Zulu or local). */
-    static Dd1380.Form form(Casualty c, String last4, boolean newer) {
+    static Dd1380.Form form(Casualty c, String last4, boolean newer, String lang) {
         Dd1380.Options o = new Dd1380.Options();
+        o.lang = lang;
         o.zone = TimeDisplay.zulu() ? TimeZone.getTimeZone("UTC") : TimeZone.getDefault();
         o.last4 = last4 == null ? "" : last4;
         o.responderLast4 = myLast4();
@@ -107,6 +112,10 @@ final class Dd1380Export {
     private static synchronized Bitmap background(Context plugin, String side) {
         Bitmap b = BACKGROUNDS.get(side);
         if (b != null) return b;
+        // About 15 MB a side once decoded: keep one language only.
+        String lang = side.contains("/") ? side.substring(0, side.indexOf('/')) : "";
+        for (String k : new java.util.ArrayList<>(BACKGROUNDS.keySet()))
+            if (!(k.contains("/") ? k.substring(0, k.indexOf('/')) : "").equals(lang)) BACKGROUNDS.remove(k);
         try (InputStream in = plugin.getAssets().open("dd1380/" + side + ".png")) {
             b = BitmapFactory.decodeStream(in);
         } catch (Exception e) {

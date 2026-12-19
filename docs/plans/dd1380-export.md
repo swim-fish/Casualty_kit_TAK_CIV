@@ -120,6 +120,15 @@ lacks stays blank for a hand entry. See the mapping table below.
 - R4.6 Settings: "My last 4" for the FIRST RESPONDER line, optional, empty
   by default; a device preference like the page size, but left out of
   settings packages (it is personal).
+- R4.7 Form language: English (the official form, default) or Chinese (an
+  unofficial zh-TW translation), in the export dialog and in Settings
+  (`casualtykit.dd1380_lang`, shared like the page size). Chinese uses the
+  zh-TW blank form of atak_docs (`docs/dd1380/`), whose Mechanism of
+  Injury and C / A / B treatment rows are laid out anew as on the retail
+  zh-TW card, and writes CasualtyKit's own words (NOTES prefixes,
+  continuation headings, footer) in Chinese. What the user typed, codes and
+  drug names stay as they are. The same card shows the same marks and
+  values in both languages, each in its box on that form (tests).
 
 ### R5 Privacy and safety
 
@@ -232,8 +241,16 @@ position, 9-line data, patient type, editor, revision.
     `FileProviderHelper`; Mission Package through `MissionPackageApi`.
 - `Ui`: button on the card screen, dialog with a front preview, settings card
   (page size, my LAST 4). Work runs on a background thread. Debug op `dd1380`.
-- Settings: `casualtykit.dd1380_page` is in `SettingsFile.KEYS` (shared);
-  `casualtykit.my_last4` is not (personal), checked by a test.
+- Settings: `casualtykit.dd1380_page` and `casualtykit.dd1380_lang` are in
+  `SettingsFile.KEYS` (shared); `casualtykit.my_last4` is not (personal),
+  checked by a test.
+- Form language (R4.7): `Dd1380Text` holds the words in English and zh-TW;
+  `Dd1380Sheet.ZH_LAYOUT` the places that differ on the zh-TW form. The
+  zh-TW backgrounds and `layout.json` under `assets/dd1380/zh-TW/` are made
+  from atak_docs `docs/dd1380/dd1380-zh-TW-blank.pdf` (from
+  `tools/dd1380_zh.py`): 300 dpi, grayscale, clip (24, 42, 408, 608.16),
+  1600 × 2359 like the English ones. A test keeps `ZH_LAYOUT` equal to
+  `layout.json` and checks every box place against the image.
 
 ## Plan
 
@@ -247,6 +264,7 @@ position, 9-line data, patient type, editor, revision.
 | 5 | PNG / JPEG (card area), continuation page | fixture images kept in `docs/img/dd1380/` |
 | 6 | `Dd1380Export`: save, share, Mission Package | all three work on the phone |
 | 7 | UI: button, dialog, preview, settings (page size, my last 4), strings en + zh-TW | used end to end on the phone, both page sizes |
+| 7b | Form language (R4.7): zh-TW form, words, layout, setting, dialog | same card matches in both languages (tests); used on the phone |
 | 8 | User manual page (atak_docs) | built with the other pages |
 | B1 | Batch export (R7): selection, index page, ZIP, progress, parts | 500 cards in one PDF on the phone; list usable meanwhile |
 

@@ -59,14 +59,17 @@ class SettingsFileTest {
     }
 
     @Test
-    void theDd1380PageSizeIsSharedButMyLast4IsNot() {
+    void theDd1380PageSizeAndLanguageAreSharedButMyLast4IsNot() {
         assertTrue(SettingsFile.KEYS.contains(SettingsFile.DD1380_PAGE));
+        assertTrue(SettingsFile.KEYS.contains(SettingsFile.DD1380_LANG));
         assertFalse(SettingsFile.KEYS.contains("casualtykit.my_last4"), "personal, never in a settings file");
         java.util.Map<String, String> m = new java.util.LinkedHashMap<>();
         m.put(SettingsFile.DD1380_PAGE, "a4");
+        m.put(SettingsFile.DD1380_LANG, "zh-TW");
         m.put("casualtykit.my_last4", "1234");
         String file = SettingsFile.write(m);
         assertTrue(file.contains("casualtykit.dd1380_page"));
+        assertTrue(file.contains("casualtykit.dd1380_lang"));
         assertFalse(file.contains("my_last4"));
         assertFalse(file.contains("1234"));
     }

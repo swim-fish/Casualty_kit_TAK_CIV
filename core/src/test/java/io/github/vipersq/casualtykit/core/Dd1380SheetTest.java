@@ -74,9 +74,25 @@ class Dd1380SheetTest {
         return img;
     }
 
-    static Dd1380Sheet sheet(Casualty c) {
+    static Dd1380Sheet sheet(Casualty c) { return sheet(c, Dd1380Text.EN); }
+
+    static Dd1380Sheet sheet(Casualty c, String lang) {
         BufferedImage scratch = new BufferedImage(1, 1, BufferedImage.TYPE_INT_RGB);
-        return new Dd1380Sheet(Dd1380.of(c, Dd1380Test.opts()), new AwtPainter(scratch.createGraphics()));
+        Dd1380.Options o = Dd1380Test.opts();
+        o.lang = lang;
+        return new Dd1380Sheet(Dd1380.of(c, o), new AwtPainter(scratch.createGraphics()));
+    }
+
+    /** Every text the sheet draws on its continuation pages. */
+    static String continuationText(Dd1380Sheet f) {
+        BufferedImage img = new BufferedImage(1, 1, BufferedImage.TYPE_INT_RGB);
+        StringBuilder all = new StringBuilder();
+        Dd1380Sheet.Painter collect = new AwtPainter(img.createGraphics()) {
+            @Override public void text(String s, float x, float baseline, float size, boolean bold, int argb) { all.append(s).append('\n'); }
+            @Override public void background(String side, float x0, float y0, float x1, float y1) {}
+        };
+        for (int i = 2; i < f.pageCount(); i++) f.draw(i, collect);
+        return all.toString();
     }
 
     static Casualty empty() {
@@ -141,6 +157,9 @@ class Dd1380SheetTest {
         assertEquals(2, t.pageCount());
         assertTrue(f.pageCount() > 2, "the full card goes on to a continuation page");
         write("empty", e); write("typical", t); write("full", f);
+        assertTrue(new File(ASSETS, "zh-TW/front.png").isFile(), "zh-TW background images");
+        write("typical-zh", sheet(Dd1380Test.typical(), Dd1380Text.ZH_TW));
+        write("full-zh", sheet(full(), Dd1380Text.ZH_TW));
         File out = new File("build/dd1380");
         ImageIO.write(page(sheet(regions()), 0), "png", new File(out, "regions-front.png"));
         BufferedImage front = page(t, 0);
@@ -160,6 +179,90 @@ class Dd1380SheetTest {
         assertTrue(all.indexOf("Fields cut on the form") >= 0);
         assertTrue(all.indexOf("Allergies: Penicillin, sulfa drugs") >= 0, all.toString());
         assertTrue(all.indexOf("Fluid (all 4):") >= 0);
+    }
+
+    @Test void theChineseContinuationUsesChineseHeadings() {
+        String all = continuationText(sheet(full(), Dd1380Text.ZH_TW));
+        assertTrue(all.contains("表單上被截斷的欄位（全文）："), all);
+        assertTrue(all.contains("藥物過敏：Penicillin, sulfa drugs"), all);
+        assertTrue(all.contains("輸液（全部 4 筆）："), all);
+        assertTrue(all.contains("備註（全部）："), all);
+        assertTrue(all.contains("TCCC 傷患卡－續頁 1／"), all);
+        assertTrue(all.contains("非官方中文翻譯"), all);
+        assertFalse(all.contains("Fields cut on the form"), all);
+    }
+
+    @Test void theChineseLayoutMatchesTheAssetFile() throws Exception {
+        // layout.json comes from atak_docs tools/dd1380_zh.py with the zh-TW background images.
+        String json = new String(java.nio.file.Files.readAllBytes(new File(ASSETS, "zh-TW/layout.json").toPath()), "UTF-8");
+        java.util.regex.Matcher m = java.util.regex.Pattern.compile("\"(\\w+)\":\\s*\\[([-0-9.,\\s]+)\\]").matcher(json);
+        int n = 0;
+        while (m.find()) {
+            String key = m.group(1);
+            String full = json.substring(0, m.start()).contains("\"moi\"") && json.substring(0, m.start()).lastIndexOf("\"moi\"") > json.substring(0, m.start()).lastIndexOf("}") ? "moi." + key : key;
+            float[] want = Dd1380Sheet.ZH_LAYOUT.get(full);
+            assertNotNull(want, full);
+            String[] v = m.group(2).trim().split("\\s*,\\s*");
+            assertEquals(want.length, v.length, full);
+            for (int i = 0; i < v.length; i++) assertEquals(Float.parseFloat(v[i]), want[i], 0.05f, full);
+            n++;
+        }
+        assertEquals(Dd1380Sheet.ZH_LAYOUT.size(), n, "every place in the file and no other");
+    }
+
+    /** What a page draws: lines (ticks and marks) and the values, without the form's own words. */
+    static java.util.List<String> drawn(Dd1380Sheet s, Dd1380.Form f, int page) {
+        BufferedImage img = new BufferedImage(1, 1, BufferedImage.TYPE_INT_RGB);
+        java.util.List<String> out = new java.util.ArrayList<>();
+        s.draw(page, new AwtPainter(img.createGraphics()) {
+            @Override public void line(float x0, float y0, float x1, float y1, float w, int argb) { out.add("line " + argb); }
+            @Override public void text(String t, float x, float baseline, float size, boolean bold, int argb) {
+                // Dates and clock times are written differently (13-DEC-26 1128Z, 2026-12-13 19:28): compared as such.
+                if (argb == Dd1380Sheet.INK && !f.notes.contains(t))
+                    out.add(t.matches("\\d{2}-[A-Z]{3}-\\d{2}|\\d{4}-\\d{2}-\\d{2}") ? "<date>" : t.matches("\\d{4}[ZL]?|\\d{2}:\\d{2}") ? "<time>" : t);
+            }
+            @Override public void background(String side, float x0, float y0, float x1, float y1) {}
+        });
+        java.util.Collections.sort(out);
+        return out;
+    }
+
+    @Test void theSameCardShowsTheSameMarksAndValuesInBothLanguages() {
+        for (Casualty c : new Casualty[] { Dd1380Test.typical(), full(), regions() }) {
+            Dd1380.Options en = Dd1380Test.opts(), zh = Dd1380Test.opts();
+            zh.lang = Dd1380Text.ZH_TW;
+            Dd1380.Form fe = Dd1380.of(c, en), fz = Dd1380.of(c, zh);
+            Dd1380Sheet se = sheet(c, Dd1380Text.EN), sz = sheet(c, Dd1380Text.ZH_TW);
+            assertEquals(se.pageCount(), sz.pageCount(), c.uid);
+            for (int page = 0; page < 2; page++)
+                assertEquals(drawn(se, fe, page), drawn(sz, fz, page), c.uid + " page " + page);
+            assertEquals(fe.notes.size(), fz.notes.size(), c.uid);
+        }
+    }
+
+    @Test void everyChineseCheckBoxPlaceIsABoxOnTheChineseForm() throws Exception {
+        float k = 300f / 72f;
+        BufferedImage front = ImageIO.read(new File(ASSETS, "zh-TW/front.png")), back = ImageIO.read(new File(ASSETS, "zh-TW/back.png"));
+        for (Map.Entry<String, float[]> e : Dd1380Sheet.ZH_LAYOUT.entrySet()) {
+            if (e.getValue().length != 2) continue;
+            BufferedImage img = e.getKey().startsWith("moi.") ? front : back;
+            float x = e.getValue()[0], y = e.getValue()[1];
+            // The frame runs along the top and the left of the box; its inside is blank.
+            assertTrue(dark(img, (x + 4.5f - 24f) * k, (y - 42f) * k), e.getKey() + " top edge");
+            assertTrue(dark(img, (x - 24f) * k, (y + 4.5f - 42f) * k), e.getKey() + " left edge");
+            assertFalse(dark(img, (x + 4.5f - 24f) * k, (y + 4.5f - 42f) * k), e.getKey() + " inside");
+        }
+    }
+
+    /** Any dark pixel within 2 px of (x, y). */
+    static boolean dark(BufferedImage img, float x, float y) {
+        for (int dx = -2; dx <= 2; dx++)
+            for (int dy = -2; dy <= 2; dy++) {
+                int px = Math.round(x) + dx, py = Math.round(y) + dy;
+                if (px < 0 || py < 0 || px >= img.getWidth() || py >= img.getHeight()) continue;
+                if ((img.getRGB(px, py) & 0xFF) < 100) return true;
+            }
+        return false;
     }
 
     @Test void everyBodyRegionHasAPlaceOnTheOfficialFigure() {

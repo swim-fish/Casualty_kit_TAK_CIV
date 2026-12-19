@@ -213,4 +213,39 @@ class Dd1380Test {
         assertEquals("given in field", r.name, "\"in\" is not the IN route");
         assertEquals("500 ml", r.amount); assertEquals("", r.route);
     }
+
+    @Test
+    void aChineseFormWritesItsOwnWordsInChinese() {
+        Dd1380.Options o = opts();
+        o.lang = Dd1380Text.ZH_TW;
+        Casualty c = typical();
+        c.status = Tccc.Status.KIA;
+        Dd1380.Form f = Dd1380.of(c, o);
+        String notes = String.join("\n", f.notes);
+        assertTrue(notes.contains("血型：O+"), notes);
+        assertTrue(notes.contains("狀態：陣亡（軍方）"), notes);
+        assertTrue(notes.contains("傷勢：Laceration Scalp"), notes);
+        assertFalse(notes.contains("Blood type"), notes);
+        assertTrue(f.footer.startsWith("由 CasualtyKit 0.7 依 "), f.footer);
+        assertTrue(f.text.chinese());
+        // Dates as yyyy-MM-dd and times in Taiwan time (UTC+8), whatever zone the options ask for.
+        assertEquals("2026-12-13", f.date);
+        assertEquals("19:28", f.time);
+        assertTrue(f.footer.endsWith("2026-12-13 20:28 臺灣時間"), f.footer);
+        // The user's own words, codes and drug names stay as they are.
+        assertEquals("DOE, JOHN", f.name);
+    }
+
+    @Test
+    void theFormLanguageIsEnglishUnlessChineseIsAsked() {
+        assertFalse(Dd1380Text.of(null).chinese());
+        assertFalse(Dd1380Text.of("en").chinese());
+        assertFalse(Dd1380Text.of("fr").chinese());
+        assertTrue(Dd1380Text.of("zh-TW").chinese());
+        assertEquals("zh-TW", Dd1380Text.of("zh-tw").lang);
+        assertEquals(Tccc.Status.values().length, Dd1380Text.CHINESE.statuses.length);
+        assertEquals(Dd1380.Limb.values().length, Dd1380Text.CHINESE.limbs.length);
+        assertEquals("止痛藥劑量", Dd1380Text.CHINESE.field("Analgesic amount"));
+        assertEquals("Analgesic amount", Dd1380Text.ENGLISH.field("Analgesic amount"));
+    }
 }

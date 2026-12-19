@@ -163,6 +163,8 @@ class CotSchemaTest {
         valid("Settings Preferences", xml);
         example("casualtykit-settings.pref", xml);
         s.put(SettingsFile.LANGUAGE, "zh-TW");
+        s.put(SettingsFile.DD1380_PAGE, "a4");
+        s.put(SettingsFile.DD1380_LANG, "zh-TW");
         valid("Settings Preferences", SettingsFile.write(s));
     }
 

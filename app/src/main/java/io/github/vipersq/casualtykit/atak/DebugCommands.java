@@ -26,7 +26,7 @@ import io.github.vipersq.casualtykit.core.crdt.Card;
  * adb shell am broadcast -a io.github.vipersq.casualtykit.DEBUG --es op open --es uid CASKIT-T1
  * adb shell am broadcast -a io.github.vipersq.casualtykit.DEBUG --es op save --es uid CASKIT-T1 --es blood O+ --ei pulse 118
  * adb shell am broadcast -a io.github.vipersq.casualtykit.DEBUG --es op withdraw --es uid CASKIT-T1
- * adb shell am broadcast -a io.github.vipersq.casualtykit.DEBUG --es op dd1380 --es uid CASKIT-T1 --es fmt pdf|png|jpeg --es page letter|a4 [--es last4 1234]
+ * adb shell am broadcast -a io.github.vipersq.casualtykit.DEBUG --es op dd1380 --es uid CASKIT-T1 --es fmt pdf|png|jpeg --es page letter|a4 [--es lang en|zh-TW] [--es last4 1234]
  * </pre>
  *
  * {@code forget} removes a card from this device only, as Remove data does, to clean up after a test;
@@ -115,6 +115,7 @@ final class DebugCommands extends BroadcastReceiver {
                 final Casualty stored = repo.store.get(uid);
                 if (stored == null) { Log.w(TAG, "no card " + uid); return; }
                 final String fmt = i.getStringExtra("fmt"), page = i.getStringExtra("page"), last4 = i.getStringExtra("last4");
+                final String lang = i.hasExtra("lang") ? i.getStringExtra("lang") : Dd1380Export.lang();
                 final boolean newer = repo.isNewer(uid);
                 new Thread(() -> {
                     try {
@@ -122,10 +123,10 @@ final class DebugCommands extends BroadcastReceiver {
                         Dd1380Export.Format f = "png".equals(fmt) ? Dd1380Export.Format.PNG : "jpeg".equals(fmt) || "jpg".equals(fmt) ? Dd1380Export.Format.JPEG : Dd1380Export.Format.PDF;
                         boolean a4 = page == null ? Dd1380Export.a4() : "a4".equals(page);
                         java.util.List<java.io.File> files = Dd1380Export.write(Dd1380Export.plugin, stored,
-                                Dd1380Export.form(stored, last4, newer), f, a4, Dd1380Export.folder());
+                                Dd1380Export.form(stored, last4, newer, lang), f, a4, Dd1380Export.folder());
                         long ms = android.os.SystemClock.uptimeMillis() - t0;
                         for (java.io.File x : files) Log.i(TAG, "dd1380 wrote " + x + " (" + x.length() + " bytes)");
-                        Log.i(TAG, "dd1380 " + uid + " " + f + (a4 ? " A4" : " Letter") + ": " + files.size() + " file(s) in " + ms + " ms");
+                        Log.i(TAG, "dd1380 " + uid + " " + f + (a4 ? " A4" : " Letter") + " " + lang + ": " + files.size() + " file(s) in " + ms + " ms");
                     } catch (Exception e) { Log.e(TAG, "dd1380 failed", e); }
                 }, "casualtykit-dd1380").start();
                 return;

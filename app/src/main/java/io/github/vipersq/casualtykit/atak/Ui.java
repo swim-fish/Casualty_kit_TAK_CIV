@@ -47,6 +47,7 @@ import io.github.vipersq.casualtykit.core.BodyMap;
 import io.github.vipersq.casualtykit.core.Burns;
 import io.github.vipersq.casualtykit.core.Casualty;
 import io.github.vipersq.casualtykit.core.CotCodec;
+import io.github.vipersq.casualtykit.core.Dd1380Text;
 import io.github.vipersq.casualtykit.core.Injury;
 import io.github.vipersq.casualtykit.core.Nationalities;
 import io.github.vipersq.casualtykit.core.NineLine;
@@ -945,6 +946,7 @@ class Ui {
             case SettingsFile.NATIONALITY: return s(R.string.nationality_default);
             case SettingsFile.TIME: return s(R.string.time_display);
             case SettingsFile.DD1380_PAGE: return s(R.string.dd1380_page);
+            case SettingsFile.DD1380_LANG: return s(R.string.dd1380_lang);
             default: return s(R.string.language);
         }
     }
@@ -960,6 +962,7 @@ class Ui {
         }
         if (SettingsFile.TIME.equals(key)) return "zulu".equals(v) ? s(R.string.time_zulu) : s(R.string.time_local);
         if (SettingsFile.DD1380_PAGE.equals(key)) return "a4".equals(v) ? "A4" : "Letter";
+        if (SettingsFile.DD1380_LANG.equals(key)) return dd1380Langs()[Dd1380Text.of(v).chinese() ? 1 : 0];
         if (SettingsFile.LANGUAGE.equals(key)) {
             int i = java.util.Arrays.asList(Lang.TAGS).indexOf(v);
             String[] names = { s(R.string.language_follow), s(R.string.language_en), s(R.string.language_zh_tw) };
@@ -1059,6 +1062,7 @@ class Ui {
         pageNote.setText(s(R.string.dd1380_page_note));
         pageNote.setTextSize(11);
         l.addView(pageNote);
+        final RadioGroup lang = radios(dc, l, s(R.string.dd1380_lang), dd1380Langs(), Dd1380Text.ZH_TW.equals(Dd1380Export.lang()) ? 1 : 0);
         final RadioGroup action = radios(dc, l, s(R.string.dd1380_action),
                 new String[] { s(R.string.dd1380_save), s(R.string.dd1380_share), s(R.string.dd1380_send) }, Dd1380Export.lastAction());
 
@@ -1082,12 +1086,20 @@ class Ui {
         preview.setBackgroundColor(0xFFFFFFFF);
         l.addView(preview, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
         final boolean newer = repo.isNewer(c.uid);
-        new Thread(() -> {
-            try {
-                android.graphics.Bitmap b = Dd1380Export.bitmap(ctx, Dd1380Export.sheet(ctx, Dd1380Export.form(c, "", newer)), 0, 110f);
-                root.post(() -> preview.setImageBitmap(b));
-            } catch (Exception e) { Log.e("CasualtyKit", "DD1380 preview failed", e); }
-        }, "casualtykit-dd1380-preview").start();
+        // Drawn again when the language changes; only the latest drawing is shown.
+        final int[] shown = { 0 };
+        final Runnable drawPreview = () -> {
+            final int n = ++shown[0];
+            final String lg = checked(lang) == 1 ? Dd1380Text.ZH_TW : Dd1380Text.EN;
+            new Thread(() -> {
+                try {
+                    android.graphics.Bitmap b = Dd1380Export.bitmap(ctx, Dd1380Export.sheet(ctx, Dd1380Export.form(c, "", newer, lg)), 0, 110f);
+                    root.post(() -> { if (n == shown[0]) preview.setImageBitmap(b); });
+                } catch (Exception e) { Log.e("CasualtyKit", "DD1380 preview failed", e); }
+            }, "casualtykit-dd1380-preview").start();
+        };
+        drawPreview.run();
+        lang.setOnCheckedChangeListener((g, id) -> drawPreview.run());
 
         ScrollView sv = new ScrollView(dc);
         sv.addView(l);
@@ -1098,13 +1110,15 @@ class Ui {
                     if (!l4v.isEmpty() && !l4v.matches("\\d{4}")) { toast(s(R.string.dd1380_last4_invalid)); return; }
                     final int fi = checked(fmt), ai = checked(action);
                     final boolean a4 = checked(page) == 1;
+                    final String lg = checked(lang) == 1 ? Dd1380Text.ZH_TW : Dd1380Text.EN;
                     Dd1380Export.setLast(fi, ai);
                     Dd1380Export.setA4(a4);
+                    Dd1380Export.setLang(lg);
                     final Dd1380Export.Format f = Dd1380Export.Format.values()[fi];
                     toast(s(R.string.dd1380_working));
                     new Thread(() -> {
                         try {
-                            final List<File> files = Dd1380Export.write(ctx, c, Dd1380Export.form(c, l4v, newer), f, a4, Dd1380Export.folder());
+                            final List<File> files = Dd1380Export.write(ctx, c, Dd1380Export.form(c, l4v, newer, lg), f, a4, Dd1380Export.folder());
                             root.post(() -> dd1380Done(c, files, f, ai));
                         } catch (Exception e) {
                             Log.e("CasualtyKit", "DD1380 export failed", e);
@@ -1117,6 +1131,9 @@ class Ui {
         last4.setSingleLine(true);
         dlg.show();
     }
+
+    /** The DD1380 form languages in picker order: English, then zh-TW. */
+    private String[] dd1380Langs() { return new String[] { s(R.string.dd1380_lang_en), s(R.string.dd1380_lang_zh) }; }
 
     /**
      * The keyboard's Done key does what the dialog's OK button does, as the keyboard can cover the
@@ -1401,6 +1418,8 @@ class Ui {
         LinearLayout dd = card(s(R.string.dd1380_title));
         // Both change in place, so the screen keeps where it was scrolled to.
         dd.addView(picker(s(R.string.dd1380_page), new String[] { "Letter", "A4" }, Dd1380Export.a4() ? 1 : 0, i -> Dd1380Export.setA4(i == 1)));
+        dd.addView(picker(s(R.string.dd1380_lang), dd1380Langs(), Dd1380Text.ZH_TW.equals(Dd1380Export.lang()) ? 1 : 0,
+                i -> Dd1380Export.setLang(i == 1 ? Dd1380Text.ZH_TW : Dd1380Text.EN)));
         String mine = Dd1380Export.myLast4();
         final TextView mineView = text(s(R.string.dd1380_my_last4_value, mine.isEmpty() ? s(R.string.share_empty) : mine), 15, true, Style.TEXT);
         dd.addView(mineView);
