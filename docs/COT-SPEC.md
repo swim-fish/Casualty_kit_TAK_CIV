@@ -139,6 +139,12 @@ What every device shows:
   (ACTIVE, then EVAC_REQUESTED, then the rest).
 - Precedence: the most urgent of the assessments in force.
 - Burn of a region: the latest assessment in force. `tbsa`: the latest in force; empty means none.
+- A corrected time: a `vitals` or `tx` record whose `over` names another is a correction of it
+  and replaces it. When two devices corrected the same record without sight of each other, only
+  the correction written last (the latest `t` of the `void` with `reason="retime"` the same device
+  wrote with it, else its own `t`; then the greater id) is shown, on every device; the
+  other is not shown and makes no conflict. Decided 2026-12-19: corrections of one record at the
+  same time are rare, and the original time stays visible on the record.
 
 Editing: an edit made from a screen replaces what that screen showed. A field write removes only the
 values the screen had; an assessment names in `over` only the assessments the screen had in force.
@@ -149,6 +155,33 @@ and every merge that brings one in. When a `__casualtykit`-only event from an ea
 supersedes the card by the rule above, what it holds that the card does not is added as records
 without a dot, and `rev0` is raised to its `rev` plus one, so that version accepts the card back.
 Nothing is removed for such an event: it cannot say what it deleted.
+
+## Card digest (catching up)
+
+Devices with the plugin exchange a digest of their merged cards so that one that missed events
+can catch up (`docs/adr/0002-catch-up-on-missed-cards.md`). Earlier versions and devices without
+the plugin ignore it; it is never kept on the map.
+
+```xml
+<event version="2.0" uid="CASKIT-DIGEST-ANDROID-0000000000000001" type="t-x-caskit-digest" how="m-g"
+       time="…" start="…" stale="… 60 s later …">
+  <point lat="0" lon="0" hae="9999999" ce="9999999" le="9999999"/>
+  <detail><__casualtykit_digest v="1" n="16" h="0000966000…"/></detail>
+</event>
+```
+
+- `uid` is `CASKIT-DIGEST-` and the sender's device uid, characters other than `A-Za-z0-9._-`
+  replaced by `_`.
+- `n`: the number of buckets, a power of two from 16 to 1024, about 8 cards per bucket.
+- `h`: `n` hashes of 16 bits, 4 hex digits each, so `4·n` digits.
+- `H(s)` is the first 4 bytes of SHA-256 over the UTF-8 of `s`, big-endian. A card's state is
+  `H(uid + "\n" + canonical card)`. A card goes to bucket `H(uid) mod n`. A bucket's value is the
+  32-bit wrapping sum of `H(uid + "#" + state)` (state as a signed decimal) over its cards,
+  folded to 16 bits as `(sum ^ (sum >>> 16)) & 0xffff`.
+- Only merged cards (`__casualtykit_crdt`) take part, withdrawn ones included.
+- A device that receives a digest compares it bucket by bucket with its own over the same `n`,
+  and sends again the cards in the buckets that differ, at most 4 a second after up to 3 s; a
+  copy that arrives meanwhile and holds everything it holds cancels that card's answer.
 
 ## 9-line request
 

@@ -3,7 +3,7 @@
 
 #show: userguide.with(
    plugin-name: "CasualtyKit",
-   plugin-version: "0.6",
+   plugin-version: "0.7",
    platform: "ATAK",
    platform-version: "5.8.0",
 )
@@ -13,7 +13,7 @@
 #toolbox.side-by-side(columns: (.75fr, 9fr))[
 #image("plugin_icon.png", width: 70%)
 ][
-CasualtyKit records casualties on a digital TCCC card (DD Form 1380), shares each card with the team as a map marker, and builds a 9-line MEDEVAC request from the selected cards.
+CasualtyKit records casualties on a digital TCCC card (DD Form 1380), shares each card with the team as a map marker, and builds a 9-line MEDEVAC request from the selected cards. Cards edited on several devices are merged, a casualty can be handed over to another team, and a card can be exported as a filled DD Form 1380.
 
 This software is unvalidated and is not a medical device. Vital-sign alert limits are placeholders and must be reviewed by a medical lead before use.
 ]
@@ -22,35 +22,112 @@ This software is unvalidated and is not a medical device. Vital-sign alert limit
 #tak-slide[
   = Casualty list
 
-Select the CasualtyKit toolbar button to open the list. Casualties are sorted by evacuation precedence, then by time of injury. The coloured bar shows precedence: red urgent, amber priority, green routine.
-
-The boxes at the top count open casualties per precedence, A to E.
-
-*Filter*, at the right of the title, opens a choice of *All*, *Red A/B*, *Amber C* or *Green D/E* to show only casualties of that colour, and *Hide evac requested*, *Hide evacuated* and *Hide deceased (black)* to hide casualties with that status, each on its own. Deceased casualties are listed last under their own heading and counted in the title; while they are hidden, a line under the list says how many and shows them again when tapped. *Show all* clears the filter; the button reads *Filter on* while one is set. When a filter is on, the list ends with how many of the total are shown. Filters only change the screen and are kept on the device.
+Select the CasualtyKit toolbar button to open the list. Casualties are sorted by evacuation precedence, then by time of injury. The coloured bar shows precedence: red urgent, amber priority, green routine. A card that has values to confirm is marked *TO CONFIRM*, and a casualty handed over shows the receiving team.
 
 - *At my position* creates a card at the device location.
 - *At map centre* creates a card at the centre of the map view.
-- Select a casualty to open the card. Each row shows the latest vitals, time since injury and how long a tourniquet has been on.
+- Select a casualty to open the card. Each row shows the latest vitals, time since injury (or *Time of injury unknown*) and how long a tourniquet has been on.
+
+The search field above the list narrows it as you type, on roster no., name, unit, incident, handed-over team and uid; every word must match. The boxes at the top count open casualties per precedence, A to E, and follow the search and the filter. Tap a letter to list only that precedence; tap it again to list all.
+]
+
+#tak-slide[
+  = Filter and map
+
+*Filter*, at the right of the title, opens a choice of *All*, *Red A/B*, *Amber C* or *Green D/E* to show only casualties of that colour, and *Hide evac requested*, *Hide evacuated*, *Hide deceased (black)*, *Hide all handed over* and *Hide only those I handed over* to hide casualties with that status, each on its own. Deceased casualties are listed last under their own heading and counted in the title; hidden deceased and handed-over casualties are counted on a line under the list that shows them again when tapped. *Show all* clears the filter; the button reads *Filter on* while one is set. When a filter is on, the list ends with how many of the total are shown. Filters are kept on the device.
+
+*Map* on the list chooses which markers the map shows: *All cards*, *Cards the list shows* (filter, search and the A to E letter) or *Only the card open on screen* (otherwise as the list). Hidden cards stay on the device and still take in edits from the team; only their markers are hidden.
+
+Markers of stored cards are put back on the map a few seconds after ATAK restarts, as ATAK itself keeps none that came over the network. Withdrawn cards are not put back.
 ]
 
 #tak-slide[
   = TCCC card
 
-The card holds identity, evacuation precedence, mechanism and time of injury, injuries, vital signs, treatments grouped by MARCH, and notes.
+The card holds identity and sex (M, F or not known, beside the roster number), evacuation precedence, mechanism and time of injury, injuries, vital signs, treatments grouped by MARCH, handover and notes. A muted line under the header shows who last edited the card and when. A card without a nationality shows the default nationality from the settings.
 
 - *Injuries*: tap the front or back body figure where the casualty is injured, then choose the type. Each injury gets a numbered marker.
 - *Burns*: switch the injury card from *All injuries* to *Burns*. Burned regions are shaded by depth and labelled with their share of the body. Tap a region (or a burn in the list), then set the area (whole, 1/2, 1/4 or a percent of the whole body) and, if known, the depth. Tapping the region again edits the burn. The card shows the burned area as % TBSA using adult values; superficial burns are not counted, burns without a depth are. *Burned area (TBSA)* takes a total estimated directly, for example by the palm method, and *Use sum* goes back to the marked burns.
-- *Treatments*: the quick-add buttons record a common treatment at the current time. A tourniquet shows how long it has been on.
+- *Vitals*: each field shows its abbreviation and unit: HR and RR per minute, SBP and DBP in mmHg, SpO2 in %.
+- *Treatments*: the quick-add buttons record a common treatment at the time shown above them. A tourniquet shows how long it has been on.
+
+Each wound, burn, set of vitals and treatment ends with the callsign of whoever wrote it. A record removed from the card stays on it struck through, with who removed it and when; it is in no report.
+]
+
+#tak-slide[
+  = Card buttons and map icons
 
 - *Save + Send* stores the card, updates the marker and sends it to the team.
 - *Save only* stores the card on this device.
 - *MIST report* shows the MIST text for voice or chat.
 - *Show on map* pans to the marker.
-- *Delete card from this device* removes the card and marker locally; other devices keep theirs.
+- *Export DD1380...* makes a filled DD Form 1380 from the card (see DD Form 1380 export).
+- *Withdraw card* removes the card for everyone: every device with this version takes it off the list and the map, and an old copy sent later does not bring it back. This cannot be undone. Earlier versions and devices without the plugin do not see the withdrawal.
 
-When two devices edit the same card, the most recent edit is kept on every device.
+Dragging a casualty marker on the map is taken as the casualty's new position and sent at once, without a save.
 
 On the map each casualty has a round icon. Its colour is the evacuation precedence and its symbol is the status: a cross while on scene, an arrow once evacuation is requested or completed, a tick for returned to duty, and a black badge for KIA (military) or deceased (civilian).
+]
+
+#tak-slide[
+  = Times and timeline
+
+The *Time display* setting decides whether times on the card are shown in *Local time* (the default) or *Zulu time*; this covers vitals, treatments and the time of injury. MIST, 9-line and the data sent to other devices always carry Zulu time.
+
+- *Entering at an earlier time*: the vitals dialog, the treatments card (also for quick add) and the time of injury can be set to an earlier time with *Time...*. The picker shows how long ago the time is. Times later than now are refused.
+- *Correcting a time*: on the card, tap the time of a vitals or treatment row to change it. The record keeps its author and shows the original time and who corrected it (*Time corrected from ... by ...*). If two devices correct the same record at the same time, the correction written last is kept.
+- A card without a time of injury says the time is unknown instead of showing an age.
+
+*Timeline*: the two buttons under the card title, *Card* and *Timeline*, switch between the card and the casualty's course: injury, vitals with alerts, treatments, injuries recorded, assessments and handovers, oldest first, each with the time since injury and who recorded it. Corrected times are marked. The timeline includes changes not saved yet; switch back to the card to edit or save.
+]
+
+#tak-slide[
+  = Handover
+
+The *Handover* section of a card hands the casualty over to another team. Select *Hand over to another team*, enter the receiving team or callsign and, optionally, a place.
+
+- *Choose* beside the team and the place opens a list with a search field: the teams or places from the settings, those used recently and, for the team, the devices online (ATAK contacts).
+- The dialog lists the handovers in force; the new handover replaces them all, including one that arrived while the card was open.
+
+A handover is sent at once to every device with this version. The list shows the team, and the card keeps the chain of handovers with who made each. If two teams take the casualty over at the same time, both stay on the card, marked to confirm, until it is handed over again. Earlier versions and devices without the plugin do not see handovers, and handovers are in no report.
+]
+
+#tak-slide[
+  = Sync and conflicts
+
+Cards are merged, not replaced. Vitals, treatments and injuries added on different devices are all kept, and a save changes only what the screen changed: an update that arrived while the card was open stays. What is newer is decided by which device had seen what, not by the device clocks.
+
+When a field, the status or the precedence is changed on two devices at once, both values are kept. The list marks the card *TO CONFIRM*, and the card lists the fields changed at the same time with one button per value. Tap the value to keep, or change the field; saving settles it. A field you neither pick nor change stays to confirm, and an unrelated edit does not choose a side. Until then every device shows the same value: the later one, and for precedence the more urgent.
+
+When the open card is changed on another device, an amber bar reads *This card was updated*. *Reload* shows the new data and keeps your unsaved changes and picks.
+
+A card from an earlier version stays as it is until it is edited here; its edits are still taken over. *Settings* can update such cards to the new format (see Settings).
+]
+
+#tak-slide[
+  = Missed cards
+
+A card saved and sent while the TAK Server link is down is sent again when the link comes back, also after an ATAK restart. Every card this device sent from 10 minutes before the drop is sent again; edits stored with *Save only* are not part of this resend.
+
+TAK Server does not replay what a device missed while it was away, so devices exchange a small summary of their cards. A device that holds something another lacks sends those cards again, a few a second. This happens when a server link comes up, at start, on a timer set in the settings (*Catch up*), and when *Catch up with online devices* is selected in the settings. Earlier versions and devices without the plugin ignore it; nothing is drawn on the map.
+
+A card removed from this device only (*Remove data* in the settings) comes back at the next catch-up from any online device that still holds it. To remove a card for everyone, withdraw it.
+]
+
+#tak-slide[
+  = DD Form 1380 export
+#toolbox.side-by-side(columns: (6fr, 2.2fr))[
+*Export DD1380...* on the card exports the card as a filled DD Form 1380 (TCCC Card, JUN 2014). It uses what the screen shows, unsaved changes included, and does not change or send the card.
+
+- *Format*: PDF on Letter or A4 (front, back and continuation pages), or PNG or JPEG of the card area, one file per side. What does not fit on the form is marked "see continuation" and listed in full on a continuation page.
+- *DD1380 form language*: *English (official form)* or *Chinese (unofficial translation)*, laid out like the retail zh-TW card, with dates as yyyy-MM-dd and times in Taiwan time. What was typed, codes and drug names are not translated.
+- *Casualty LAST 4 (optional)*: taken from a Battle Roster \# such as JD1234, or typed here for this file only; never saved or sent. *My LAST 4* from the settings fills FIRST RESPONDER.
+- *Then*: *Save* writes to `atak/export/dd1380/` and offers to open the file; *Share* uses Android sharing; *Send (Mission Package)* sends it to the contacts chosen.
+
+Service is derived from nationality and country, for example TW CIV or TW MIL. Blood type, status and a withdrawn card are written in NOTES. Files are not encrypted: share them only with people who treat or evacuate the casualty, and delete them when no longer needed.
+][
+#image("dd1380-typical-front.png", height: 10cm)
+]
 ]
 
 #tak-slide[
@@ -58,7 +135,7 @@ On the map each casualty has a round icon. Its colour is the evacuation preceden
 
 Select *9-line MEDEVAC request*, tick the casualties to evacuate, and complete lines 1, 2, 4, 6, 7 and 9. Lines 3, 5 and 8 are filled in from the cards.
 
-*Review and send* shows the full request before it is sent. The request uses the standard CASEVAC format, so devices without the plugin open it in the built-in tool. Selected casualties are marked as evacuation requested.
+*Review and send* shows the full request before it is sent. The request uses the standard CASEVAC format, so devices without the plugin open it in the built-in tool. Selected casualties are marked as evacuation requested, unless a card is already further along or a person set its status at the same time. Vitals or treatments added while the 9-line screen was open are kept.
 
 The default title is `MED.<day>.<time>`, as in the built-in tool. At most nine ZMIST entries are sent; the rest are named in the remarks.
 ]
@@ -85,7 +162,34 @@ Select *Overview* at the bottom of the list. Each incident has a box with its nu
 
 The *Current incident* (a disaster, an exercise or a mission) is shown beside *Filter* at the top of the list, and under *Settings*. Select it to type a name or pick one of the incidents on cards already received. New cards take it, and a card keeps its incident afterwards. The list shows the current incident; under *Filter* choose *All incidents* to see every card. Cards from another incident are tagged with its name, and cards without an incident are always shown. Every device still receives every card: the incident is a label, not access control.
 
-*Remove data* deletes the cards of the current incident, or all cards, from this device only. 9-line requests and other devices keep theirs.
+- *Handover teams* and *Handover places*: the lists offered by *Choose* when handing over. *Edit list* adds, removes and reorders them.
+- *Default nationality*: new cards start with it.
+- *Time display*: *Local time* or *Zulu time*.
+- *DD1380 page size* (Letter or A4) and *DD1380 form language*: the defaults for the export. *My LAST 4 (first responder)* fills FIRST RESPONDER; it stays on this device and is never in a settings file.
+- *Missed cards*: *Catch up* sets how often the device catches up with the online devices: *Fast (every 5 min)*, *Default (every 15 min)*, *Slow (every 60 min)* or *Off (only when the link comes back)*. *Catch up with online devices* does it now.
+- *Language*: follow ATAK, English or Chinese (Taiwan). The same choice is under ATAK Settings > Tool Preferences > CasualtyKit. The text on cards and in the data sent to other devices stays in English.
+]
 
-*Settings* sets the language: follow ATAK, English or Chinese (Taiwan). The same choice is under ATAK Settings > Tool Preferences > CasualtyKit. The text on cards and in the data sent to other devices stays in English.
+#tak-slide[
+  = Sharing settings
+
+*Share settings* passes the team settings between devices: the current incident, the handover lists, default nationality, time display, DD1380 page size and form language, the catch-up interval and, if ticked, the language.
+
+- *Export...* saves them as a `.pref` file in `atak/config/prefs` (also listed by ATAK Settings > Load preferences) or as a `.dpk` data package in `atak/export` (for ATAK Import Manager).
+- *Send to team members...* sends them as a data package to the receivers chosen. A receiving ATAK applies the settings on its own, without asking.
+- *Import...* reads a `.pref`, `.dpk` or `.zip` file from `atak/config/prefs`, `atak/export` or Download, shows each change, and applies only the ticked ones. A list in a file replaces the whole list. Other ATAK settings in the file are ignored.
+
+Screens that are open redraw when a setting changes from outside, for example by an import or from a team member.
+]
+
+#tak-slide[
+  = Data on the device
+
+Cards are kept in a database, `atak/tools/casualtykit/cards.sqlite`. On the first start of this version, the card files of the earlier version are copied in, checked, and moved to `migrated/` as a backup. Cards load in the background; the list shows *Loading stored casualties...* meanwhile. Unless ATAK is set up with an encrypting provider, the data is not encrypted.
+
+*Old-format cards* counts the cards on this device that come from an earlier version, which are replaced whole when they change. *Update* turns them into cards that merge. Only this device changes and nothing is sent.
+
+*Remove data* removes the cards of the current incident, or all cards, from this device only. 9-line requests and other devices keep theirs, and a removed card comes back when another device sends it again or answers a catch-up.
+
+*Remove all card data* removes every card on this device, the withdrawn cards that keep old copies from coming back, the send log, the card database and the `migrated/` backup. It asks twice. Nothing is sent, and other devices keep their copies.
 ]

@@ -1,6 +1,6 @@
 # Changelog
 
-## 0.7 (2026-12-13)
+## 0.7 (not released yet)
 
 ### Sync
 
@@ -48,18 +48,110 @@
   author, and removing it on either side removes it.
 - A card from a version newer than this one is stored as it came, so it is still left alone after
   ATAK restarts and the settings do not offer to update it.
+- A card saved while the TAK Server link is down is sent again when the link comes back: every
+  card this device sent from 10 minutes before the drop is sent again, also after an ATAK restart.
+  Save-only edits are not sent.
+- Catching up on missed cards: TAK Server does not replay what a device missed while it was away,
+  so devices now exchange a small digest of their cards (a new `t-x-caskit-digest` event, see
+  `docs/adr/0002-catch-up-on-missed-cards.md`). A device that holds something the other lacks
+  sends those cards again, at most 4 a second. A digest goes out when a server link comes up, at
+  start, from the Settings button "Catch up with online devices", and on a timer while a link is
+  up. Earlier versions and devices without the plugin ignore it and draw nothing on the map.
+- A device that holds more than a sender answers after a short random wait, and only if no other
+  copy that holds everything arrived meanwhile, so one old copy no longer draws an answer from
+  every device.
+- A conflict is settled only for the fields the user changed or picked: the card shows one button
+  per value, and an unrelated edit no longer chooses a side.
+- When the open card changes on another device, an amber bar offers to reload it; unsaved edits
+  and picks stay.
+- A marker moved by an event that changes only its point (a device without the plugin) is taken
+  as a move. A drag on this device is sent at once.
+- A withdrawn card's marker that an old copy brings back is removed again.
+- A received card is read once, not once per map event.
 - Not done: an edit made to the remarks on a device without the plugin is not kept.
+
+### Casualty card
+
+- Sex (M, F or not known), beside the roster number. Synced, and written as an optional `sex`
+  attribute in the old format; versions without it keep a recorded sex.
+- The time of a vitals or treatment record can be corrected. The record keeps its author and shows
+  the original time and who corrected it. When two devices correct the same record at the same
+  time, the correction written last is kept. New records, quick add and the time of injury can be
+  entered at an earlier time; future times are refused.
+- Timeline: two buttons under the card title switch between the card and the casualty's course,
+  oldest first, with the time since injury and who recorded each step. Unsaved edits show.
+- Vitals fields show their abbreviation and unit (HR /min, SBP mmHg, SpO2 %).
+- A muted line under the header shows who last edited the card and when.
+- A card without a time of injury says the time is unknown instead of an age from 1970.
+- A card without a nationality shows the default nationality setting instead of US military.
+- Handover: Choose buttons beside the team and place pick from lists kept in Settings, recently
+  used values and, for the team, online ATAK contacts; the choosers have a search field. The
+  handover dialog lists the handovers in force, and a new handover replaces them all.
+- A card with many records (100 vitals, 40 treatments, 30 wounds) opens in about 0.15 s instead
+  of 0.5 s.
+
+### DD Form 1380
+
+- EXPORT DD1380… on the card exports the card as a filled DD Form 1380 (TCCC Card, JUN 2014):
+  PDF on Letter or A4, or PNG or JPEG of the card area, front and back, with continuation pages
+  for what does not fit. Save writes to `atak/export/dd1380/`; Share uses Android sharing; Send
+  makes a Mission Package for the chosen contacts. The export uses what the screen shows, unsaved
+  edits included, and changes or sends no card.
+- Form language: English (the official form) or Chinese (an unofficial zh-TW translation laid
+  out like the retail zh-TW card, with dates as yyyy-MM-dd and times in Taiwan time). What was
+  typed, codes and drug names are not translated.
+- LAST 4 comes from a Battle Roster # such as JD1234, or is typed at export and not kept. My
+  LAST 4 (Settings) fills FIRST RESPONDER and stays on this device.
+- Service is derived from nationality and country, for example TW CIV and TW MIL; blood type,
+  status and a withdrawn card are written in NOTES.
+
+### List and map
+
+- A search field narrows the list as you type, on roster no., name, unit, incident, handed-over
+  team and uid. The A to E counts follow it; tapping a letter lists only that precedence.
+- Filter switches hide casualties handed over, or only those handed over from this device.
+- MAP on the list chooses which markers the map shows: all cards, the cards the list shows, or
+  only the open card. Hidden cards still merge edits.
+- Markers of stored cards are put back on the map after an ATAK restart; ATAK keeps none that
+  came over the network.
+- The list, overview and settings redraw when a setting changes from outside, and the list
+  redraws when a card is withdrawn or removed elsewhere.
+
+### Storage and scale
+
+- Cards are kept in a SQLite database, `tools/casualtykit/cards.sqlite`, instead of one file
+  each. On the first start the files are copied in, checked, and moved to `migrated/` as a
+  backup. Cards load in the background, the list is filled from stored summaries, and only the
+  cards used last are held whole. With 10,000 cards on a phone: start-up 0.5–0.7 s, list open
+  about 35 ms, search under 40 ms a key.
+- Settings > Remove data > Remove all card data removes every card, the send log, the database
+  and `migrated/` after two confirmations. Nothing is sent.
+- Removing many cards and their markers runs in batches.
+- See `docs/adr/0001-scale-card-store-and-list.md` and `docs/testing/large-data-test-plan.md`.
 
 ### Settings
 
 - Time display: Local time (the default) or Zulu time. Vitals, treatments and the time of injury on
   the card follow it; until now the time of injury was local and the rest Zulu. MIST, 9-line and
   CoT always carry Zulu time.
+- Handover team and place lists: add, remove and reorder.
+- Share settings: export the current incident, handover lists, default nationality, time display,
+  DD1380 page size and form language, catch-up interval and (optionally) language as a `.pref` in
+  `atak/config/prefs` or a `.dpk` in `atak/export`, send them as a data package, and import them
+  from `.pref`, `.dpk` or `.zip`. Import shows each change and applies only the ticked ones.
+- DD1380: default page size, form language and My LAST 4.
+- Catch up (「補齊頻率」): Fast (5 min), Default (15 min), Slow (60 min) or Off (only when the
+  link comes back).
 
 ### Testing
 
 - Debug builds take edit commands from adb (`DebugCommands`), and `tools/sync-e2e` runs sync
   scenarios between an emulator and a second sender through a TAK Server.
+- XML schemas for every CoT event, the settings file and the data package (`docs/cot-schema`),
+  kept in step with the code by `CotSchemaTest`.
+- Communication and large-data test plans with their results (`docs/testing`).
+- `scripts/e2e_dd1380_notes.py` checks DD1380 NOTES wrapping on a device.
+- A build with uncommitted changes shows `<commit>+` in its version name.
 
 ## 0.6.1 (2026-12-12)
 

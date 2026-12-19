@@ -122,6 +122,9 @@ reply.
   in `Feature.getTraits`). Java heap was 185/192 MB before the last two
   cards arrived. Cause not isolated; heap growth per received card or map
   item is the first guess.
+  *Closed (2026-12-16): the list rebuilt itself for every received card; redraws
+  are now throttled (84e36d2), and ADR 0001 removed the per-card cost. See
+  "LD1 fix and retest".*
 - **LD2 Markers vanish after ATAK restart** for cards received over the
   network; only cards A saves or resends come back. At S3 the S1/S2
   markers were already gone before the restart. The plugin's CoT carries
@@ -265,11 +268,13 @@ Not closed by these runs:
   (phone2, up to 20/s) never reached the phone. ATAK raised no
   `item_added` for them, so they were lost before the plugin: the server's
   queue to the phone, the `adb reverse` link or ATAK's CoT intake. Resent
-  at 5/s, all arrived. This is the same gap as LD5: nothing fetches what was
-  missed.
+  at 5/s, all arrived. This is the same gap as LD5: nothing fetched what was
+  missed. *Since ADR 0002 the next digest exchange fetches them; the
+  2026-12-19 phone run lost none at 15/s, so the repair is not yet seen on a
+  real loss.*
 - **LD4** on the phone: the heavy card opens in 465–515 ms in both builds
   (under the 3 s bound) and skips about 55 frames on most opens. The cost
-  is the card screen, not storage; it stays open.
+  is the card screen, not storage. *Closed 2026-12-19 (459d211).*
 - The emulator was not rerun; its numbers above stay as recorded.
 
 ## LD4 and LD5 on the physical phone (2026-12-19)

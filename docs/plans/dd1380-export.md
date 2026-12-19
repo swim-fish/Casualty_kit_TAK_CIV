@@ -1,6 +1,7 @@
 # DD Form 1380 export: requirements and plan
 
-Status: decided for implementation (2026-12-18). Nothing is implemented yet.
+Status: steps 0–8 done (2026-12-19), including the zh-TW form (7b); phase B
+(batch export, B1) not started.
 Decisions are in "Decisions" at the end.
 
 ## Goal
@@ -254,19 +255,19 @@ position, 9-line data, patient type, editor, revision.
 
 ## Plan
 
-| Step | Work | Done when |
-|---|---|---|
-| 0 | Decide Q1–Q6 with the user | done (Decisions) |
-| 1 | New card field `sex` (R8): card, CRDT, CoT, XSD, spec, editor UI | core tests and XSD test pass; 0.6.1 round trip keeps it (phone or emulator) |
-| 2 | `Dd1380` mapping in core + tests | tests pass for the 3 fixtures |
-| 3 | Injury marks on the official figure (`Dd1380Figure`); no shared drawer needed | marks land on the same body part as on the card screen |
-| 4 | `Dd1380Sheet` + Android painter + PDF (Letter, A4) | fixture PDFs match the official layout by eye |
-| 5 | PNG / JPEG (card area), continuation page | fixture images kept in `docs/img/dd1380/` |
-| 6 | `Dd1380Export`: save, share, Mission Package | all three work on the phone |
-| 7 | UI: button, dialog, preview, settings (page size, my last 4), strings en + zh-TW | used end to end on the phone, both page sizes |
-| 7b | Form language (R4.7): zh-TW form, words, layout, setting, dialog | same card matches in both languages (tests); used on the phone |
-| 8 | User manual page (atak_docs) | built with the other pages |
-| B1 | Batch export (R7): selection, index page, ZIP, progress, parts | 500 cards in one PDF on the phone; list usable meanwhile |
+| Step | Work | Done when | State |
+|---|---|---|---|
+| 0 | Decide Q1–Q6 with the user | Decisions recorded | done |
+| 1 | New card field `sex` (R8): card, CRDT, CoT, XSD, spec, editor UI | core tests and XSD test pass; 0.6.1 round trip keeps it (phone or emulator) | done (1797b5b) |
+| 2 | `Dd1380` mapping in core + tests | tests pass for the 3 fixtures | done (eb7334e) |
+| 3 | Injury marks on the official figure (`Dd1380Figure`); no shared drawer needed | marks land on the same body part as on the card screen | done (2d0971c) |
+| 4 | `Dd1380Sheet` + Android painter + PDF (Letter, A4) | fixture PDFs match the official layout by eye | done (2d0971c) |
+| 5 | PNG / JPEG (card area), continuation page | fixture images kept in `docs/img/dd1380/` | done (2d0971c) |
+| 6 | `Dd1380Export`: save, share, Mission Package | all three work on the phone | done (2d0971c) |
+| 7 | UI: button, dialog, preview, settings (page size, my last 4), strings en + zh-TW | used end to end on the phone, both page sizes | done (2d0971c) |
+| 7b | Form language (R4.7): zh-TW form, words, layout, setting, dialog | same card matches in both languages (tests); used on the phone | done (184c392) |
+| 8 | User manual page (atak_docs) | built with the other pages | done (atak_docs 870c742) |
+| B1 | Batch export (R7): selection, index page, ZIP, progress, parts | 500 cards in one PDF on the phone; list usable meanwhile | not started |
 
 Step 1 changes the card format and is committed on its own, with its
 compatibility check, before the export work. Steps 2–8 need no further
