@@ -1,7 +1,8 @@
 # DD Form 1380 export: requirements and plan
 
 Status: steps 0–8 done (2026-12-19), including the zh-TW form (7b); phase B
-(batch export, B1) not started.
+(batch export) is planned in `docs/plans/dd1380-batch-export.md`: B0 to B2 done,
+B3 onward to do.
 Decisions are in "Decisions" at the end.
 
 ## Goal
@@ -267,7 +268,7 @@ position, 9-line data, patient type, editor, revision.
 | 7 | UI: button, dialog, preview, settings (page size, my last 4), strings en + zh-TW | used end to end on the phone, both page sizes | done (2d0971c) |
 | 7b | Form language (R4.7): zh-TW form, words, layout, setting, dialog | same card matches in both languages (tests); used on the phone | done (184c392) |
 | 8 | User manual page (atak_docs) | built with the other pages | done (atak_docs 870c742) |
-| B1 | Batch export (R7): selection, index page, ZIP, progress, parts | 500 cards in one PDF on the phone; list usable meanwhile | not started |
+| B1 | Batch export (R7): selection, index page, ZIP, progress, parts | 500 cards in one PDF on the phone; list usable meanwhile | moved to `dd1380-batch-export.md` |
 
 Step 1 changes the card format and is committed on its own, with its
 compatibility check, before the export work. Steps 2–8 need no further

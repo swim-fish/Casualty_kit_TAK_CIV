@@ -46,6 +46,8 @@ It picks the schema by the root element and the event type, validates, then chec
 section 3. It prints `PASS` or `FAIL` with the reasons for each file and exits with 0 when all pass.
 Any XSD 1.0 validator (`xmllint --schema`, for example) checks the schemas alone.
 
+Checked on 2026-12-19: the seven examples, including `card-digest.cot`, pass `tools/Validate.java`.
+
 Checked on 2026-12-14:
 
 - the six examples;

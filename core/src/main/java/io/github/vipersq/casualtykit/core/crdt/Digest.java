@@ -26,7 +26,6 @@ public final class Digest {
     public static final String TYPE = "t-x-caskit-digest";
     public static final String DETAIL = "__casualtykit_digest";
     public static final int MIN_BUCKETS = 16, MAX_BUCKETS = 1024;
-    /** About this many cards share a bucket before the bucket count doubles. */
     /** The catch-up choices a device can set, in minutes, and "off"; {@link #EVERY_DEFAULT} when unset. */
     public static final String EVERY_FAST = "5", EVERY_DEFAULT = "15", EVERY_SLOW = "60", EVERY_OFF = "off";
     public static final String[] EVERY = { EVERY_FAST, EVERY_DEFAULT, EVERY_SLOW, EVERY_OFF };
@@ -38,6 +37,7 @@ public final class Digest {
         return Long.parseLong(m) * 60_000L;
     }
 
+    /** About this many cards share a bucket before the bucket count doubles. */
     static final int CARDS_PER_BUCKET = 8;
 
     /** The number of buckets, a power of two. */

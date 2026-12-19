@@ -2,9 +2,9 @@
 
 - Status: accepted (2026-12-16); phases 1, 2a and 2b implemented and tested on
   the phone with 10,000 cards (see the large-data test plan). Phase 3 (delta
-  sync) is left to a later ADR.
+  sync) is ADR 0003 (`0003-delta-sync.md`).
 - Scope: plugin 0.7, `feature/crdt-sync`. Phases 1 and 2 here; delta sync
-  (phase 3) is a later ADR.
+  (phase 3) is ADR 0003.
 
 ## Context
 

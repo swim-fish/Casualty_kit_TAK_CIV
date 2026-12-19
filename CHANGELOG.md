@@ -89,17 +89,20 @@
   handover dialog lists the handovers in force, and a new handover replaces them all.
 - A card with many records (100 vitals, 40 treatments, 30 wounds) opens in about 0.15 s instead
   of 0.5 s.
+- zh-TW: the mechanism-of-injury and first-responder words match the zh-TW DD1380 form (鈍器傷,
+  燒傷, 摔落, 土製炸彈, 火箭彈, 首位救護者).
 
 ### DD Form 1380
 
-- EXPORT DD1380… on the card exports the card as a filled DD Form 1380 (TCCC Card, JUN 2014):
+- Export DD1380… on the card exports the card as a filled DD Form 1380 (TCCC Card, JUN 2014):
   PDF on Letter or A4, or PNG or JPEG of the card area, front and back, with continuation pages
   for what does not fit. Save writes to `atak/export/dd1380/`; Share uses Android sharing; Send
   makes a Mission Package for the chosen contacts. The export uses what the screen shows, unsaved
   edits included, and changes or sends no card.
 - Form language: English (the official form) or Chinese (an unofficial zh-TW translation laid
   out like the retail zh-TW card, with dates as yyyy-MM-dd and times in Taiwan time). What was
-  typed, codes and drug names are not translated.
+  typed, codes and drug names are not translated. Text copied or searched in a zh-TW PDF reads
+  as ordinary characters.
 - LAST 4 comes from a Battle Roster # such as JD1234, or is typed at export and not kept. My
   LAST 4 (Settings) fills FIRST RESPONDER and stays on this device.
 - Service is derived from nationality and country, for example TW CIV and TW MIL; blood type,
@@ -110,6 +113,7 @@
 - A search field narrows the list as you type, on roster no., name, unit, incident, handed-over
   team and uid. The A to E counts follow it; tapping a letter lists only that precedence.
 - Filter switches hide casualties handed over, or only those handed over from this device.
+- Returning from a card keeps the list position.
 - MAP on the list chooses which markers the map shows: all cards, the cards the list shows, or
   only the open card. Hidden cards still merge edits.
 - Markers of stored cards are put back on the map after an ATAK restart; ATAK keeps none that
@@ -119,7 +123,7 @@
 
 ### Storage and scale
 
-- Cards are kept in a SQLite database, `tools/casualtykit/cards.sqlite`, instead of one file
+- Cards are kept in a SQLite database, `atak/tools/casualtykit/cards.sqlite`, instead of one file
   each. On the first start the files are copied in, checked, and moved to `migrated/` as a
   backup. Cards load in the background, the list is filled from stored summaries, and only the
   cards used last are held whole. With 10,000 cards on a phone: start-up 0.5–0.7 s, list open
@@ -140,7 +144,7 @@
   `atak/config/prefs` or a `.dpk` in `atak/export`, send them as a data package, and import them
   from `.pref`, `.dpk` or `.zip`. Import shows each change and applies only the ticked ones.
 - DD1380: default page size, form language and My LAST 4.
-- Catch up (「補齊頻率」): Fast (5 min), Default (15 min), Slow (60 min) or Off (only when the
+- Missed cards > Catch up: Fast (5 min), Default (15 min), Slow (60 min) or Off (only when the
   link comes back).
 
 ### Testing

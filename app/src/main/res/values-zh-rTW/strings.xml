@@ -630,6 +630,7 @@
     <string name="dd1380_my_last4">我的 LAST 4（首位救護者）</string>
     <string name="dd1380_my_last4_value">我的 LAST 4（首位救護者）：%1$s</string>
     <string name="dd1380_my_last4_edit">修改我的 LAST 4…</string>
-    <string name="dd1380_settings_note">紙張尺寸會隨其他設定一起分享。「我的 LAST 4」用於表單的 FIRST RESPONDER 欄，只存在本機，不會寫進設定檔。</string>
-    <string-array name="catch_up_entries"><item>快速（每 5 分鐘）</item><item>預設（每 15 分鐘）</item><item>延遲（每 60 分鐘）</item><item>關閉（只在連線恢復時）</item></string-array>
+    <string name="dd1380_settings_note">紙張尺寸與表單語言會隨其他設定一起分享。「我的 LAST 4」用於表單的 FIRST RESPONDER 欄，只存在本機，不會寫進設定檔。</string>
+    <string-array name="dd1380_lang_entries"><item>英文（官方表單）</item><item>中文（非官方翻譯）</item></string-array>
+    <string-array name="catch_up_entries"><item>快速（每 5 分鐘）</item><item>預設（每 15 分鐘）</item><item>慢速（每 60 分鐘）</item><item>關閉（只在連線恢復時）</item></string-array>
 </resources>

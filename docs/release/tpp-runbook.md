@@ -38,7 +38,8 @@ the maintainer does them, or gives explicit approval for each one.
    `ATAK_VERSION` SDK is the TPP build itself.
 
 The release build compiles against the ATAK SDK that `ATAK_VERSION` names
-(5.5.0, the same SDK as local builds). ATAK 4.10 and later also load a plugin
+(5.5.0). Local builds may use a newer SDK through `local.properties` (here
+5.7.0.15); `ATAK_VERSION` still decides what the plugin declares. ATAK 4.10 and later also load a plugin
 built for an older ATAK (`AtakPluginRegistry.isTakCompatible`), but not one
 built for a newer ATAK, so a 5.5.0 build loads in ATAK 5.5 and every later 5.x
 release, and stages as `ATAK-5.5+`. A debug build for 5.5.0 has been run in ATAK

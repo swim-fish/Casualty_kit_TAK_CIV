@@ -1,4 +1,4 @@
-# CasualtyKit CoT format, schema v1
+# CasualtyKit CoT formats
 
 This is the contract shared by the ATAK and WinTAK plugins. Both must read and write exactly this.
 
@@ -112,8 +112,9 @@ Records:
   when a card is taken out of its last request).
 - `void`: `target` is the id of the record withdrawn, or `card` for the whole card. A voided record
   stays in the card and cannot be restored. A voided assessment gives way to the one it replaced.
-- `handover`: `to` team, optional `at` place, and `over`, the ids of the handovers it replaces. Two
-  not replaced by another were made at the same time; the next handover replaces both. Not part
+- `handover`: `to` team, optional `at` place, optional `touid` (the uid of the receiving device when
+  the team was picked from the online contacts), and `over`, the ids of the handovers it replaces.
+  Two not replaced by another were made at the same time; the next handover replaces both. Not part
   of `__casualtykit`.
 - `fobs`: a field value taken over without a dot: `n` field, `v` value. Written when a card is taken
   over from a version without `__casualtykit_crdt`, and for a marker found away from the card's

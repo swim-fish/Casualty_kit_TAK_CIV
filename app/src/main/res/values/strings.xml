@@ -665,8 +665,8 @@
     <string name="dd1380_my_last4">My LAST 4 (first responder)</string>
     <string name="dd1380_my_last4_value">My LAST 4 (first responder): %1$s</string>
     <string name="dd1380_my_last4_edit">Change my LAST 4…</string>
-    <string name="dd1380_settings_note">Page size is shared with the other settings. My LAST 4 fills the FIRST RESPONDER line; it stays on this device and is never in a settings file.</string>
-    <string-array name="dd1380_page_entries"><item>Letter</item><item>A4</item></string-array>
+    <string name="dd1380_settings_note">Page size and form language are shared with the other settings. My LAST 4 fills the FIRST RESPONDER line; it stays on this device and is never in a settings file.</string>
+    <string-array name="dd1380_page_entries" translatable="false"><item>Letter</item><item>A4</item></string-array>
     <string-array name="dd1380_page_values"><item>letter</item><item>a4</item></string-array>
     <string-array name="dd1380_lang_entries"><item>English (official form)</item><item>Chinese (unofficial translation)</item></string-array>
     <string-array name="catch_up_entries"><item>Fast (every 5 min)</item><item>Default (every 15 min)</item><item>Slow (every 60 min)</item><item>Off (only when the link comes back)</item></string-array>

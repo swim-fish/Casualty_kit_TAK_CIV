@@ -84,7 +84,7 @@ The interval is a setting, `casualtykit.catch_up` (Settings, 「補齊頻率」)
 |---|---|---|
 | `5` | 快速 / Fast | 5 min |
 | `15` (default) | 預設 / Default | 15 min |
-| `60` | 延遲 / Slow | 60 min |
+| `60` | 慢速 / Slow | 60 min |
 | `off` | 關閉 / Off | no timer; link-up, start and the button still send |
 
 Each wait is the interval give or take an eighth of it, so devices that came

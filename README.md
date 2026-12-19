@@ -6,7 +6,7 @@ Everything is shared with the team as standard Cursor-on-Target (CoT).
 
 <p align="center"><img src="docs/icons/icon_C.png" width="96" alt="CasualtyKit icon"></p>
 
-> **Status: early test build (v0.7).** The code compiles against the ATAK-CIV 5.5.0 SDK and loads in
+> **Status: early test build (v0.7).** The plugin targets ATAK 5.5.0 and loads in
 > ATAK 5.5 and later (tested in 5.8.0); an earlier version was built and signed by the tak.gov
 > pipeline for ATAK 5.8.0. The core logic is unit-tested. Device testing
 > so far is brief and informal. This software is unvalidated and is **not a medical device**.
@@ -99,7 +99,9 @@ The ATAK SDK is not included and cannot be redistributed. Download it from [tak.
 
 1. Clone this repository into `<ATAK SDK>/samples/casualtykit`.
 2. Create `local.properties` containing `sdk.dir=<path to your Android SDK>`.
-3. Set `ext.ATAK_VERSION` in `app/build.gradle` to the version of your SDK.
+3. Point `takdev.plugin` and `sdk.path` in `local.properties` at your ATAK SDK. Leave
+   `ext.ATAK_VERSION` in `app/build.gradle` at 5.5.0 unless you need a newer API (see the
+   [runbook](docs/release/tpp-runbook.md)).
 4. Run `./gradlew assembleCivDebug`.
 
 A debug build loads only in the developer build of ATAK that ships with the SDK (`atak.apk`).
