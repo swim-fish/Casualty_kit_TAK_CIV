@@ -1,6 +1,6 @@
 # Changelog
 
-## 0.7 (not released yet)
+## 0.7 (2026-12-19)
 
 ### Sync
 
