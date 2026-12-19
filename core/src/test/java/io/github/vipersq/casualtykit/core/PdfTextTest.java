@@ -67,6 +67,45 @@ class PdfTextTest {
         assertTrue(s.contains("/Root 4 0 R"));
     }
 
+    /**
+     * Many pages, each a content stream and a page object, with stream data that looks like an
+     * object header at a line start: every object is found once and the offsets stay right.
+     */
+    @Test void aLongPdfWithObjectLikeStreamDataIsWrittenRight() throws Exception {
+        byte[] z = deflate(MAP.getBytes(StandardCharsets.ISO_8859_1));
+        int pages = 3000;
+        ByteArrayOutputStream out = new ByteArrayOutputStream();
+        int size = 4 + 2 * pages;
+        int[] at = new int[size];
+        write(out, "%PDF-1.4\n%\u00d3\u00eb\u00e9\u00e1\n");
+        at[1] = out.size(); write(out, "1 0 obj\n<</Producer (Skia/PDF m148)>>\nendobj\n");
+        at[2] = out.size(); write(out, "2 0 obj\n<</Type /Font /Subtype /Type0 /ToUnicode 3 0 R>>\nendobj\n");
+        at[3] = out.size(); write(out, "3 0 obj\n<</Filter /FlateDecode\n/Length " + z.length + ">> stream\n");
+        out.write(z, 0, z.length); write(out, "\nendstream\nendobj\n");
+        for (int p = 0; p < pages; p++) {
+            int c = 4 + 2 * p, g = c + 1;
+            String data = "BT /F1 9 Tf (x) Tj ET\n" + (size + 7) + " 0 obj\nq Q\n";
+            at[c] = out.size(); write(out, c + " 0 obj\n<</Length " + data.length() + ">> stream\n" + data + "\nendstream\nendobj\n");
+            at[g] = out.size(); write(out, g + " 0 obj\n<</Type /Page /Contents " + c + " 0 R>>\nendobj\n");
+        }
+        int x = out.size();
+        StringBuilder sb = new StringBuilder("xref\n0 ").append(size).append("\n0000000000 65535 f \n");
+        for (int i = 1; i < size; i++) sb.append(String.format(Locale.US, "%010d 00000 n \n", at[i]));
+        sb.append("trailer\n<</Size ").append(size).append("\n/Root 1 0 R>>\nstartxref\n").append(x).append("\n%%EOF\n");
+        write(out, sb.toString());
+
+        byte[] again = PdfText.plain(out.toByteArray());
+        checkOffsets(again);
+        String s = new String(again, StandardCharsets.ISO_8859_1);
+        int xref = s.lastIndexOf("\nxref\n");
+        Matcher m = Pattern.compile("(\\d{10}) 00000 n ").matcher(s.substring(xref));
+        int n = 0;
+        while (m.find()) n++;
+        assertEquals(size - 1, n);
+        assertFalse(s.contains("\n" + (size + 7) + " 0 obj\nq Q\nendobj"));
+        assertTrue(s.contains("/Size " + size));
+    }
+
     @Test void aPdfThatNeedsNothingIsLeftAlone() {
         byte[] in = pdf(MAP.replace("2F29", "5C0F").replace("<10> <12> <2F8E>", "<10> <12> <0041>"));
         assertSame(in, PdfText.plain(in));

@@ -49,12 +49,16 @@ public final class PdfText {
             int trailer = s.indexOf("trailer", xref);
             if (xref < 0 || trailer < 0) return pdf;
 
-            // Objects in file order, each from "N 0 obj" to its "endobj".
+            // Objects in file order, each from "N 0 obj" to its "endobj". One pass of one matcher:
+            // find(int) resets it, and on Android a reset copies the whole file again, which made
+            // this loop quadratic in the file size. A match inside an object already read (stream
+            // data) is skipped.
             List<int[]> spans = new ArrayList<>();
             List<String> nums = new ArrayList<>();
             Matcher m = OBJ.matcher(s);
             int from = 0;
-            while (m.find(from) && m.start() < xref) {
+            while (m.find() && m.start() < xref) {
+                if (m.start() < from) continue;
                 int end = endOf(s, m.start());
                 if (end < 0) return pdf;
                 spans.add(new int[] { m.start(), end });
@@ -101,10 +105,12 @@ public final class PdfText {
 
     /** End of the object at {@code start}, after its "endobj" line; a stream is skipped by its length. */
     private static int endOf(String s, int start) {
-        int stream = s.indexOf("stream\n", start);
         int endobj = s.indexOf("endobj", start);
         if (endobj < 0) return -1;
-        if (stream >= 0 && stream < endobj) {
+        // Looked for only inside this object: an object without a stream must not scan ahead to
+        // the next stream in the file.
+        int stream = indexOf(s, "stream\n", start, endobj);
+        if (stream >= 0) {
             Matcher l = LENGTH.matcher(s.substring(start, stream));
             if (!l.find()) return -1;
             endobj = s.indexOf("endobj", stream + 7 + Integer.parseInt(l.group(1)));
@@ -114,6 +120,13 @@ public final class PdfText {
         if (end < s.length() && s.charAt(end) == '\r') end++;
         if (end < s.length() && s.charAt(end) == '\n') end++;
         return end;
+    }
+
+    /** First {@code t} in {@code s} starting in [from, to), or -1. */
+    private static int indexOf(String s, String t, int from, int to) {
+        for (int i = from; i < to && i + t.length() <= s.length(); i++)
+            if (s.startsWith(t, i)) return i;
+        return -1;
     }
 
     /** The ToUnicode stream object again with plain ideographs, or null when it needs no change. */

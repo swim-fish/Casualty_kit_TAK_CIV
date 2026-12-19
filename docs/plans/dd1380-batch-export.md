@@ -453,6 +453,33 @@ ZIP held 144 images that all decoded (1067×1628). Findings:
   logged none either), so R5.6 is still to be checked in B5 with the list
   open.
 
+### `PdfText.plain` made linear (P1)
+
+The slow `plain` pass was quadratic: it found each object with
+`Matcher.find(from)`, and on Android every such call resets the matcher,
+which copies the whole file to the regex engine again. It now walks the file
+with one `find()` pass and skips matches inside objects already read, and
+looks for a `stream` keyword only inside the object. Measured on the same
+phone with 3,000 cards stored (post-GC heap 89 MB, so heap and total time
+are not comparable with the 10,000-card store above; `plain` time depends on
+the file, so it is). Evidence in `build/e2e/b0-p1/`.
+
+| Run | `plain` before → after | Total before → after | ms/card after |
+|---|---|---|---|
+| en, part 500, 500 cards | 1,838 → 104 ms | 3.39 → 1.62 s | 3.24 |
+| en, part 500, 3,000 cards | 1,909 → 104 ms per part | 20.4 → 9.0 s | 3.02 |
+| en, one file, 1,000 cards | 5,960 → 171 ms | 8.9 → 2.6 s | 2.63 |
+| en, one file, 2,000 cards | 26,791 → 312 ms | 31.7 → 5.1 s | 2.56 |
+| en, one file, 3,000 cards | 72,831 → 422 ms | 81.6 → 7.4 s | 2.47 |
+| zh-TW, part 500, 2,000 cards | 2,354 → 135 ms per part | 15.9 → 6.8 s | 3.41 |
+
+The pass is now about 0.14 ms per card and the batch export is about twice
+as fast. A zh-TW 500-card file (1,200 pages) run through the fixed `plain`
+on the host had 0 characters in U+2F00–2FDF or U+F900–FAFF (4,722 before)
+and opened without repair. The threshold in R5.4a no longer guards
+time; it still guards heap, since the byte-array pass holds the file about
+five times over. A streaming pass (P2) would remove it.
+
 ## Decisions (2026-12-19)
 
 The user took the recommended answer to every question:
