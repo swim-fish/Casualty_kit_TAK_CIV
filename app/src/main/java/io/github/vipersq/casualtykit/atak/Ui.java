@@ -105,6 +105,8 @@ class Ui {
      */
     private boolean split;
     /** The pane width from which the list and the other screens are shown side by side. */
+    /** On a tablet no button is wider than this (dp); a phone's buttons are as they were. */
+    private static final int BUTTON_MAX_DP = 340;
     /** The card's sections go in two columns from this width (dp): each about as wide as a phone. */
     private static final int SECTIONS_TWO_COLUMNS_DP = 720;
     private static final int SPLIT_MIN_WIDTH_DP = 840;
@@ -2175,8 +2177,7 @@ class Ui {
                 col.addView(text(s(R.string.last_edited, editor, shownTime(when)), 13, false, Style.MUTED), margins(2, 0, 0, 8));
         }
         // Shown when the card changes while this screen is open, e.g. a team member's edit arrives.
-        final LinearLayout updated = new LinearLayout(ctx);
-        updated.setOrientation(LinearLayout.VERTICAL);
+        final LinearLayout updated = new ButtonColumn(ctx, buttonMax());
         updated.setVisibility(View.GONE);
         updated.setBackgroundColor(Style.AMBER);
         updated.setPadding(px(10), px(6), px(10), px(6));
@@ -3375,7 +3376,12 @@ class Ui {
         root.postDelayed(tick, TICK_MS);
     }
 
-    private LinearLayout column() { LinearLayout l = new LinearLayout(ctx); l.setOrientation(LinearLayout.VERTICAL); return l; }
+    /** The widest a button may be on a tablet; 0 on a phone, whose buttons are not capped. */
+    private int buttonMax() {
+        return MapView.getMapView().getContext().getResources().getConfiguration().smallestScreenWidthDp >= 600 ? px(BUTTON_MAX_DP) : 0;
+    }
+
+    private LinearLayout column() { return new ButtonColumn(ctx, buttonMax()); }
 
     private LinearLayout row(View... views) {
         LinearLayout l = new LinearLayout(ctx);
