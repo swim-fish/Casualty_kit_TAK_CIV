@@ -2072,7 +2072,7 @@ class Ui {
         modeRow.addView(modeBtn[1], new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1));
         inj.addView(modeRow);
         final TextView tapHint = text(s(R.string.tap_body), 12, false, Style.MUTED);
-        inj.addView(tapHint);
+        if (!readOnly) inj.addView(tapHint);
         final BodyMapView body = new BodyMapView(ctx);
         body.setInjuries(c.injuries);
         body.setTreatments(c.treatments);
@@ -2169,7 +2169,7 @@ class Ui {
             addVoided(vitBox, seen, Entry.VITALS);
         };
         drawVit[0].run();
-        vit.addView(text(s(R.string.time_tap_hint), 12, false, Style.MUTED));
+        if (!readOnly) vit.addView(text(s(R.string.time_tap_hint), 12, false, Style.MUTED));
         vit.addView(primary(s(R.string.add_vitals), () -> vitalsDialog(v -> {
             c.vitals.add(v); drawVit[0].run();
             List<String> al = repo.alerts.check(v);
