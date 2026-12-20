@@ -7,27 +7,34 @@ import android.widget.CompoundButton;
 import android.widget.LinearLayout;
 
 /**
- * A column whose buttons stop growing at a set width, so a wide screen such as a tablet does not
- * stretch them right across. A button on its own is at most that wide; a row of buttons that share
- * the row at most that wide each, so they stay side by side. Narrower than that, nothing changes.
+ * A column whose buttons can be kept as narrow as one column of the card's sections. Where the
+ * sections sit in two columns ({@link SectionGrid}), a button on its own, or a row of buttons that
+ * share the row, is at most as wide as one section, so a wide screen does not stretch it right
+ * across. Where the sections are one under another, buttons are as wide as they are. Without
+ * {@link #capToSectionColumn} it is a plain vertical LinearLayout.
  */
 final class ButtonColumn extends LinearLayout {
-    private final int maxButton;
+    private int twoColumnsFrom, gap;
 
-    /** {@code maxButton} pixels at most for a button; 0 for no limit. */
-    ButtonColumn(Context ctx, int maxButton) {
+    ButtonColumn(Context ctx) {
         super(ctx);
         setOrientation(VERTICAL);
-        this.maxButton = maxButton;
+    }
+
+    /** Caps buttons to one section column; the arguments are those of the {@link SectionGrid}. */
+    void capToSectionColumn(int twoColumnsFrom, int gap) {
+        this.twoColumnsFrom = twoColumnsFrom;
+        this.gap = gap;
+        requestLayout();
     }
 
     @Override
     protected void measureChildWithMargins(View child, int widthSpec, int widthUsed, int heightSpec, int heightUsed) {
-        int cap = cap(child);
-        if (cap > 0 && MeasureSpec.getMode(widthSpec) != MeasureSpec.UNSPECIFIED) {
+        if (twoColumnsFrom > 0 && MeasureSpec.getMode(widthSpec) != MeasureSpec.UNSPECIFIED && wide(child)) {
             MarginLayoutParams lp = (MarginLayoutParams) child.getLayoutParams();
-            int room = MeasureSpec.getSize(widthSpec) - getPaddingLeft() - getPaddingRight() - lp.leftMargin - lp.rightMargin - widthUsed;
-            if (room > cap) {
+            int inner = MeasureSpec.getSize(widthSpec) - getPaddingLeft() - getPaddingRight();
+            int cap = (inner - gap) / 2 - lp.leftMargin - lp.rightMargin;
+            if (inner >= twoColumnsFrom && cap > 0) {
                 int h = getChildMeasureSpec(heightSpec, getPaddingTop() + getPaddingBottom() + lp.topMargin + lp.bottomMargin + heightUsed, lp.height);
                 child.measure(MeasureSpec.makeMeasureSpec(cap, MeasureSpec.EXACTLY), h);
                 return;
@@ -36,23 +43,20 @@ final class ButtonColumn extends LinearLayout {
         super.measureChildWithMargins(child, widthSpec, widthUsed, heightSpec, heightUsed);
     }
 
-    /** The most a child may be wide, or 0 when it is not a full-width button or row of buttons. */
-    private int cap(View v) {
-        if (maxButton <= 0) return 0;
-        if (v.getLayoutParams() == null || v.getLayoutParams().width != LayoutParams.MATCH_PARENT) return 0;
-        if (v instanceof Button) return isButton(v) ? maxButton : 0;
-        if (!(v instanceof LinearLayout) || ((LinearLayout) v).getOrientation() != HORIZONTAL) return 0;
+    /** Whether the child is a full-width button, or a full-width row of buttons that share it. */
+    private static boolean wide(View v) {
+        if (v.getLayoutParams() == null || v.getLayoutParams().width != LayoutParams.MATCH_PARENT) return false;
+        if (v instanceof Button) return isButton(v);
+        if (!(v instanceof LinearLayout) || ((LinearLayout) v).getOrientation() != HORIZONTAL) return false;
         LinearLayout row = (LinearLayout) v;
-        int buttons = 0, gaps = 0;
+        int buttons = 0;
         for (int i = 0; i < row.getChildCount(); i++) {
             View c = row.getChildAt(i);
             if (c.getVisibility() == GONE) continue;
-            LayoutParams lp = (LayoutParams) c.getLayoutParams();
-            if (lp.weight <= 0 || !isButton(c)) return 0;
+            if (((LayoutParams) c.getLayoutParams()).weight <= 0 || !isButton(c)) return false;
             buttons++;
-            gaps += lp.leftMargin + lp.rightMargin;
         }
-        return buttons == 0 ? 0 : buttons * maxButton + gaps;
+        return buttons > 0;
     }
 
     private static boolean isButton(View v) {

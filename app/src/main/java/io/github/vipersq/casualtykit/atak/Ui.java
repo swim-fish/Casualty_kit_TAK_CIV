@@ -104,11 +104,11 @@ class Ui {
      * phone: opening any other screen replaces the list, and going back builds it again.
      */
     private boolean split;
-    /** The pane width from which the list and the other screens are shown side by side. */
-    /** On a tablet no button is wider than this (dp); a phone's buttons are as they were. */
-    private static final int BUTTON_MAX_DP = 340;
     /** The card's sections go in two columns from this width (dp): each about as wide as a phone. */
     private static final int SECTIONS_TWO_COLUMNS_DP = 720;
+    /** The gap between the card's section boxes (dp). */
+    private static final int SECTIONS_GAP_DP = 10;
+    /** The pane width from which the list and the other screens are shown side by side. */
     private static final int SPLIT_MIN_WIDTH_DP = 840;
     /** ...and the height, so the list keeps room for rows below its pinned header. */
     private static final int SPLIT_MIN_HEIGHT_DP = 480;
@@ -2160,6 +2160,8 @@ class Ui {
      */
     private void showCard(final Casualty c, final boolean isNew, final Card seen, final Map<String, String> picks) {
         final LinearLayout col = screen();
+        // Where the sections sit in two columns, the buttons are no wider than one of them.
+        ((ButtonColumn) col).capToSectionColumn(px(SECTIONS_TWO_COLUMNS_DP), px(SECTIONS_GAP_DP));
         if (!isNew) { repo.setOpenCard(c.uid); detailUid = c.uid; }
         col.addView(backButton(R.string.back_discard), margins(0, 0, 0, 8));
         col.addView(header(isNew ? s(R.string.new_casualty) : s(R.string.tccc_card, c.label()), repo.mgrs(c.lat, c.lon)));
@@ -2177,7 +2179,8 @@ class Ui {
                 col.addView(text(s(R.string.last_edited, editor, shownTime(when)), 13, false, Style.MUTED), margins(2, 0, 0, 8));
         }
         // Shown when the card changes while this screen is open, e.g. a team member's edit arrives.
-        final LinearLayout updated = new ButtonColumn(ctx, buttonMax());
+        final LinearLayout updated = new LinearLayout(ctx);
+        updated.setOrientation(LinearLayout.VERTICAL);
         updated.setVisibility(View.GONE);
         updated.setBackgroundColor(Style.AMBER);
         updated.setPadding(px(10), px(6), px(10), px(6));
@@ -2530,7 +2533,7 @@ class Ui {
         col.addView(nt);
         // Where there is room the sections sit as boxes in two columns: who the casualty is,
         // evacuation, injuries and notes on the left; what happened and the care given on the right.
-        SectionGrid sections = new SectionGrid(ctx, px(SECTIONS_TWO_COLUMNS_DP), px(10));
+        SectionGrid sections = new SectionGrid(ctx, px(SECTIONS_TWO_COLUMNS_DP), px(SECTIONS_GAP_DP));
         List<View> boxes = new ArrayList<>();
         for (int i = sectionsFrom; i < col.getChildCount(); i++) boxes.add(col.getChildAt(i));
         col.removeViews(sectionsFrom, boxes.size());
@@ -3362,7 +3365,7 @@ class Ui {
         ScrollView sv = new ScrollView(ctx);
         sv.setBackgroundColor(Style.BG);
         sv.setFillViewport(true);
-        LinearLayout col = column();
+        LinearLayout col = new ButtonColumn(ctx);
         col.setPadding(px(10), px(10), px(10), px(28));
         sv.addView(col);
         detailHost.addView(sv, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
@@ -3376,12 +3379,7 @@ class Ui {
         root.postDelayed(tick, TICK_MS);
     }
 
-    /** The widest a button may be on a tablet; 0 on a phone, whose buttons are not capped. */
-    private int buttonMax() {
-        return MapView.getMapView().getContext().getResources().getConfiguration().smallestScreenWidthDp >= 600 ? px(BUTTON_MAX_DP) : 0;
-    }
-
-    private LinearLayout column() { return new ButtonColumn(ctx, buttonMax()); }
+    private LinearLayout column() { LinearLayout l = new LinearLayout(ctx); l.setOrientation(LinearLayout.VERTICAL); return l; }
 
     private LinearLayout row(View... views) {
         LinearLayout l = new LinearLayout(ctx);
