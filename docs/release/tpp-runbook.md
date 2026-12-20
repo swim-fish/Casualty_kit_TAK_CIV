@@ -78,6 +78,7 @@ The script writes `dist/release-v<VERSION>/`:
 | TPP output | Staged as |
 | --- | --- |
 | `...-civ-release-unsigned.apk` (signed by TPP despite the name) | `ATAK-Plugin-CasualtyKit-v<VERSION>-ATAK-<X.Y>+.apk` |
+| `assets/usermanual.pdf`, `assets/usermanual-zh.pdf` in that APK | `usermanual-v<VERSION>.pdf`, `usermanual-zh-v<VERSION>.pdf` |
 | `civRelease-app-mapping.txt` | `mapping-v<VERSION>.txt` |
 | `fortify_scan_results.pdf` | `security-scan-v<VERSION>.pdf` |
 | `bom.json` (CycloneDX SBOM) | `sbom-v<VERSION>.cdx.json` |
@@ -86,7 +87,9 @@ The script writes `dist/release-v<VERSION>/`:
 
 It also writes `provenance-v<VERSION>.json` (source commit, archive and APK
 SHA-256, signer fingerprint). It refuses an unexpected signer: a new signer
-forces every user to uninstall before updating.
+forces every user to uninstall before updating. It also refuses an APK without
+both manuals, and a source archive from a commit that is neither `HEAD` nor the
+one tag `v<VERSION>` names.
 
 ## 4. Release gate
 
