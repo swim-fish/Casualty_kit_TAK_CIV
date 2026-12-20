@@ -10,11 +10,13 @@ import java.util.Set;
 /**
  * The casualty card's sections as boxes: two columns side by side where there is room for both,
  * one under another where there is not. Each section keeps the column it was given, so a section
- * that grows while it is edited does not move the others to the other column.
+ * that grows while it is edited does not move the others to the other column. In two columns a
+ * section can be stretched down to where the other column ends, so the two end together.
  */
 final class SectionGrid extends ViewGroup {
     private final int twoColumnsFrom, gap;
     private final Set<View> second = new HashSet<>();
+    private View stretch;
 
     /** Two columns from {@code twoColumnsFrom} pixels wide; {@code gap} pixels between boxes. */
     SectionGrid(Context ctx, int twoColumnsFrom, int gap) {
@@ -27,6 +29,11 @@ final class SectionGrid extends ViewGroup {
     void add(View section, boolean secondColumn) {
         if (secondColumn) second.add(section);
         addView(section);
+    }
+
+    /** In two columns, the section that grows when its column is the shorter one, if it is last there. */
+    void stretch(View section) {
+        stretch = section;
     }
 
     private int columnOf(View v, boolean two) {
@@ -49,7 +56,23 @@ final class SectionGrid extends ViewGroup {
             if (height[c] > 0) height[c] += gap;
             height[c] += v.getMeasuredHeight();
         }
+        if (two && stretch != null && stretch.getVisibility() != GONE && lastIn(columnOf(stretch, true)) == stretch) {
+            int c = columnOf(stretch, true), more = height[1 - c] - height[c];
+            if (more > 0) {
+                stretch.measure(childWidth, MeasureSpec.makeMeasureSpec(stretch.getMeasuredHeight() + more, MeasureSpec.EXACTLY));
+                height[c] += more;
+            }
+        }
         setMeasuredDimension(width, resolveSize(Math.max(height[0], height[1]), heightSpec));
+    }
+
+    private View lastIn(int column) {
+        View last = null;
+        for (int i = 0; i < getChildCount(); i++) {
+            View v = getChildAt(i);
+            if (v.getVisibility() != GONE && columnOf(v, true) == column) last = v;
+        }
+        return last;
     }
 
     @Override

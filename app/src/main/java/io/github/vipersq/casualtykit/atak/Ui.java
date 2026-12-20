@@ -2528,7 +2528,12 @@ class Ui {
         notes.setMinLines(2);
         notes.setGravity(Gravity.TOP | Gravity.START);
         final EditText responder = edit(s(R.string.hint_first_responder), c.firstResponder, TEXT);
-        nt.addView(notes); nt.addView(responder);
+        // Weighted so that, where the sections sit in two columns, the notes take the room left
+        // when the box is stretched down to where the other column ends.
+        LinearLayout.LayoutParams notesLp = margins(0, 3, 0, 3);
+        notesLp.height = 0;
+        notesLp.weight = 1;
+        nt.addView(notes, notesLp); nt.addView(responder);
         fieldEdits.put(CardBridge.NOTES, notes); fieldEdits.put(CardBridge.RESPONDER, responder);
         col.addView(nt);
         // Where there is room the sections sit as boxes in two columns: who the casualty is,
@@ -2538,7 +2543,10 @@ class Ui {
         for (int i = sectionsFrom; i < col.getChildCount(); i++) boxes.add(col.getChildAt(i));
         col.removeViews(sectionsFrom, boxes.size());
         for (View v : boxes) sections.add(v, v == moi || v == vit || v == tx || v == handover);
+        sections.stretch(nt);
         col.addView(sections, margins(0, 0, 0, 10));
+        // The card's buttons: after the notes in one column, under the handover in two.
+        final LinearLayout actions = column();
         if (readOnly) for (int i = cardFrom; i < col.getChildCount(); i++) lock(col.getChildAt(i));
 
         final Runnable apply = () -> {
@@ -2563,7 +2571,7 @@ class Ui {
         apply.run();
         final String opened = CotCodec.toCot(c, 0L, 0L) + picks;
         if (!readOnly) cardDirty = () -> { apply.run(); return !(CotCodec.toCot(c, 0L, 0L) + picks).equals(opened); };
-        if (!readOnly) col.addView(row(
+        if (!readOnly) actions.addView(row(
                 primary(s(R.string.save_send), () -> {
                     apply.run();
                     toast(repo.save(c, seen, true, picks) ? s(R.string.saved_sent, c.label()) : s(R.string.saved_rejected));
@@ -2578,21 +2586,22 @@ class Ui {
                     warnOfConflicts(c);
                     showList();
                 })));
-        col.addView(row(
+        actions.addView(row(
                 secondary(s(R.string.mist_report), () -> { apply.run(); report("MIST", Readout.mist(c)); }),
                 secondary(s(R.string.show_on_map), () -> {
                     MapItem mi = MapView.getMapView().getRootGroup().deepFindUID(c.uid);
                     if (mi != null) focusOnMap(mi); else toast(s(R.string.save_first));
                 })), margins(0, 6, 0, 0));
-        if (!isNew) col.addView(secondary(s(R.string.dd1380_export), () -> { apply.run(); dd1380Dialog(copy(c)); }), margins(0, 6, 0, 0));
+        if (!isNew) actions.addView(secondary(s(R.string.dd1380_export), () -> { apply.run(); dd1380Dialog(copy(c)); }), margins(0, 6, 0, 0));
         if (!isNew && !readOnly) {
-            col.addView(danger(s(R.string.delete_card), () -> new AlertDialog.Builder(dialogContext())
+            actions.addView(danger(s(R.string.delete_card), () -> new AlertDialog.Builder(dialogContext())
                     .setTitle(s(R.string.delete_title, c.label()))
                     .setMessage(s(R.string.delete_message))
                     .setNegativeButton(s(R.string.cancel), null)
                     .setPositiveButton(s(R.string.withdraw), (d, w) -> { repo.withdraw(c.uid); toast(s(R.string.deleted, c.label())); showList(); })
                     .show()), margins(0, 18, 0, 0));
         }
+        sections.add(actions, true);
         final Runnable[] showView = new Runnable[1];
         final boolean[] onTimeline = { false };
         showView[0] = () -> {
