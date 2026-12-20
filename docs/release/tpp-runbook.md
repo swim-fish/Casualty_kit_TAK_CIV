@@ -46,10 +46,16 @@ release, and stages as `ATAK-5.5+`. A debug build for 5.5.0 has been run in ATAK
 5.8.0.12. Use `--atak-version` only for a build that needs an API newer than
 5.5; that build no longer loads in older ATAK.
 
-TPP sets `ATAK_CI=1`, which makes `gradle/typst.gradle` build the user manual
-into `app/src/main/assets/usermanual.pdf`. It compiles the first `*.typ` file
-in `docs/user_manual/` other than `formatting.typ`, so keep only
-`usermanual.typ` there.
+TPP sets `ATAK_CI=1`, which makes `gradle/typst.gradle` build the user
+manuals into the app assets: every `usermanual*.typ` in `docs/user_manual/`
+becomes a PDF of the same name (`usermanual.pdf` in English,
+`usermanual-zh.pdf` in zh-TW). `formatting.typ` is their shared template. The
+zh-TW manual uses the Noto Sans TC subset in `docs/user_manual/fonts/`; after
+changing its text, run `python scripts/subset-manual-font.py` so every
+character is in the subset. The screenshots and their numbered callouts are in
+`docs/user_manual/img/<en|zh>/` (JPEG plus `marks.json`); after a new capture
+run (`build/manual-shots`, see its `index.md`), run
+`python scripts/manual-figures.py` to refresh them.
 
 ## 2. Submit to TPP
 
@@ -92,7 +98,7 @@ ATAK reports `ClassNotFoundException: gov.tak.api.plugin.a`.
 - The plugin loads and its toolbar icon opens the casualty list.
 - A new card saves, shows on the map, and reaches a second device.
 - A 9-line request built from cards opens in ATAK's own 9-line form.
-- `assets/usermanual.pdf` is in the APK. ATAK does not open plugin manuals
+- `assets/usermanual.pdf` and `assets/usermanual-zh.pdf` are in the APK. ATAK does not open plugin manuals
   itself, and CasualtyKit has no link to it yet.
 
 Record the device, ATAK version and result in the release notes. The plugin is

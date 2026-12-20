@@ -98,6 +98,9 @@ REQUIRED_BUILD_INPUTS: tuple[tuple[str, str], ...] = (
     ("glob", "core/src/main/java/"),
     ("file", "gradle/typst.gradle"),
     ("file", "docs/user_manual/usermanual.typ"),
+    ("file", "docs/user_manual/usermanual-zh.typ"),
+    ("file", "docs/user_manual/img/en/marks.json"),
+    ("file", "docs/user_manual/img/zh/marks.json"),
 )
 
 # Known-safe references to an excluded path from an active gradle file. These

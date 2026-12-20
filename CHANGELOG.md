@@ -147,6 +147,15 @@
 - Missed cards > Catch up: Fast (5 min), Default (15 min), Slow (60 min) or Off (only when the
   link comes back).
 
+### User manual
+
+- A zh-TW user manual (`usermanual-zh.pdf`) next to the English one, with a subset of Noto Sans TC
+  (SIL Open Font License) for its text.
+- Both manuals show the screens: screenshots with numbered callouts explain each part of the list,
+  the card, the settings and the other screens, and a Workflows section walks step by step through
+  recording a casualty, a 9-line request, a handover, a DD1380 export, correcting a time, sharing
+  settings and settling values to confirm.
+
 ### Testing
 
 - Debug builds take edit commands from adb (`DebugCommands`), and `tools/sync-e2e` runs sync

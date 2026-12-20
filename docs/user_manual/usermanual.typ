@@ -8,6 +8,11 @@
    platform-version: "5.8.0",
 )
 
+// Screenshots of the English screens with their callouts (scripts/manual-figures.py).
+#let figs = json("img/en/marks.json")
+#let ui = ui-page.with("img/en", figs)
+#let flow = flow-page.with("img/en", figs)
+
 #tak-slide[
   = Overview
 #toolbox.side-by-side(columns: (.75fr, 9fr))[
@@ -17,6 +22,7 @@ CasualtyKit records casualties on a digital TCCC card (DD Form 1380), shares eac
 
 This software is unvalidated and is not a medical device. Vital-sign alert limits are placeholders and must be reviewed by a medical lead before use.
 ]
+
 ]
 
 #tak-slide[
@@ -31,6 +37,30 @@ Select the CasualtyKit toolbar button to open the list. Casualties are sorted by
 The search field above the list narrows it as you type, on roster no., name, unit, incident, handed-over team and uid; every word must match. The boxes at the top count open casualties per precedence, A to E, and follow the search and the filter. Tap a letter to list only that precedence; tap it again to list all.
 ]
 
+#ui([Casualty list: top], "01_list_1", (
+  [*Casualties*, with the number of cards on the device (the deceased in brackets).],
+  [*Current incident*: select it to change the incident (see Settings).],
+  [*Map*: which casualty markers the map shows.],
+  [*Filter*: the precedence colours and statuses to show.],
+  [*A to E*: open casualties per precedence. Tap a letter to list only that precedence.],
+  [*+ At my position*: a new card at the device location.],
+  [*+ At map centre*: a new card at the centre of the map view.],
+  [*9-line MEDEVAC request* for the casualties you tick.],
+  [*Requests*: every 9-line on the map.],
+  [*Search*: narrows the list as you type, here to the incident EXERCISE 1.],
+))
+
+#ui([Casualty list: rows], "01_list_4", (
+  [Precedence letter and colour. Select the row to open the card.],
+  [Battle roster no. and name.],
+  [Precedence, type and status.],
+  [The latest vitals.],
+  [Time since injury.],
+  [Number of injuries. A tourniquet adds *TQ on* and how long it has been on.],
+  [*TO CONFIRM*: a field was changed on two devices at once (see Sync and conflicts).],
+  [The team the casualty was handed over to.],
+))
+
 #tak-slide[
   = Filter and map
 
@@ -40,6 +70,14 @@ The search field above the list narrows it as you type, on roster no., name, uni
 
 Markers of stored cards are put back on the map a few seconds after ATAK restarts, as ATAK itself keeps none that came over the network. Withdrawn cards are not put back.
 ]
+
+#ui([Casualty markers on the map], "03_map", (
+  [Red: precedence A or B. The cross: the casualty is on scene.],
+  [Amber: precedence C. The arrow: evacuation requested.],
+  [Green: precedence D or E.],
+  [Grey: evacuated.],
+  [The label is the battle roster no. Select the marker for the card.],
+), note: [Deceased casualties have a black badge and those returned to duty a tick.])
 
 #tak-slide[
   = TCCC card
@@ -53,6 +91,59 @@ The card holds identity and sex (M, F or not known, beside the roster number), e
 
 Each wound, burn, set of vitals and treatment ends with the callsign of whoever wrote it. A record removed from the card stays on it struck through, with who removed it and when; it is in no report.
 ]
+
+#ui([Card: header], "04_card_top_1", (
+  [*Back (discard changes)* closes the card without saving.],
+  [The battle roster no. of the casualty.],
+  [Position (MGRS) of the casualty.],
+  [Who last edited the card and when.],
+  [*Card*: the card itself.],
+  [*Timeline*: the casualty's course in time order (see Times and timeline).],
+))
+
+#ui([Card: casualty and evacuation], "04_card_top_2", (
+  [Battle roster no., such as WD1128.],
+  [*Sex*: M, F or not known.],
+  [Name.],
+  [Unit.],
+  [Allergies.],
+  [Blood type.],
+  [The incident of the card.],
+  [*Precedence*: A urgent to E convenience; it sets the colour on the list and the map.],
+  [*Type*: ambulatory or litter.],
+))
+
+#ui([Card: injuries], "05_card_injuries_1", (
+  [*All injuries*: wounds, marked with numbers on the figures.],
+  [*Burns*: burned regions and their depth.],
+  [Tap the body figure where the casualty is injured.],
+  [Front of the body.],
+  [Back of the body.],
+), note: [Below the figures each injury is listed with who recorded it; *X* removes it, and *+ Injury without diagram* adds one without a place on the body.])
+
+#ui([Card: burns], "06_card_burns_1", (
+  [*Burns* shows the burned regions instead of the wounds.],
+  [Tap a region to mark or edit a burn.],
+  [A partial thickness burn.],
+  [A full thickness burn.],
+), note: [Under the figures the card shows the burned area in % TBSA (adult), with the colours of the depths, and lists each burn.])
+
+#ui([Card: signs and symptoms], "07_vitals_treatments_1", (
+  [The time the vitals were taken. Tap it to correct the time.],
+  [The values, then who recorded them.],
+  [An alert when a value is out of its limits.],
+  [*X* removes the record; it stays on the card struck through.],
+  [Help line: a time can be tapped to change it.],
+  [*+ Vitals* adds a set of vitals.],
+))
+
+#ui([Card: treatments], "07_vitals_treatments_2", (
+  [The time new treatments are recorded at: now, unless set with *Time...*.],
+  [*Time...* sets an earlier time.],
+  [Quick-add buttons for common treatments, here *Tourniquet*.],
+  [A treatment: time, MARCH letter, treatment and who recorded it.],
+  [How long the tourniquet has been on.],
+), note: [*+ Other treatment / medication* records any other treatment or a drug.])
 
 #tak-slide[
   = Card buttons and map icons
@@ -69,6 +160,15 @@ Dragging a casualty marker on the map is taken as the casualty's new position an
 On the map each casualty has a round icon. Its colour is the evacuation precedence and its symbol is the status: a cross while on scene, an arrow once evacuation is requested or completed, a tick for returned to duty, and a black badge for KIA (military) or deceased (civilian).
 ]
 
+#ui([Card buttons], "08_card_buttons", (
+  [*Save + Send*: store, update the marker and send to the team.],
+  [*Save only*: store on this device.],
+  [*MIST report*: the MIST text for voice or chat.],
+  [*Show on map*: pan to the marker.],
+  [*Export DD1380...*: a filled DD Form 1380.],
+  [*Withdraw card*: remove the card for everyone. It cannot be undone.],
+))
+
 #tak-slide[
   = Times and timeline
 
@@ -81,6 +181,22 @@ The *Time display* setting decides whether times on the card are shown in *Local
 *Timeline*: the two buttons under the card title, *Card* and *Timeline*, switch between the card and the casualty's course: injury, vitals with alerts, treatments, injuries recorded, assessments and handovers, oldest first, each with the time since injury and who recorded it. Corrected times are marked. The timeline includes changes not saved yet; switch back to the card to edit or save.
 ]
 
+#ui([Changing a time], "09_time_picker", (
+  [The time chosen and how long ago it is.],
+  [*Now* goes back to the current time.],
+  [The day: today or the days before.],
+  [The hour.],
+  [The minute.],
+  [*OK* sets the time. A time later than now is refused.],
+))
+
+#ui([Timeline], "10_timeline_3", (
+  [The time, and the time since injury.],
+  [What happened: here vitals with an alert.],
+  [Who recorded it.],
+  [The colour of the bar is the kind of event, such as red for the injury.],
+))
+
 #tak-slide[
   = Handover
 
@@ -91,6 +207,12 @@ The *Handover* section of a card hands the casualty over to another team. Select
 
 A handover is sent at once to every device with this version. The list shows the team, and the card keeps the chain of handovers with who made each. If two teams take the casualty over at the same time, both stay on the card, marked to confirm, until it is handed over again. Earlier versions and devices without the plugin do not see handovers, and handovers are in no report.
 ]
+
+#ui([Card: handover], "11_handover_1", (
+  [The handover in force: the receiving team and place.],
+  [Who handed the casualty over and when.],
+  [*Hand over to another team* opens the handover dialog.],
+))
 
 #tak-slide[
   = Sync and conflicts
@@ -103,6 +225,18 @@ When the open card is changed on another device, an amber bar reads *This card w
 
 A card from an earlier version stays as it is until it is edited here; its edits are still taken over. *Settings* can update such cards to the new format (see Settings).
 ]
+
+#ui([Values to confirm], "12_conflict_1", (
+  [The box lists the fields changed on two devices at the same time.],
+  [The field and its two values.],
+  [Tap this value to keep it ...],
+  [... or this one. Saving settles it.],
+))
+
+#ui([Card updated while open], "13_card_updated_bar", (
+  [The amber bar: the card was changed on another device while it was open.],
+  [*Reload* shows the new data and keeps your unsaved changes.],
+))
 
 #tak-slide[
   = Missed cards
@@ -151,11 +285,26 @@ Select *Requests* to list every 9-line on the map, newest first, including those
 - Saving a card that has left the scene reminds you of requests that still list it.
 ]
 
+#ui([Requests list], "16_requests_1", (
+  [The title of the request.],
+  [*CASEVAC*: the sender flagged it so.],
+  [*CasualtyKit*: made with the plugin; *ATAK* if made with the built-in tool.],
+  [Line 3, the number of casualties and the pickup site.],
+  [When the request was last updated.],
+))
+
 #tak-slide[
   = Overview
 
 Select *Overview* at the bottom of the list. Each incident has a box with its number of cards, the casualties still on scene per precedence A to E, and the count per status: on scene, evacuation requested, evacuated, returned to duty, deceased and KIA. *Show this incident in the list* makes it the current incident and opens the list.
 ]
+
+#ui([Overview], "17_overview_1", (
+  [The number of incidents and casualties.],
+  [*All incidents*; a box for each incident follows.],
+  [Casualties still on scene per precedence, A to E.],
+  [The number of casualties per status.],
+))
 
 #tak-slide[
   = Settings
@@ -169,6 +318,12 @@ The *Current incident* (a disaster, an exercise or a mission) is shown beside *F
 - *Missed cards*: *Catch up* sets how often the device catches up with the online devices: *Fast (every 5 min)*, *Default (every 15 min)*, *Slow (every 60 min)* or *Off (only when the link comes back)*. *Catch up with online devices* does it now.
 - *Language*: follow ATAK, English or Chinese (Taiwan). The same choice is under ATAK Settings > Tool Preferences > CasualtyKit. The text on cards and in the data sent to other devices stays in English.
 ]
+
+#ui([Settings], "18_settings_1", (
+  [*Language* of the plugin screens.],
+  [What the setting changes.],
+  [*Time display*: local time or Zulu time.],
+), note: [Scroll down for the current incident, handover teams and places, default nationality, DD1380, missed cards, sharing and the data on the device.])
 
 #tak-slide[
   = Sharing settings
@@ -193,3 +348,71 @@ Cards are kept in a database, `atak/tools/casualtykit/cards.sqlite`. On the firs
 
 *Remove all card data* removes every card on this device, the withdrawn cards that keep old copies from coming back, the send log, the card database and the `migrated/` backup. It asks twice. Nothing is sent, and other devices keep their copies.
 ]
+
+#ui([Settings: data on the device], "21_settings_data_1", (
+  [*Update* the old-format cards so that they merge.],
+  [*Remove* the cards of the current incident from this device.],
+  [*Remove all cards* from this device.],
+), note: [Each removal asks first. Nothing is sent, and other devices keep their cards.])
+
+#flow([Workflow: record a new casualty], section: [Workflows], intro: [Each step shows the screen, with a frame round what to tap.], (
+  ("flow1-1_list", [On the list, select *+ At my position* (or *+ At map centre*).]),
+  ("flow1-2_new_card_empty", [A new card opens. Type the battle roster no., then the name.]),
+  ("flow1-4_roster_name_filled", [Select *Precedence*.]),
+  ("flow1-5_precedence_picker", [Choose the precedence, here *A URGENT*.]),
+  ("flow1-7_injury_type_chooser", [Tap the body figure where the casualty is injured and choose the type.]),
+  ("flow1-8_injury_marked", [The injury gets a numbered marker.]),
+  ("flow1-10_vitals_dialog_filled", [Select *+ Vitals*, enter the values and select *Add*.]),
+  ("flow1-11_vitals_added", [The vitals are added with the time and any alert.]),
+))
+
+#flow([Workflow: record a new casualty (continued)], start: 9, (
+  ("flow1-12_treatments_quick_add", [Under *Treatments*, tap a quick-add button, here *Tourniquet*.]),
+  ("flow1-13_tourniquet_site", [Choose where the tourniquet is.]),
+  ("flow1-14_tourniquet_added", [The treatment is added and the tourniquet time starts.]),
+  ("flow1-15_save_send_button", [Select *Save + Send*.]),
+  ("flow1-17_list_new_row", [The casualty is on the list and on the map, and the team has the card.]),
+))
+
+#flow([Workflow: send a 9-line MEDEVAC request], intro: [Lines 3, 5 and 8 come from the cards ticked.], (
+  ("flow2-1_list", [On the list, select *9-line MEDEVAC request*.]),
+  ("flow2-3_casualties_ticked_1", [Tick the casualties to evacuate.]),
+  ("flow2-4_lines_filled_1", [Lines 1 and 2: pickup site, frequency and callsign.]),
+  ("flow2-4_lines_filled_2", [Line 4 equipment, lines 6 and 7 security and marking.]),
+  ("flow2-4_lines_filled_4", [Line 9 terrain, then *Review and send*.]),
+  ("flow2-5_review_preview", [Check the request and select *Send*, or *Edit* to change it.]),
+))
+
+#flow([Workflow: hand a casualty over], (
+  ("flow3-1_card_handover_section", [On the card, select *Hand over to another team*.]),
+  ("flow3-2_handover_dialog", [Type the receiving team, or select *Choose*.]),
+  ("flow3-3_choose_team", [Pick a team from the settings, a recent one or an online device.]),
+  ("flow3-4_choose_place", [Choose the place the same way, if needed.]),
+  ("flow3-5_team_and_place_filled", [Select *Add*. The handover is sent at once.]),
+))
+
+#flow([Workflow: export a DD Form 1380], intro: [The first export on a device shows a notice first; select *OK*.], (
+  ("flow4-1_card_buttons", [On the card, select *Export DD1380...*.]),
+  ("flow4-3_export_dialog", [Choose the format, the page size and the form language.]),
+  ("flow4-4_options_set", [Choose what to do with the file, here *Save*, and select *Export*.]),
+  ("flow4-5_saved", [The file is in `atak/export/dd1380/`. *Open* shows it.]),
+))
+
+#flow([Workflow: correct a time], (
+  ("flow5-1_vitals_rows", [Tap the time of the vitals or treatment.]),
+  ("flow5-2_time_picker", [Turn the day, hour and minute to the right time.]),
+  ("flow5-3_time_changed", [Select *OK*.]),
+  ("flow5-4_corrected_row", [The record moves to the new time. Save the card.]),
+  ("flow5-6_corrected_row_after_save", [The record shows the original time and who corrected it.]),
+))
+
+#flow([Workflow: share settings with the team], intro: [*Import...* and *Send to team members...* work the same way.], (
+  ("flow6-1_settings_share", [In *Settings*, under *Share settings*, select *Export...*.]),
+  ("flow6-2_export_dialog", [Tick the settings to pass on, then *Save .pref* or *Save .dpk*.]),
+))
+
+#flow([Workflow: settle values to confirm], (
+  ("flow7-1_conflict_buttons", [Open the card marked *TO CONFIRM*. Tap the value to keep.]),
+  ("flow7-2_value_tapped", [The card shows the value kept on save.]),
+  ("flow7-4_list_resolved", [Save the card. The list no longer shows *TO CONFIRM*.]),
+))

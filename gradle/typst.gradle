@@ -54,7 +54,7 @@ task setupTypst {
 
 task runTypst(dependsOn: setupTypst) {
     group = "typst"
-    description = "Runs the Typst executable with the first .typ file (excluding formatting.typ)."
+    description = "Compiles each usermanual*.typ in docs/user_manual into a PDF of the same name in the app assets."
 
     // Constants, adjust as needed on a per-project basis
     def srcDir = file("$rootDir/docs/user_manual")
@@ -62,36 +62,14 @@ task runTypst(dependsOn: setupTypst) {
     def assetsDir = file("$rootDir/app/src/main/assets")
 
     doLast {
-        ///// Load the project version
         def pluginVersion = PLUGIN_VERSION
-
-        ///// Load the platform version.
-        Properties properties = new Properties()
-        try {
-            properties.load(new FileInputStream(rootProject.file('gradle.properties')))
-        } catch (IOException e) {
-            // Failed to read from local.properties, handle the exception if needed
-        }
-
         def platformVersion = ATAK_VERSION
 
-        // Find the first *.typ file excluding formatting.typ
-        def typFile = fileTree(srcDir)
-                .include('**/*.typ')
-                .exclude('**/formatting.typ')
-                .first()
-
-        if (!typFile) {
-            throw new GradleException("Error: No *.typ file found in $srcDir")
+        // usermanual.typ (English) and usermanual-zh.typ (zh-TW); formatting.typ is the shared template.
+        def typFiles = fileTree(srcDir).include('usermanual*.typ').files.sort { it.name }
+        if (typFiles.isEmpty()) {
+            throw new GradleException("Error: No usermanual*.typ file found in $srcDir")
         }
-
-        // Replace platform-version and plugin-version
-        def fileContent = typFile.text
-        fileContent = fileContent.replaceAll(/platform-version: ".*?"/, "platform-version: \"$platformVersion\"")
-        fileContent = fileContent.replaceAll(/plugin-version: ".*?"/, "plugin-version: \"$pluginVersion\"")
-
-        // Write the modified content back to the file
-        typFile.text = fileContent
 
         // Check if 'typst' is available
         def typstExecutable = 'typst'
@@ -99,21 +77,28 @@ task runTypst(dependsOn: setupTypst) {
             typstExecutable = "${extractDir}/typst"  // Use the local executable if 'typst' is not found
         }
 
-        // Run the typst compile command
-        def typstCommand = [
-                "${typstExecutable}", "compile",
-                "--root", "$rootDir",
-                "--font-path", "$srcDir",
-                "${typFile.absolutePath}",
-                "${assetsDir.absolutePath}/usermanual.pdf"
-        ]
-        println "Running command: $typstCommand"
-        def process = typstCommand.execute()
+        typFiles.each { typFile ->
+            // Replace platform-version and plugin-version
+            def fileContent = typFile.text
+            fileContent = fileContent.replaceAll(/platform-version: ".*?"/, "platform-version: \"$platformVersion\"")
+            fileContent = fileContent.replaceAll(/plugin-version: ".*?"/, "plugin-version: \"$pluginVersion\"")
+            typFile.text = fileContent
 
-        process.waitForProcessOutput(System.out, System.err)
-        if (process.exitValue() != 0) {
+            def pdfName = typFile.name.replaceAll(/\.typ$/, ".pdf")
+            def typstCommand = [
+                    "${typstExecutable}", "compile",
+                    "--root", "$rootDir",
+                    "--font-path", "$srcDir",
+                    "${typFile.absolutePath}",
+                    "${assetsDir.absolutePath}/${pdfName}"
+            ]
+            println "Running command: $typstCommand"
+            def process = typstCommand.execute()
 
-            throw new GradleException("Error: typst command failed with exit code ${process.exitValue()}")
+            process.waitForProcessOutput(System.out, System.err)
+            if (process.exitValue() != 0) {
+                throw new GradleException("Error: typst command failed with exit code ${process.exitValue()} for ${typFile.name}")
+            }
         }
     }
 }
