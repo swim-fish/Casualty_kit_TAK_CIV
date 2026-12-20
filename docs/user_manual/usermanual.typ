@@ -307,6 +307,44 @@ Select *Overview* at the bottom of the list. Each incident has a box with its nu
 ))
 
 #tak-slide[
+  = Tablets: list and card side by side
+
+On a tablet, *Full screen* at the top of the list shows CasualtyKit over the whole map, with the list on the left and the open screen on the right. The list keeps its precedence boxes, buttons and search at the top while the rows scroll below. *Exit full screen* goes back to the half pane. The choice is kept on the device, and *Show on map* leaves full screen first.
+
+- Select a row to open the card on the right. The row of the open card is framed in blue. The requests, overview, settings and 9-line screens open on the right too.
+- *Close* takes the card off the right-hand side. Selecting another row or a list button while the open card has changes not saved asks first: *Keep editing* or *Discard*.
+- Where there is room, the card's sections sit as boxes in two columns: the casualty, evacuation, injuries and notes on the left; mechanism of injury, signs and symptoms, treatments and handover on the right, with the card's buttons under them. The notes box grows down to where the right-hand column ends, and no button is wider than a box.
+
+The list and the screen sit side by side when the pane is at least 840 dp wide: a tablet in full screen, or a half pane on a tablet held upright. Narrower, they take turns as on a phone.
+]
+
+#ui([Tablets: half pane], "tab1_half_pane", (
+  [*Full screen*: CasualtyKit over the whole map, with the list and the card side by side.],
+), note: [The button is shown on tablets only.])
+
+#ui([Tablets: full screen], "tab2_full_list", (
+  [*Exit full screen*: back to the half pane.],
+  [Select a casualty in the list to open the card here.],
+))
+
+#ui([Tablets: card beside the list], "tab3_full_card", (
+  [The row of the open card, framed in blue.],
+  [*Close (discard changes)*: closes the card without saving it.],
+  [Left column: the casualty, evacuation, injuries and notes.],
+  [Right column: mechanism of injury, signs and symptoms, treatments and handover.],
+))
+
+#ui([Tablets: foot of the card], "tab5_full_card_bottom", (
+  [*Notes* grows down to where the right-hand column ends.],
+  [The card's buttons, under the handover: *Save + Send*, *Save only*, *MIST report*, *Show on map*, *Export DD1380...* and *Withdraw card*.],
+))
+
+#ui([Tablets: changes not saved], "tab4_discard", (
+  [*Keep editing*: stay on the open card.],
+  [*Discard*: drop the changes and open what was selected.],
+), note: [Asked when another row or a list button is selected while the open card has changes not saved.])
+
+#tak-slide[
   = Settings
 
 The *Current incident* (a disaster, an exercise or a mission) is shown beside *Filter* at the top of the list, and under *Settings*. Select it to type a name or pick one of the incidents on cards already received. New cards take it, and a card keeps its incident afterwards. The list shows the current incident; under *Filter* choose *All incidents* to see every card. Cards from another incident are tagged with its name, and cards without an incident are always shown. Every device still receives every card: the incident is a label, not access control.

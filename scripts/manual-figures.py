@@ -11,8 +11,12 @@ so a reshoot only needs this script run again.
 
 Images are written as <shot>.jpg next to marks.json.
 
+The tablet shots (two columns, full screen) come from a separate capture on a 2800x1752
+tablet, in build/manual-shots-tablet/<en|zh-TW>/<shot>.png and .xml, cut by TABLET_CROPS.
+Either capture can be missing: the entries of shots not found are kept from marks.json.
+
 Usage:
-  python scripts/manual-figures.py [--shots build/manual-shots]
+  python scripts/manual-figures.py [--shots build/manual-shots] [--tablet-shots build/manual-shots-tablet]
 
 Needs Pillow.
 """
@@ -218,6 +222,35 @@ FLOW = {
     "flow7-4_list_resolved": [("t", r"HK4402   HUANG, K\.", "C")],
 }
 
+# Tablet shots: shot -> items as in UI, cut from the 2800x1752 landscape screen by TABLET_CROPS
+# (x, y, w, h): below the status bar and the ATAK toolbar, above the navigation bar.
+TABLET = {
+    "tab1_half_pane": [("m", 1, r"Full screen|全畫面", "TL")],
+    "tab2_full_list": [
+        ("m", 1, r"Exit full screen|離開全畫面", "TL"),
+        # The hint's view fills the column, so the callout is placed just left of its text.
+        ("m", 2, {"en": ("px", 1720, 945), "zh": ("px", 1790, 945)}, "C"),
+    ],
+    "tab3_full_card": [
+        ("m", 1, r"TW1187 +LIN, Y\.", "TL"),
+        ("m", 2, r"Close \(discard changes\)|關閉（放棄變更）", "TL"),
+        ("m", 3, r"EVACUATION|後送", "L"),
+        ("m", 4, r"MECHANISM OF INJURY|受傷機轉", "L"),
+    ],
+    "tab5_full_card_bottom": [
+        ("m", 1, r"NOTES|備註", "L"),
+        ("m", 2, r"SAVE \+ SEND|儲存並送出", "TL"),
+    ],
+    "tab4_discard": [
+        ("m", 1, r"Keep editing|繼續編輯", "TL"),
+        ("m", 2, r"Discard|放棄", "TL"),
+    ],
+}
+TABLET_FULL = (0, 170, 2800, 1550)
+TABLET_CROPS = {name: TABLET_FULL for name in TABLET}
+TABLET_CROPS["tab1_half_pane"] = (1404, 170, 1396, 1550)  # the pane only, not the map beside it
+TABLET_WIDTH = 1100  # px of a tablet image
+
 # Map shot: the English capture serves both manuals (the cut shows no plugin text, and
 # the zh-TW capture has tiles still loading). It is cut to the map (png pixels of the
 # 2204x948 capture), with callouts on markers placed by eye (png pixels).
@@ -318,21 +351,32 @@ def save(img, path, width):
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--shots", default=os.path.join(ROOT, "build", "manual-shots"))
+    ap.add_argument("--tablet-shots", default=os.path.join(ROOT, "build", "manual-shots-tablet"))
     args = ap.parse_args()
-    crop_of = crops(args.shots)
+    have_phone = os.path.exists(os.path.join(args.shots, "index.md"))
+    crop_of = crops(args.shots) if have_phone else {}
+    if not have_phone:
+        print(f"{args.shots}: no capture; phone shots kept as they are")
     errors = 0
     for lang, folder in LANGS.items():
         out_dir = os.path.join(OUT, lang)
         os.makedirs(out_dir, exist_ok=True)
+        marks = os.path.join(out_dir, "marks.json")
         data = {}
-        for group, width in ((UI, UI_WIDTH), (FLOW, FLOW_WIDTH)):
+        if os.path.exists(marks):
+            with open(marks, encoding="utf-8") as f:
+                data = json.load(f)
+        groups = [(TABLET, TABLET_WIDTH, args.tablet_shots, TABLET_CROPS)]
+        if have_phone:
+            groups = [(UI, UI_WIDTH, args.shots, None), (FLOW, FLOW_WIDTH, args.shots, None)] + groups
+        for group, width, shots, fixed in groups:
             for shot, items in group.items():
-                png = os.path.join(args.shots, folder, shot + ".png")
+                png = os.path.join(shots, folder, shot + ".png")
                 if not os.path.exists(png):
                     print(f"{lang}: {shot}: no capture, skipped")
                     continue
-                crop = crop_of[shot][folder]
-                dump = nodes(os.path.join(args.shots, folder, shot + ".xml"))
+                crop = fixed[shot] if fixed else crop_of[shot][folder]
+                dump = nodes(os.path.join(shots, folder, shot + ".xml"))
                 entry = {"marks": [], "taps": []}
                 for item in items:
                     kind = item[0]
@@ -348,14 +392,19 @@ def main():
                         print(f"{lang}: {shot}: {e}")
                         errors += 1
                 data[shot] = entry
-                save(Image.open(png), os.path.join(out_dir, shot + ".jpg"), width)
+                img = Image.open(png)
+                if fixed:
+                    x, y, w, h = crop
+                    img = img.crop((x, y, x + w, y + h))
+                save(img, os.path.join(out_dir, shot + ".jpg"), width)
         # The map, cut to the map area.
-        x, y, w, h = MAP_CROP
-        img = Image.open(os.path.join(args.shots, MAP_SOURCE, "03_map.png")).crop((x, y, x + w, y + h))
-        save(img, os.path.join(out_dir, "03_map.jpg"), 640)
-        data["03_map"] = {"marks": [[round((mx - x) / w, 4), round((my - y) / h, 4), n]
-                                    for mx, my, n in MAP_MARKS], "taps": []}
-        with open(os.path.join(out_dir, "marks.json"), "w", encoding="utf-8", newline="\n") as f:
+        if have_phone:
+            x, y, w, h = MAP_CROP
+            img = Image.open(os.path.join(args.shots, MAP_SOURCE, "03_map.png")).crop((x, y, x + w, y + h))
+            save(img, os.path.join(out_dir, "03_map.jpg"), 640)
+            data["03_map"] = {"marks": [[round((mx - x) / w, 4), round((my - y) / h, 4), n]
+                                        for mx, my, n in MAP_MARKS], "taps": []}
+        with open(marks, "w", encoding="utf-8", newline="\n") as f:
             json.dump(data, f, ensure_ascii=False, indent=1, sort_keys=True)
             f.write("\n")
         size = sum(os.path.getsize(os.path.join(out_dir, n)) for n in os.listdir(out_dir))
