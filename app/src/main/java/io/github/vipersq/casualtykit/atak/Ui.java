@@ -105,6 +105,8 @@ class Ui {
      */
     private boolean split;
     /** The pane width from which the list and the other screens are shown side by side. */
+    /** The card's sections go in two columns from this width (dp): each about as wide as a phone. */
+    private static final int SECTIONS_TWO_COLUMNS_DP = 720;
     private static final int SPLIT_MIN_WIDTH_DP = 840;
     /** ...and the height, so the list keeps room for rows below its pinned header. */
     private static final int SPLIT_MIN_HEIGHT_DP = 480;
@@ -2223,6 +2225,7 @@ class Ui {
             col.addView(warn);
         }
 
+        final int sectionsFrom = col.getChildCount();
         // --- identity
         LinearLayout id = card(s(R.string.section_casualty));
         final EditText roster = edit(s(R.string.hint_roster), c.rosterId, CAPS);
@@ -2475,8 +2478,10 @@ class Ui {
         col.addView(tx);
 
         // --- handover: sent at once, not with the rest of the card, so a card has to exist first
+        View handover = null;
         if (!isNew) {
             LinearLayout ho = card(s(R.string.section_handover));
+            handover = ho;
             final LinearLayout hoBox = column();
             ho.addView(hoBox);
             final Card[] shown = { seen };
@@ -2522,6 +2527,14 @@ class Ui {
         nt.addView(notes); nt.addView(responder);
         fieldEdits.put(CardBridge.NOTES, notes); fieldEdits.put(CardBridge.RESPONDER, responder);
         col.addView(nt);
+        // Where there is room the sections sit as boxes in two columns: who the casualty is,
+        // evacuation, injuries and notes on the left; what happened and the care given on the right.
+        SectionGrid sections = new SectionGrid(ctx, px(SECTIONS_TWO_COLUMNS_DP), px(10));
+        List<View> boxes = new ArrayList<>();
+        for (int i = sectionsFrom; i < col.getChildCount(); i++) boxes.add(col.getChildAt(i));
+        col.removeViews(sectionsFrom, boxes.size());
+        for (View v : boxes) sections.add(v, v == moi || v == vit || v == tx || v == handover);
+        col.addView(sections, margins(0, 0, 0, 10));
         if (readOnly) for (int i = cardFrom; i < col.getChildCount(); i++) lock(col.getChildAt(i));
 
         final Runnable apply = () -> {
