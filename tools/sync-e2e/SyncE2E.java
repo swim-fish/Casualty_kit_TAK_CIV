@@ -611,8 +611,11 @@ public class SyncE2E {
         KeyStore ts = KeyStore.getInstance("PKCS12"); ts.load(new ByteArrayInputStream(ca), caPw);
         KeyManagerFactory kmf = KeyManagerFactory.getInstance(KeyManagerFactory.getDefaultAlgorithm()); kmf.init(ks, clientPw);
         TrustManagerFactory tmf = TrustManagerFactory.getInstance(TrustManagerFactory.getDefaultAlgorithm()); tmf.init(ts);
-        SSLContext ctx = SSLContext.getInstance("TLS"); ctx.init(kmf.getKeyManagers(), tmf.getTrustManagers(), null);
+        // TLS 1.2 or 1.3 only: an explicit protocol, not "TLS", so SSL 3.0, TLS 1.0 and 1.1 are never negotiated.
+        SSLContext ctx = SSLContext.getInstance("TLSv1.2"); ctx.init(kmf.getKeyManagers(), tmf.getTrustManagers(), null);
         sock = (SSLSocket) ctx.getSocketFactory().createSocket(host, port);
+        List<String> supported = List.of(sock.getSupportedProtocols());
+        sock.setEnabledProtocols(List.of("TLSv1.3", "TLSv1.2").stream().filter(supported::contains).toArray(String[]::new));
         sock.startHandshake();
         out = sock.getOutputStream();
         Thread t = new Thread(SyncE2E::listen, "listen");
