@@ -264,6 +264,8 @@ class BodyMapView extends View {
 
     @Override
     public boolean onTouchEvent(MotionEvent e) {
+        // Disabled on a card shown read-only: the touch goes on to the scrolling screen.
+        if (!isEnabled()) return false;
         switch (e.getActionMasked()) {
             case MotionEvent.ACTION_DOWN:
                 downX = e.getX(); downY = e.getY();

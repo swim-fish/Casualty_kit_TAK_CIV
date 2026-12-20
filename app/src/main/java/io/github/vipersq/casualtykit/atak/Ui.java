@@ -1888,6 +1888,31 @@ class Ui {
 
     // ------------------------------------------------------------------ card
 
+    /**
+     * The card screen shows a card read-only: record rows, which are drawn again as the screen
+     * changes, get no time link and no remove button. Cleared by {@link #screen()}.
+     */
+    private boolean formLocked;
+
+    /** Tag of a control on the card screen that only changes the view, left usable on a read-only card. */
+    private static final Object VIEW_ONLY = new Object();
+
+    /** Makes the fields and buttons under {@code v} unusable, for a card shown read-only; see {@link #VIEW_ONLY}. */
+    private static void lock(View v) {
+        if (v.getTag() == VIEW_ONLY) return;
+        if (v instanceof ViewGroup) {
+            ViewGroup g = (ViewGroup) v;
+            for (int i = 0; i < g.getChildCount(); i++) lock(g.getChildAt(i));
+        }
+        if (v instanceof EditText || v instanceof BodyMapView) {
+            // Still read in full: a disabled field greys its text, the diagram keeps its colours.
+            v.setEnabled(false);
+        } else if (v.isClickable()) {
+            v.setEnabled(false);
+            v.setAlpha(0.45f);
+        }
+    }
+
     void showCard(final Casualty c, final boolean isNew) {
         // The card this screen opens on. A save replaces what it showed and keeps what arrived since.
         long start = SystemClock.uptimeMillis();
@@ -1915,6 +1940,7 @@ class Ui {
         col.addView(header(isNew ? s(R.string.new_casualty) : s(R.string.tccc_card, c.label()), repo.mgrs(c.lat, c.lon)));
         // A 0.6.1 casualty or a newer version's card: shown as it came, never saved or sent from here.
         final boolean readOnly = !isNew && repo.isReadOnly(c.uid);
+        formLocked = readOnly;
         if (readOnly) col.addView(text(s(repo.isReceivedOld(c.uid) ? R.string.received_old_note : R.string.newer_note), 13, true, Style.AMBER),
                 margins(2, 0, 0, 8));
         if (!isNew) {
@@ -2041,6 +2067,7 @@ class Ui {
         final Runnable[] setMode = new Runnable[1];
         modeBtn[0] = button(s(R.string.mode_all_injuries), Style.CARD, Style.GREY, Style.TEXT, () -> { burnMode = false; setMode[0].run(); });
         modeBtn[1] = button(s(R.string.mode_burns), Style.CARD, Style.GREY, Style.TEXT, () -> { burnMode = true; setMode[0].run(); });
+        modeBtn[0].setTag(VIEW_ONLY); modeBtn[1].setTag(VIEW_ONLY);
         modeRow.addView(modeBtn[0], new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1));
         modeRow.addView(modeBtn[1], new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1));
         inj.addView(modeRow);
@@ -2274,6 +2301,7 @@ class Ui {
         nt.addView(notes); nt.addView(responder);
         fieldEdits.put(CardBridge.NOTES, notes); fieldEdits.put(CardBridge.RESPONDER, responder);
         col.addView(nt);
+        if (readOnly) for (int i = cardFrom; i < col.getChildCount(); i++) lock(col.getChildAt(i));
 
         final Runnable apply = () -> {
             c.rosterId = str(roster); c.name = str(name); c.unit = str(unit); c.allergies = str(allergies); c.bloodType = str(blood);
@@ -2483,12 +2511,13 @@ class Ui {
         l.setOrientation(LinearLayout.HORIZONTAL);
         l.setGravity(Gravity.CENTER_VERTICAL);
         TextView tm = text(shownTime(time), 14, true, Style.BLUE);
-        tm.setPaintFlags(tm.getPaintFlags() | Paint.UNDERLINE_TEXT_FLAG);
+        if (!formLocked) tm.setPaintFlags(tm.getPaintFlags() | Paint.UNDERLINE_TEXT_FLAG);
         tm.setContentDescription(s(R.string.edit_time_title) + " " + shownTime(time));
         tm.setPadding(px(2), px(8), px(10), px(8));
-        tm.setOnClickListener(v -> onTime.run());
+        if (!formLocked) tm.setOnClickListener(v -> onTime.run());
         l.addView(tm);
         l.addView(text(rest, 14, false, Style.TEXT), new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1));
+        if (formLocked) return l;
         Button x = button("X", Style.CARD, Style.GREY, Style.MUTED, onRemove);
         x.setMinHeight(px(38)); x.setMinimumHeight(px(38)); x.setMinWidth(0); x.setMinimumWidth(0);
         l.addView(x, new LinearLayout.LayoutParams(px(44), px(38)));
@@ -3068,6 +3097,7 @@ class Ui {
     private LinearLayout screen() {
         // The language can also be changed under ATAK Settings while the pane is closed.
         if (!Lang.tag().equals(resTag)) { resTag = Lang.tag(); res = Lang.resources(ctx); }
+        formLocked = false;
         listVisible = false;
         requestsVisible = false;
         overviewVisible = false;
@@ -3238,6 +3268,7 @@ class Ui {
         l.setOrientation(LinearLayout.HORIZONTAL);
         l.setGravity(Gravity.CENTER_VERTICAL);
         l.addView(text(s, 14, false, Style.TEXT), new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1));
+        if (formLocked) return l;
         Button x = button("X", Style.CARD, Style.GREY, Style.MUTED, onRemove);
         x.setMinHeight(px(38)); x.setMinimumHeight(px(38)); x.setMinWidth(0); x.setMinimumWidth(0);
         l.addView(x, new LinearLayout.LayoutParams(px(44), px(38)));
