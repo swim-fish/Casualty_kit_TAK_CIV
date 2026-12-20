@@ -197,7 +197,7 @@ class Repo implements CotServiceRemote.CotEventListener {
                         Log.d(TAG, "map event " + event.getType() + " " + item.getUID() + " item "
                                 + System.identityHashCode(item) + (item.getGroup() == null ? " (in no group)" : ""));
                     }
-                    if (removed) markerSeen.remove(item.getUID());
+                    if (removed) { markerSeen.remove(item.getUID()); oldCopySeen.remove(item.getUID()); }
                     // An item already taken off the map: nothing to read or watch.
                     if (!removed && item.getGroup() == null) return;
                     // ATAK imports card events as spot markers itself and then skips the CoT
@@ -606,6 +606,7 @@ class Repo implements CotServiceRemote.CotEventListener {
         if (!started) return;
         started = false;
         markerSeen.clear();
+        oldCopySeen.clear();
         CommsMapComponent.getInstance().removeOnCotEventListener(this);
         MapEventDispatcher med = MapView.getMapView().getMapEventDispatcher();
         med.removeMapEventListener(MapEvent.ITEM_ADDED, iconListener);
@@ -1156,6 +1157,7 @@ class Repo implements CotServiceRemote.CotEventListener {
         synchronized (this) { cards.remove(uid); newer.remove(uid); receivedOld.remove(uid); }
         summaries.remove(uid);
         markerSeen.remove(uid);
+        oldCopySeen.remove(uid);
         sendLog.forget(uid);
         store.remove(uid);
         // Removed now; a removal still waiting could take a later copy's marker.
@@ -1335,6 +1337,15 @@ class Repo implements CotServiceRemote.CotEventListener {
      */
     private final Map<String, String> markerSeen = new java.util.concurrent.ConcurrentHashMap<>();
 
+    /**
+     * Per uid, a digest of the 0.6.1 casualty element last found on the marker of a card held here.
+     * ATAK applies a 0.6.1 event to the existing marker: it moves it and adds the old element
+     * beside our card, which stays on the marker afterwards. A new element there means a 0.6.1
+     * device sent the casualty, which is not taken in; the same one again is left over, and a
+     * later move of the marker is read as usual.
+     */
+    private final Map<String, String> oldCopySeen = new java.util.concurrent.ConcurrentHashMap<>();
+
     /** True when {@code ev} carries a card, or a casualty as an earlier version wrote it. */
     private static boolean carriesCasualty(CotEvent ev) {
         CotDetail d = ev == null ? null : ev.getDetail();
@@ -1425,6 +1436,9 @@ class Repo implements CotServiceRemote.CotEventListener {
                 ev.setStale(now.addMilliseconds((int) Math.min(Integer.MAX_VALUE, STALE_MS)));
                 String own = ownDetail(ev);
                 if (own != null) restored.put(uid, own);
+                // A card an earlier 0.7 build stored still carries the old element; it is not news.
+                String old = oldCopyDigest(ev);
+                if (old != null) oldCopySeen.put(uid, old);
                 CotMapComponent.getInternalDispatcher().dispatch(ev);
                 put++;
             } catch (Exception e) {
@@ -1587,6 +1601,7 @@ class Repo implements CotServiceRemote.CotEventListener {
                 }
                 restored.remove(item.getUID());
             }
+            if (oldCopyOnCard(item.getUID(), ev)) return;
             String key = markerKey(ev);
             if (key != null && key.equals(markerSeen.get(item.getUID()))) {
                 if (BuildConfig.DEBUG) Log.d(TAG, "marker " + item.getUID() + " unchanged since it was last read");
@@ -1597,6 +1612,33 @@ class Repo implements CotServiceRemote.CotEventListener {
         } catch (Exception e) {
             Log.e(TAG, "could not read casualty " + item.getUID(), e);
         }
+    }
+
+    /**
+     * True when a 0.6.1 device has just sent a casualty this device holds a card for, as found on
+     * its marker; see {@link #oldCopySeen}. Its content and place are not taken in, and the marker
+     * is put back where the card has it (or taken off for a withdrawn card).
+     */
+    private boolean oldCopyOnCard(String uid, CotEvent ev) {
+        String digest = oldCopyDigest(ev);
+        if (digest == null || digest.equals(oldCopySeen.get(uid))) return false;
+        oldCopySeen.put(uid, digest);
+        Card card;
+        synchronized (this) { card = cards.get(uid); }
+        // Only when the marker still holds our card: a card from another device arriving beside a
+        // left-over old element is read as usual.
+        Card on = card == null ? null : CardCot.fromCot(ev.toString());
+        if (on == null || !on.equals(card)) return false;
+        Log.i(TAG, "0.6.1 copy of " + uid + " ignored: this device holds its card");
+        if (card.isVoided()) removeMarker(uid);
+        else publish(CardCot.toCot(card, System.currentTimeMillis(), STALE_MS), false);
+        return true;
+    }
+
+    /** A digest of the 0.6.1 casualty element of {@code ev}; null without one. */
+    private static String oldCopyDigest(CotEvent ev) {
+        CotDetail v1 = ev == null || ev.getDetail() == null ? null : ev.getDetail().getFirstChildByName(0, CotCodec.DETAIL_CASUALTY);
+        return v1 == null ? null : Integer.toHexString(v1.toString().hashCode());
     }
 
     /**
