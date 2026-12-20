@@ -153,7 +153,7 @@ Each wound, burn, set of vitals and treatment ends with the callsign of whoever 
 - *MIST report* shows the MIST text for voice or chat.
 - *Show on map* pans to the marker.
 - *Export DD1380...* makes a filled DD Form 1380 from the card (see DD Form 1380 export).
-- *Withdraw card* removes the card for everyone: every device with this version takes it off the list and the map, and an old copy sent later does not bring it back. This cannot be undone. Earlier versions and devices without the plugin do not see the withdrawal.
+- *Withdraw card* removes the card for everyone: every device with this version takes it off the list and the map, and an old copy sent later does not bring it back. This cannot be undone. Devices without the plugin do not see the withdrawal.
 
 Dragging a casualty marker on the map is taken as the casualty's new position and sent at once, without a save.
 

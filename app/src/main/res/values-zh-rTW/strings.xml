@@ -230,7 +230,7 @@
     <string name="hint_handover_at">地點（可不填）</string>
     <string name="handover_need_team">請輸入接手單位</string>
     <string name="handover_sent">%1$s 已交接給 %2$s</string>
-    <string name="handover_note">會立即送給所有安裝這一版的裝置。舊版與未安裝外掛套件的裝置看不到。</string>
+    <string name="handover_note">會立即送給所有安裝這一版的裝置。未安裝外掛套件的裝置看不到。</string>
     <string name="handover_conflict">兩個單位同時接手了這名傷患。</string>
     <string name="handover_replaces">目前由：%1$s
 送出後由新的交接取代。</string>
@@ -561,9 +561,9 @@
     <string name="remove_everything_do">完整移除</string>
     <string name="removed_everything">已完整移除傷患卡資料（%1$d 張）</string>
     <string name="old_format_title">舊格式傷患卡</string>
-    <string name="old_format_note">這些卡片來自舊版，有變更時會整張被取代。更新後才會逐筆合併。</string>
+    <string name="old_format_note">這些卡片由舊版儲存。更新後才會逐筆合併；編輯存檔時也會自動更新。</string>
     <string name="old_format_button">更新 %1$d 張為新格式</string>
-    <string name="old_format_confirm">只改這台裝置，不會送出。若還有裝置使用 0.6.1，它們刪除的紀錄在更新後的卡片上不會跟著消失。</string>
+    <string name="old_format_confirm">只改這台裝置，不會送出。</string>
     <string name="old_format_do">更新</string>
     <string name="old_format_done">已更新 %1$d 張傷患卡</string>
     <string name="removed">已移除 %1$d 張傷患卡</string>
