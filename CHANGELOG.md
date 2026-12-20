@@ -23,6 +23,8 @@ released on its own. Like 0.7, it does not work with 0.6.1 on the network.
 ### Fixes
 
 - The adb debug commands are taken only from adb's shell, not from other apps on the device.
+- The sync end-to-end test tool (`tools/sync-e2e`) connects to the TAK Server only over TLS 1.2 or 1.3
+  (the TPP security scan of build 1013 flagged its TLS setting). The plugin itself is unchanged.
 
 ## 0.7 (unreleased, shipped in 0.7.1)
 
