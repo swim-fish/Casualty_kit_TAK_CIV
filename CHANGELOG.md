@@ -2,6 +2,9 @@
 
 ## 0.7.1 (2026-12-20)
 
+The first release after 0.6.1: it also holds every change listed under 0.7, which was not
+released on its own. Like 0.7, it does not work with 0.6.1 on the network.
+
 ### Tablets
 
 - Full screen: on a tablet a *Full screen* button at the top of the list shows the plugin over the
@@ -21,7 +24,7 @@
 
 - The adb debug commands are taken only from adb's shell, not from other apps on the device.
 
-## 0.7 (2026-12-20)
+## 0.7 (unreleased, shipped in 0.7.1)
 
 ### Sync
 
