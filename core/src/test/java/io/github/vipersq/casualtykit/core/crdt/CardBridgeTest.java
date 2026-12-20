@@ -587,4 +587,17 @@ class CardBridgeTest {
         long t3 = System.nanoTime();
         System.out.println("LD4 lookups for 100 vitals: entryOf " + (t2 - t1) / 1000 + " us, index " + (t3 - t2) / 1000 + " us (check " + (t1 - t0) / 1000 + " us)");
     }
+
+    @Test void anUnknownTimeOfInjuryIsSentAndReadAsUnknown() {
+        Card base = edit(new Card("CASKIT-TOI"), new Card("CASKIT-TOI"), A, T, c -> c.timeOfInjury = T - 600_000);
+        assertEquals(T - 600_000, CardBridge.project(base).timeOfInjury);
+        Card unknown = edit(base, base, B, T + 1000, c -> c.timeOfInjury = 0);
+        assertEquals(0, CardBridge.project(unknown).timeOfInjury);
+        String xml = CardCot.toCot(unknown, T + 2000, STALE);
+        assertEquals(0, CardBridge.project(CardCot.fromCot(xml)).timeOfInjury);
+        assertEquals(0, CotCodec.casualtyFromCot(xml).timeOfInjury, "an older version reads it as unknown too");
+        Card known = edit(unknown, unknown, A, T + 3000, c -> c.timeOfInjury = T - 300_000);
+        assertEquals(T - 300_000, CardBridge.project(known).timeOfInjury, "a time can be set again");
+        assertTrue(known.conflictingFields().isEmpty());
+    }
 }

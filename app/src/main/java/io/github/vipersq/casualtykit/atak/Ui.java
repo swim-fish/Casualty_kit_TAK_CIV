@@ -1651,7 +1651,7 @@ class Ui {
      * keep the Zulu DTG whatever is chosen.
      */
     private String shownTime(long t) {
-        if (t <= 0) return "UNK";
+        if (t <= 0) return s(R.string.unknown_short);
         if (TimeDisplay.zulu()) return Readout.dtg(t);
         Locale loc = res.getConfiguration().locale;
         String pattern = android.text.format.DateFormat.getBestDateTimePattern(loc, "MMMdHHmm");
@@ -2013,7 +2013,9 @@ class Ui {
                 secondary(s(R.string.minus_5_min), () -> { c.timeOfInjury = (c.timeOfInjury > 0 ? c.timeOfInjury : System.currentTimeMillis()) - 5 * 60000L; showToi.run(); }),
                 secondary(s(R.string.now), () -> { c.timeOfInjury = System.currentTimeMillis(); showToi.run(); }),
                 secondary(s(R.string.plus_5_min), () -> { long now = System.currentTimeMillis(); c.timeOfInjury = c.timeOfInjury > 0 ? Math.min(now, c.timeOfInjury + 5 * 60000L) : now; showToi.run(); }),
-                secondary(s(R.string.time_button), () -> timeDialog(s(R.string.toi_time_title), c.timeOfInjury, t -> { c.timeOfInjury = t; showToi.run(); }))));
+                secondary(s(R.string.time_button), () -> timeDialog(s(R.string.toi_time_title), c.timeOfInjury, t -> { c.timeOfInjury = t; showToi.run(); })),
+                // Not known: no time is better than a guess that the elapsed time and the reports would trust.
+                secondary(s(R.string.unknown_short), () -> { c.timeOfInjury = 0; showToi.run(); })));
         LinearLayout moiRow = null;
         for (final Tccc.Mechanism m : Tccc.Mechanism.values()) {
             if (moiRow == null || moiRow.getChildCount() == 3) { moiRow = new LinearLayout(ctx); moi.addView(moiRow); }

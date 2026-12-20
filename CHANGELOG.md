@@ -72,6 +72,9 @@
 
 ### Casualty card
 
+- Time of injury: an UNK button (zh-TW 不明) marks it as not known. The card, the list, MIST and the
+  DD1380 already showed a card without one as unknown, but a new card always took the current time
+  and nothing could clear it.
 - Sex (M, F or not known), beside the roster number. Synced, and written as an optional `sex`
   attribute in the old format; versions without it keep a recorded sex.
 - The time of a vitals or treatment record can be corrected. The record keeps its author and shows

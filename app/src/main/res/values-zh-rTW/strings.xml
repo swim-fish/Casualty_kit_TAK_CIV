@@ -74,6 +74,7 @@
     <string name="minus_5_min">−5 分鐘</string>
     <string name="now">現在</string>
     <string name="plus_5_min">+5 分鐘</string>
+    <string name="unknown_short">不明</string>
     <string name="hint_moi_other">其他受傷機轉（說明）</string>
     <string name="section_injuries">傷勢</string>
     <string name="tap_body">點選人體圖上的受傷部位。</string>

@@ -176,7 +176,7 @@ The *Time display* setting decides whether times on the card are shown in *Local
 
 - *Entering at an earlier time*: the vitals dialog, the treatments card (also for quick add) and the time of injury can be set to an earlier time with *Time...*. The picker shows how long ago the time is. Times later than now are refused.
 - *Correcting a time*: on the card, tap the time of a vitals or treatment row to change it. The record keeps its author and shows the original time and who corrected it (*Time corrected from ... by ...*). If two devices correct the same record at the same time, the correction written last is kept.
-- A card without a time of injury says the time is unknown instead of showing an age.
+- If the time of injury is not known, select *UNK* beside it. The card and the list then say the time is unknown instead of showing an age, MIST writes UNK and the DD1380 leaves the date and time of injury blank. *NOW* or *Time...* sets a time again.
 
 *Timeline*: the two buttons under the card title, *Card* and *Timeline*, switch between the card and the casualty's course: injury, vitals with alerts, treatments, injuries recorded, assessments and handovers, oldest first, each with the time since injury and who recorded it. Corrected times are marked. The timeline includes changes not saved yet; switch back to the card to edit or save.
 ]
