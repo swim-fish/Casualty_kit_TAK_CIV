@@ -118,14 +118,16 @@ class CotSchemaTest {
         String xml = CardCot.toCot(mergedCard(), T0 + 950000, DAY);
         valid("Casualty Card", xml);
         example("casualty-card-v2.cot", xml);
-        // What the schema cannot say: the merged card's uid and the revision of __casualtykit.
+        // What the schema cannot say: the merged card's uid, its revision, and that no
+        // __casualtykit element is written beside it (from 0.7, 0.6.1 does not read cards).
         Element ev = CotCodec.parseXml(xml);
         Element crdt = (Element) ev.getElementsByTagName("__casualtykit_crdt").item(0);
         assertEquals(ev.getAttribute("uid"), crdt.getAttribute("uid"));
         long rev = crdt.hasAttribute("rev0") ? Long.parseLong(crdt.getAttribute("rev0")) : 0;
         NodeList ds = crdt.getElementsByTagName("d");
         for (int i = 0; i < ds.getLength(); i++) rev += Long.parseLong(((Element) ds.item(i)).getAttribute("n"));
-        assertEquals(String.valueOf(rev), ((Element) ev.getElementsByTagName("__casualtykit").item(0)).getAttribute("rev"));
+        assertTrue(rev > 0);
+        assertEquals(0, ev.getElementsByTagName("__casualtykit").getLength());
     }
 
     @Test

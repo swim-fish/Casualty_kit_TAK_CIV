@@ -15,7 +15,9 @@ codecs write still matches them.
 - `status` is one of `ACTIVE`, `EVAC_REQUESTED`, `EVACUATED`, `RETURNED_TO_DUTY`, `DECEASED` (civilian)
   or `KIA` (military, added in v0.4). A reader must treat an unknown status as `ACTIVE`.
 - `<remarks>` holds the MIST report as text, readable on any client.
-- `<__casualtykit v="1">` holds the full DD Form 1380 content. Only the plugin reads it.
+- The card itself is `<__casualtykit_crdt v="2">` (see "Merged card" below). Plugin versions up to
+  0.6.1 wrote `<__casualtykit v="1">` instead, described here because 0.7 still reads it from cards
+  an earlier version stored on a device. 0.7 does not write it and does not work with 0.6.1 devices.
 
 | Element | Attributes |
 |---|---|
@@ -72,11 +74,10 @@ they save the card again.
 
 ### Merged card (`__casualtykit_crdt`, schema v2)
 
-From 0.7 the event carries the card a second time, as a state-based CRDT, in a
-second detail element next to `__casualtykit`. A plugin that knows it merges it with its own card and
-ignores `__casualtykit`, which is then only what the merged card shows, written for devices and
-versions that do not know the new element. Decoding must not depend on the order of elements or
-attributes: stock ATAK reorders attributes when it sends an event on.
+From 0.7 the event carries the card as a state-based CRDT in `__casualtykit_crdt`, beside the stock
+`contact`, `color` and `remarks`. It carries no `__casualtykit` element, so plugin versions up to
+0.6.1 do not read these cards; teams do not mix 0.6.1 and 0.7. Decoding must not depend on the
+order of elements or attributes: stock ATAK reorders attributes when it sends an event on.
 
 ```xml
 <__casualtykit_crdt v="2" uid="CASKIT-..." rev0="5">
@@ -151,11 +152,9 @@ Editing: an edit made from a screen replaces what that screen showed. A field wr
 values the screen had; an assessment names in `over` only the assessments the screen had in force.
 The next dot of a device on a card is its `n` in that card's `vv` plus one.
 
-Revision: `__casualtykit` `rev` is `rev0` plus the sum of `n` over `vv`, so it grows with every edit
-and every merge that brings one in. When a `__casualtykit`-only event from an earlier version
-supersedes the card by the rule above, what it holds that the card does not is added as records
-without a dot, and `rev0` is raised to its `rev` plus one, so that version accepts the card back.
-Nothing is removed for such an event: it cannot say what it deleted.
+Revision: the card's revision is `rev0` plus the sum of `n` over `vv`, so it grows with every edit
+and every merge that brings one in. A card made on a device from a casualty an earlier version
+stored there takes that casualty's records as records without a dot, and `rev0` above its `rev`.
 
 ## Card digest (catching up)
 

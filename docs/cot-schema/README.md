@@ -65,9 +65,9 @@ These are stated in the schema annotations and checked by `tools/Validate.java`:
 
 | Rule | Format |
 |---|---|
-| `detail` has `__casualtykit`, which has exactly one `patient` and one `injury` | casualty card |
+| `detail` has `__casualtykit` or `__casualtykit_crdt`; a `__casualtykit` has exactly one `patient` and one `injury` | casualty card |
 | at most one `__casualtykit_crdt`; its `uid` equals the event `uid`; exactly one `vv` | casualty card v2 |
-| `__casualtykit/@rev` = `rev0` + the sum of `vv/d/@n` | casualty card v2 |
+| when an event holds both elements (events stored by 0.7 builds before 2026-12-20): `__casualtykit/@rev` = `rev0` + the sum of `vv/d/@n` | casualty card v2 |
 | the format of `f/@v` depends on `f/@n` (`pos`, `nat`, `ptype`, `toi`, `moi`) | casualty card v2 |
 | `detail` has `_medevac_` | 9-line |
 | `h` holds 4 hex digits for each of the `n` buckets | card digest |
@@ -102,4 +102,4 @@ as `__casualtykt`; the first rule above does.
 | 0.2 | `wound` gains `view`, `x`, `y` |
 | 0.4 | status `KIA` |
 | 0.6 | `__casualtykit/@incident`; burns (`pct`, `depth`, `injury/@tbsa`); 9-line writes one count per A to E category (0.4 and earlier folded B into A and E into D) |
-| 0.7 | `__casualtykit_crdt` (schema v2) with handover, void and corrected times; settings file and settings data package |
+| 0.7 | `__casualtykit_crdt` (schema v2) with handover, void and corrected times, written without `__casualtykit` (v1 is read only from cards stored by an earlier version); settings file and settings data package |

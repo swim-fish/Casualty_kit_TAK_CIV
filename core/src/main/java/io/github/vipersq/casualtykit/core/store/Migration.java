@@ -36,8 +36,9 @@ public final class Migration {
     /** What an event holds, or null when it is no casualty at all. */
     public static CardStorage.Kind kindOf(String event) {
         if (CardCot.fromCot(event) != null) return CardStorage.Kind.CRDT;
-        if (CotCodec.casualtyFromCot(event) == null) return null;
-        return CardCot.hasCard(event) ? CardStorage.Kind.NEWER : CardStorage.Kind.LEGACY;
+        // A newer version's card is kept whether or not it carries an earlier version's element.
+        if (CardCot.hasCard(event)) return uidOf(event) == null ? null : CardStorage.Kind.NEWER;
+        return CotCodec.casualtyFromCot(event) == null ? null : CardStorage.Kind.LEGACY;
     }
 
     /** The uid of the casualty an event describes, or null. */
@@ -45,7 +46,14 @@ public final class Migration {
         Card card = CardCot.fromCot(event);
         if (card != null) return card.uid;
         Casualty c = CotCodec.casualtyFromCot(event);
-        return c == null ? null : c.uid;
+        if (c != null) return c.uid;
+        if (!CardCot.hasCard(event)) return null;
+        try {
+            String uid = CotCodec.parseXml(event).getAttribute("uid");
+            return uid.isEmpty() ? null : uid;
+        } catch (Exception e) {
+            return null;
+        }
     }
 
     /**

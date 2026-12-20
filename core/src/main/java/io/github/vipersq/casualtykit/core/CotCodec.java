@@ -25,8 +25,9 @@ import org.xml.sax.InputSource;
 /**
  * Cursor-on-Target encoding. See docs/COT-SPEC.md.
  *
- * A casualty is a spot marker (b-m-p-s-m) so every TAK client shows it, with the full card in a
- * {@code __casualtykit} detail that only this plugin reads. A 9-line is the stock CASEVAC type
+ * A casualty is a spot marker (b-m-p-s-m) so every TAK client shows it. Up to 0.6.1 the full card
+ * was a {@code __casualtykit} detail; from 0.7 the card is {@code __casualtykit_crdt} (see
+ * {@code crdt.CardCot}) and this encoding is kept for cards an earlier version stored on a device. A 9-line is the stock CASEVAC type
  * (b-r-f-h-c) with the standard {@code _medevac_} detail, so stock ATAK/WinTAK open it in their own
  * 9-line tool, plus a small {@code __casualtykit9} detail carrying what the stock schema cannot.
  */
@@ -41,13 +42,23 @@ public final class CotCodec {
 
     // ---------------------------------------------------------------- casualty
 
-    public static String toCot(Casualty c, long now, long staleMs) {
+    /** The casualty as the event an earlier version wrote: the marker and the {@code __casualtykit} detail. */
+    public static String toCot(Casualty c, long now, long staleMs) { return toCot(c, now, staleMs, true); }
+
+    /**
+     * The marker only: point, callsign, colour and MIST remarks, what a device without the plugin
+     * shows. A card event adds the card to it; it no longer carries {@code __casualtykit}.
+     */
+    public static String markerCot(Casualty c, long now, long staleMs) { return toCot(c, now, staleMs, false); }
+
+    private static String toCot(Casualty c, long now, long staleMs, boolean withCasualty) {
         try {
             Document d = newDoc();
             Element detail = event(d, c.uid, TYPE_CASUALTY, now, staleMs, c.lat, c.lon, c.hae);
             child(d, detail, "contact").setAttribute("callsign", c.label());
             child(d, detail, "color").setAttribute("argb", String.valueOf(c.status.isDead() ? Tccc.DEAD_ARGB : c.precedence.argb));
             child(d, detail, "remarks").setTextContent(Readout.mist(c));
+            if (!withCasualty) return write(d);
 
             Element k = child(d, detail, DETAIL_CASUALTY);
             k.setAttribute("v", String.valueOf(SCHEMA));

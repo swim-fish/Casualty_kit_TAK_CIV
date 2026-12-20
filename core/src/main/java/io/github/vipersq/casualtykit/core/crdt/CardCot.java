@@ -7,16 +7,16 @@ import org.w3c.dom.Node;
 import io.github.vipersq.casualtykit.core.CotCodec;
 
 /**
- * A card as a CoT event. The event is the one {@link CotCodec} writes for the casualty the card
- * shows, so a device without the plugin sees the marker and an older plugin version reads the
- * card, with the card itself added as a second detail element.
+ * A card as a CoT event: the marker {@link CotCodec#markerCot} writes for the casualty the card
+ * shows, so a device without the plugin sees it, with the card added as a detail element. From
+ * 0.7 the event carries no {@code __casualtykit} element: 0.6.1 devices do not read these cards.
  */
 public final class CardCot {
     private CardCot() {}
 
     public static String toCot(Card card, long now, long staleMs) {
         try {
-            Element ev = CotCodec.parseXml(CotCodec.toCot(CardBridge.project(card), now, staleMs));
+            Element ev = CotCodec.parseXml(CotCodec.markerCot(CardBridge.project(card), now, staleMs));
             Document d = ev.getOwnerDocument();
             Node detail = ev.getElementsByTagName("detail").item(0);
             detail.appendChild(CardCodec.element(d, card));

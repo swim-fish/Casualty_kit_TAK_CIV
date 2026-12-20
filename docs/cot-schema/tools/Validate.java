@@ -72,7 +72,7 @@ public class Validate {
         if (kind.equals("Casualty Card")) {
             Element detail = child(root, "detail");
             Element v1 = child(detail, "__casualtykit"), v2 = child(detail, "__casualtykit_crdt");
-            if (v1 == null) errors.add("detail has no __casualtykit");
+            if (v1 == null && v2 == null) errors.add("detail has neither __casualtykit nor __casualtykit_crdt");
             if (v1 != null) {
                 if (children(v1, "patient").size() != 1) errors.add("__casualtykit needs exactly one patient");
                 if (children(v1, "injury").size() != 1) errors.add("__casualtykit needs exactly one injury");

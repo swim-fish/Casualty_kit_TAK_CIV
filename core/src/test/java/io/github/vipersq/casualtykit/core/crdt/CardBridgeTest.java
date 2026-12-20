@@ -114,15 +114,16 @@ class CardBridgeTest {
         assertFalse(CardBridge.absorb(card, copy(legacy())), "taking over the same casualty again changes nothing");
     }
 
-    @Test void theEventCarriesTheCardAndStillReadsAsACasualty() {
+    @Test void theEventCarriesTheCardAndTheMarkerOnly() {
         Card card = edit(CardBridge.fromLegacy(legacy()), CardBridge.fromLegacy(legacy()), A, T + 60_000, c -> c.vitals.add(new Vitals(T + 60_000).pulse(110)));
         String xml = CardCot.toCot(card, T + 61_000, STALE);
         assertTrue(CardCot.hasCard(xml));
         assertEquals(card, CardCot.fromCot(xml));
-        Casualty asOld = CotCodec.casualtyFromCot(xml);
-        assertEquals(2, asOld.vitals.size(), "an older version reads the card's records, not the card's own elements too");
-        assertEquals(content(CardBridge.project(card)), content(asOld));
-        assertEquals("devA-CS", asOld.editor);
+        assertNull(CotCodec.casualtyFromCot(xml), "no __casualtykit element: 0.6.1 does not read 0.7 cards");
+        assertFalse(xml.contains("<" + CotCodec.DETAIL_CASUALTY + " "));
+        Casualty shown = CardBridge.project(card);
+        assertTrue(xml.contains("callsign=\"" + shown.label() + "\""), "a device without the plugin still sees the marker");
+        assertTrue(xml.contains("<remarks>"));
         assertNull(CardCot.fromCot(xml.replaceFirst(java.util.regex.Pattern.quote(card.uid), "CASKIT-OTHER")), "a card under another event's uid is refused");
     }
 
@@ -231,8 +232,8 @@ class CardBridgeTest {
 
     @Test void anEditOnAnOlderVersionIsTakenOverWithoutLosingOurs() {
         Card card = edit(CardBridge.fromLegacy(legacy()), CardBridge.fromLegacy(legacy()), A, T + 60_000, c -> c.vitals.add(new Vitals(T + 60_000).pulse(110)));
-        // An older version received our event, edited its whole-card copy and sent it back.
-        Casualty old = CotCodec.casualtyFromCot(CardCot.toCot(card, T + 61_000, STALE));
+        // An older version edited its whole-card copy and sent it back.
+        Casualty old = CotCodec.casualtyFromCot(CotCodec.toCot(CardBridge.project(card), T + 61_000, STALE));
         old.vitals.add(new Vitals(T + 120_000).pulse(99)); old.name = "LIN M";
         old.touch(T + 121_000, "OLD-1");
         assertTrue(CardBridge.project(card).isSupersededBy(old));
@@ -350,14 +351,11 @@ class CardBridgeTest {
         Casualty after = CardBridge.project(saved);
         assertTrue(after.vitals.isEmpty());
         assertTrue(after.treatments.isEmpty());
-        // Neither the older element nor the reports carry it.
-        Casualty older = CotCodec.casualtyFromCot(CardCot.toCot(saved, T + 6000, STALE));
-        assertTrue(older.vitals.isEmpty());
-        assertTrue(older.treatments.isEmpty());
+        // The reports do not carry it.
         assertFalse(io.github.vipersq.casualtykit.core.Readout.mist(after).contains("118"));
     }
 
-    @Test void aHandoverTravelsWithTheCardAndStaysOutOfTheOlderElement() {
+    @Test void aHandoverTravelsWithTheCard() {
         Card a = CardBridge.fromLegacy(legacy());
         a.handOver(A, T + 10_000, "AID-STN", null, a);
         a.callsign(A, "MEDIC-A");   // a callsign is kept only for a device that has edited the card
@@ -372,10 +370,7 @@ class CardBridgeTest {
         assertEquals(3, back.live(Entry.HANDOVER).size());
         assertEquals("", back.live(Entry.HANDOVER).get(0).get("at"));
         assertEquals("MEDIC-A", CardBridge.author(back, back.live(Entry.HANDOVER).get(0)));
-        // An earlier version reads the same casualty with or without handovers.
-        Casualty older = CotCodec.casualtyFromCot(xml), plain = CotCodec.casualtyFromCot(CardCot.toCot(CardBridge.fromLegacy(legacy()), T + 30_000, STALE));
-        assertEquals(plain.notes, older.notes);
-        assertEquals(plain.status, older.status);
+        assertFalse(io.github.vipersq.casualtykit.core.Readout.mist(CardBridge.project(back)).contains("EVAC-1"), "handovers are in no report");
         back.handOver(B, T + 40_000, "ROLE2", "", back);
         assertEquals(1, back.handovers().size());
         assertEquals("ROLE2", back.handovers().get(0).get("to"));
@@ -520,26 +515,25 @@ class CardBridgeTest {
         assertEquals("4", merged.burnHeads("Head").get(0).get("pct"));
     }
 
-    @Test void aCardOfANewerVersionIsNotReadButItsCasualtyIs() {
+    @Test void aCardOfANewerVersionIsNotRead() {
         String xml = CardCot.toCot(CardBridge.fromLegacy(legacy()), T, STALE);
         java.util.regex.Matcher m = java.util.regex.Pattern.compile("(<" + CardCodec.DETAIL + "[^>]*\\sv=\")(\\d+)\"").matcher(xml);
         assertTrue(m.find());
         String newer = xml.substring(0, m.start(2)) + (Integer.parseInt(m.group(2)) + 1) + xml.substring(m.end(2));
         assertNull(CardCot.fromCot(newer), "a newer card is not guessed at");
         assertTrue(CardCot.hasCard(newer), "but it is known to be there, so it is not converted");
-        assertEquals("LIN", CotCodec.casualtyFromCot(newer).name);
+        assertNull(CotCodec.casualtyFromCot(newer), "nor shown: it carries no earlier version's element");
     }
 
-    @Test void sexGoesThroughTheCardAndBothElements() {
+    @Test void sexGoesThroughTheCard() {
         Card opened = CardBridge.fromLegacy(legacy());
         Card saved = edit(opened, opened, A, T + 60_000, c -> c.sex = Casualty.FEMALE);
         assertEquals("F", CardBridge.project(saved).sex);
         String xml = CardCot.toCot(saved, T + 60_000, STALE);
         assertEquals("F", CardBridge.project(CardCot.fromCot(xml)).sex);
-        assertEquals("F", CotCodec.casualtyFromCot(xml).sex, "the old-format element says it too");
         Card cleared = edit(saved, saved, B, T + 90_000, c -> c.sex = "");
         assertEquals("", CardBridge.project(cleared).sex, "a version that knows the field can clear it");
-        assertFalse(CardCot.toCot(cleared, T + 90_000, STALE).contains(" sex="), "not known: left out of the old-format element");
+        assertEquals("", CardBridge.project(CardCot.fromCot(CardCot.toCot(cleared, T + 90_000, STALE))).sex);
     }
 
     @Test void anOlderVersionsEditKeepsTheSex() {
@@ -595,7 +589,6 @@ class CardBridgeTest {
         assertEquals(0, CardBridge.project(unknown).timeOfInjury);
         String xml = CardCot.toCot(unknown, T + 2000, STALE);
         assertEquals(0, CardBridge.project(CardCot.fromCot(xml)).timeOfInjury);
-        assertEquals(0, CotCodec.casualtyFromCot(xml).timeOfInjury, "an older version reads it as unknown too");
         Card known = edit(unknown, unknown, A, T + 3000, c -> c.timeOfInjury = T - 300_000);
         assertEquals(T - 300_000, CardBridge.project(known).timeOfInjury, "a time can be set again");
         assertTrue(known.conflictingFields().isEmpty());

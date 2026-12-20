@@ -1287,8 +1287,7 @@ class Repo implements CotServiceRemote.CotEventListener {
     public void onCotEvent(CotEvent ev, Bundle extras) {
         try {
             if (ev != null && Digest.TYPE.equals(ev.getType())) { onDigest(ev); return; }
-            if (ev == null || !CotCodec.TYPE_CASUALTY.equals(ev.getType()) || ev.getDetail() == null
-                    || ev.getDetail().getFirstChildByName(0, CotCodec.DETAIL_CASUALTY) == null) return;
+            if (ev == null || !CotCodec.TYPE_CASUALTY.equals(ev.getType()) || !carriesCasualty(ev)) return;
             final String xml = ev.toString();
             if (whenLoaded(new Runnable() { @Override public void run() { receive(xml); } })) return;
             receive(xml);
@@ -1316,6 +1315,13 @@ class Repo implements CotServiceRemote.CotEventListener {
      */
     private final Map<String, String> markerSeen = new java.util.concurrent.ConcurrentHashMap<>();
 
+    /** True when {@code ev} carries a card, or a casualty as an earlier version wrote it. */
+    private static boolean carriesCasualty(CotEvent ev) {
+        CotDetail d = ev == null ? null : ev.getDetail();
+        return d != null && (d.getFirstChildByName(0, CardCodec.DETAIL) != null
+                || d.getFirstChildByName(0, CotCodec.DETAIL_CASUALTY) != null);
+    }
+
     /** {@link #ownDetail} and the point of {@code ev}; null without a casualty element. */
     private static String markerKey(CotEvent ev) {
         String own = ownDetail(ev);
@@ -1328,11 +1334,11 @@ class Repo implements CotServiceRemote.CotEventListener {
     private static String ownDetail(CotEvent ev) {
         if (ev == null || ev.getDetail() == null) return null;
         CotDetail a = ev.getDetail().getFirstChildByName(0, CotCodec.DETAIL_CASUALTY);
-        if (a == null) return null;
         CotDetail b = ev.getDetail().getFirstChildByName(0, CardCodec.DETAIL);
+        if (a == null && b == null) return null;
         try {
             java.security.MessageDigest md = java.security.MessageDigest.getInstance("SHA-256");
-            byte[] h = md.digest((a + "\u0000" + (b == null ? "" : b.toString())).getBytes("UTF-8"));
+            byte[] h = md.digest(((a == null ? "" : a.toString()) + "\u0000" + (b == null ? "" : b.toString())).getBytes("UTF-8"));
             return android.util.Base64.encodeToString(h, android.util.Base64.NO_WRAP);
         } catch (Exception e) {
             return null;
@@ -1549,8 +1555,7 @@ class Repo implements CotServiceRemote.CotEventListener {
         if (!isCasualtyUid(item.getUID()) || !CotCodec.TYPE_CASUALTY.equals(item.getType())) return;
         try {
             CotEvent ev = CotEventFactory.createCotEvent(item);
-            if (ev == null || ev.getDetail() == null
-                    || ev.getDetail().getFirstChildByName(0, CotCodec.DETAIL_CASUALTY) == null) {
+            if (!carriesCasualty(ev)) {
                 Log.d(TAG, "marker " + item.getUID() + " carries no casualty detail");
                 return;
             }

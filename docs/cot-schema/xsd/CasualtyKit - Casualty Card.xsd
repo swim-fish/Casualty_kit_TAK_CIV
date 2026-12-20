@@ -4,8 +4,11 @@
   type b-m-p-s-m (spot marker), so a client without the plugin still shows the marker.
   detail holds:
     contact, color, remarks   stock details for clients without the plugin
-    __casualtykit             schema v1, written by every version (required)
-    __casualtykit_crdt        schema v2, plugin 0.7 and later
+    __casualtykit_crdt        schema v2: the card, plugin 0.7 and later
+    __casualtykit             schema v1: the card as plugin versions up to 0.6.1 wrote it.
+                              0.7 no longer writes it beside the card; it still reads it from
+                              cards an earlier version stored on a device.
+  An event holds one of the two card elements.
   detail may hold other elements (for example _flow-tags_ added by TAK Server); they are
   validated only when this schema declares them. Element order is not significant.
 -->
