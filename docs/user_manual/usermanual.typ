@@ -205,7 +205,7 @@ The *Handover* section of a card hands the casualty over to another team. Select
 - *Choose* beside the team and the place opens a list with a search field: the teams or places from the settings, those used recently and, for the team, the devices online (ATAK contacts).
 - The dialog lists the handovers in force; the new handover replaces them all, including one that arrived while the card was open.
 
-A handover is sent at once to every device with this version. The list shows the team, and the card keeps the chain of handovers with who made each. If two teams take the casualty over at the same time, both stay on the card, marked to confirm, until it is handed over again. Earlier versions and devices without the plugin do not see handovers, and handovers are in no report.
+A handover is sent at once to every device with this version. The list shows the team, and the card keeps the chain of handovers with who made each. If two teams take the casualty over at the same time, both stay on the card, marked to confirm, until it is handed over again. Devices without the plugin do not see handovers, and handovers are in no report.
 ]
 
 #ui([Card: handover], "11_handover_1", (
@@ -243,7 +243,7 @@ This version does not work with 0.6.1: every device of the team needs 0.7. A cas
 
 A card saved and sent while the TAK Server link is down is sent again when the link comes back, also after an ATAK restart. Every card this device sent from 10 minutes before the drop is sent again; edits stored with *Save only* are not part of this resend.
 
-TAK Server does not replay what a device missed while it was away, so devices exchange a small summary of their cards. A device that holds something another lacks sends those cards again, a few a second. This happens when a server link comes up, at start, on a timer set in the settings (*Catch up*), and when *Catch up with online devices* is selected in the settings. Earlier versions and devices without the plugin ignore it; nothing is drawn on the map.
+TAK Server does not replay what a device missed while it was away, so devices exchange a small summary of their cards. A device that holds something another lacks sends those cards again, a few a second. This happens when a server link comes up, at start, on a timer set in the settings (*Catch up*), and when *Catch up with online devices* is selected in the settings. Devices without the plugin ignore it; nothing is drawn on the map.
 
 A card removed from this device only (*Remove data* in the settings) comes back at the next catch-up from any online device that still holds it. To remove a card for everyone, withdraw it.
 ]
