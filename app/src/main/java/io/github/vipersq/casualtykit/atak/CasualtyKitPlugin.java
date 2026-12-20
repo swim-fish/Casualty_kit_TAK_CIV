@@ -36,8 +36,12 @@ public class CasualtyKitPlugin implements IPlugin {
     private final LayerDrawable toolIcon;
     private final Drawable iconRing, iconDot;
     private final Repo repo = new Repo();
-    private Pane pane;
+    /** The pane on show or last shown: {@link #halfPane} or {@link #fullPane}, both around {@link #root}. */
+    private Pane pane, halfPane, fullPane;
+    private FrameLayout root;
     private Ui ui;
+    /** Whether the pane covers the whole screen. Kept on this device only, not in the shared settings. */
+    private static final String KEY_FULL_SCREEN = "casualtykit_device.full_screen";
     /**
      * Cards that give no nationality show the default nationality; follow its setting and the
      * language, whose default it is when unset. Held here because Android keeps only a weak
@@ -130,17 +134,53 @@ public class CasualtyKitPlugin implements IPlugin {
     }
 
     private void showPane() {
-        if (pane == null) {
-            FrameLayout root = new FrameLayout(pluginContext);
+        if (root == null) {
+            root = new FrameLayout(pluginContext);
             ui = new Ui(pluginContext, root, repo);
-            pane = new PaneBuilder(root)
-                    .setMetaValue(Pane.RELATIVE_LOCATION, Pane.Location.Default)
-                    .setMetaValue(Pane.PREFERRED_WIDTH_RATIO, 0.5D)
-                    .setMetaValue(Pane.PREFERRED_HEIGHT_RATIO, 0.5D)
-                    .build();
+            ui.fullScreen = new Ui.FullScreen() {
+                @Override public boolean on() { return fullScreen(); }
+                @Override public void set(boolean on) { setFullScreen(on); }
+            };
         }
+        if (pane == null || !uiService.isPaneVisible(pane)) pane = paneFor(fullScreen());
         ui.showList();
         if (!uiService.isPaneVisible(pane))
             uiService.showPane(pane, null);
+    }
+
+    private static SharedPreferences prefs() {
+        return PreferenceManager.getDefaultSharedPreferences(MapView.getMapView().getContext());
+    }
+
+    private boolean fullScreen() { return prefs().getBoolean(KEY_FULL_SCREEN, false); }
+
+    /** A pane's size is fixed when it is built, so each size has its own pane around the same views. */
+    private Pane paneFor(boolean full) {
+        if (full && fullPane == null) fullPane = buildPane(1.0D);
+        if (!full && halfPane == null) halfPane = buildPane(0.5D);
+        return full ? fullPane : halfPane;
+    }
+
+    private Pane buildPane(double ratio) {
+        return new PaneBuilder(root)
+                .setMetaValue(Pane.RELATIVE_LOCATION, Pane.Location.Default)
+                .setMetaValue(Pane.PREFERRED_WIDTH_RATIO, ratio)
+                .setMetaValue(Pane.PREFERRED_HEIGHT_RATIO, ratio)
+                .build();
+    }
+
+    /** Shows the pane in the other size, keeping what is on it. */
+    private void setFullScreen(boolean on) {
+        prefs().edit().putBoolean(KEY_FULL_SCREEN, on).apply();
+        Pane next = paneFor(on);
+        if (next == pane) return;
+        Pane old = pane;
+        pane = next;
+        if (old == null || !uiService.isPaneVisible(old)) return;
+        uiService.closePane(old);
+        // The views go to the new pane at once: take them off the old one if closing left them there.
+        if (root.getParent() instanceof android.view.ViewGroup) ((android.view.ViewGroup) root.getParent()).removeView(root);
+        uiService.showPane(next, null);
+        ui.paneMoved();
     }
 }

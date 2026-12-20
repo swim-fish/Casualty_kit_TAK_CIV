@@ -23,6 +23,15 @@
     <string name="cancel">取消</string>
     <string name="add">新增</string>
     <string name="close">關閉</string>
+    <string name="full_screen">全畫面</string>
+    <string name="full_screen_exit">離開全畫面</string>
+    <string name="close_detail">關閉</string>
+    <string name="close_discard">關閉（放棄變更）</string>
+    <string name="select_casualty">從清單選擇一位傷患。</string>
+    <string name="discard_title">放棄變更？</string>
+    <string name="discard_message">開啟中的傷患卡有尚未儲存的變更。</string>
+    <string name="discard">放棄</string>
+    <string name="keep_editing">繼續編輯</string>
     <string name="copy">複製</string>
     <string name="copied">已複製</string>
     <string name="other_ellipsis">其他……</string>

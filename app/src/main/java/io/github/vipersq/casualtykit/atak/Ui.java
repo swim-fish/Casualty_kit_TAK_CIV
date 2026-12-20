@@ -104,6 +104,18 @@ class Ui {
      * phone: opening any other screen replaces the list, and going back builds it again.
      */
     private boolean split;
+    /** The pane width from which the list and the other screens are shown side by side. */
+    private static final int SPLIT_MIN_WIDTH_DP = 840;
+    /** ...and the height, so the list keeps room for rows below its pinned header. */
+    private static final int SPLIT_MIN_HEIGHT_DP = 480;
+    /** The pane as a whole: half the screen or all of it. Set by the plugin; null leaves no toggle. */
+    interface FullScreen { boolean on(); void set(boolean on); }
+    FullScreen fullScreen;
+    /** The saved card open in the detail column, or null. */
+    private String detailUid;
+    /** Whether the open card has changes not saved yet; null when no card is open or it cannot change. */
+    interface Dirty { boolean dirty(); }
+    private Dirty cardDirty;
     /** Whether {@link #detailHost} holds a screen; in one column it is then the host on screen. */
     private boolean detailShown;
     private final Repo repo;
@@ -240,6 +252,7 @@ class Ui {
         this.ctx = pluginContext;
         this.root = root;
         this.repo = repo;
+        this.dp = pluginContext.getResources().getDisplayMetrics().density;
         frame = new LinearLayout(pluginContext);
         frame.setOrientation(LinearLayout.HORIZONTAL);
         frame.setBackgroundColor(Style.BG);
@@ -251,7 +264,12 @@ class Ui {
         frame.addView(divider);
         frame.addView(detailHost);
         root.addView(frame, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
-        this.dp = pluginContext.getResources().getDisplayMetrics().density;
+        // Two columns once the pane is wide enough, decided again when it is resized or turned.
+        frame.addOnLayoutChangeListener((v, l, t, r, b, ol, ot, or, ob) -> {
+            if (r - l == or - ol && b - t == ob - ot) return;
+            final boolean wide = (r - l) / dp >= SPLIT_MIN_WIDTH_DP && (b - t) / dp >= SPLIT_MIN_HEIGHT_DP;
+            frame.post(() -> { if (wide != split) setSplit(wide); else if (split) applyLayout(); });
+        });
         this.res = Lang.resources(pluginContext);
         this.resTag = Lang.tag();
         repo.onRemoteChange = () -> {
@@ -297,10 +315,90 @@ class Ui {
     /** Whether the cards were still loading when the list screen was built: it shows a line saying so. */
     private boolean listWasLoading;
 
-    /** Shows the list: in one column it replaces the screen on show. */
+    /**
+     * Shows the list. In one column it replaces the screen on show; in two it closes the screen in
+     * the other column, and the list, which stays, shows what changed.
+     */
     void showList() {
         repo.setOpenCard(null);
+        if (split && listView != null) {
+            closeDetail();
+            refreshList();
+            return;
+        }
+        if (split) closeDetail();
         buildList();
+    }
+
+    /** Builds the list again after its filter changed; in two columns the other column stays. */
+    private void relist() {
+        if (split) buildList(); else showList();
+    }
+
+    /** Two columns: empties the other column and says what goes there. */
+    private void closeDetail() {
+        resetDetail();
+        detailShown = false;
+        showPlaceholder();
+        applyLayout();
+        if (listAdapter != null) listAdapter.notifyDataSetChanged();
+    }
+
+    /** What the empty detail column says. */
+    private void showPlaceholder() {
+        detailHost.removeAllViews();
+        TextView t = text(s(R.string.select_casualty), 15, false, Style.MUTED);
+        t.setGravity(Gravity.CENTER);
+        detailHost.addView(t, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+    }
+
+    /** The open screen's button back to the list, relabelled when the columns change. */
+    private Button detailBack;
+    private int detailBackRes;
+
+    private Button backButton(int back) {
+        detailBack = secondary(backLabel(back), this::showList);
+        detailBackRes = back;
+        return detailBack;
+    }
+
+    /** "Back" in one column; in two, the list stays, so the other column is closed instead. */
+    private String backLabel(int back) {
+        if (!split) return s(back);
+        return s(back == R.string.back_discard ? R.string.close_discard : R.string.close_detail);
+    }
+
+    /**
+     * Runs {@code then}, which replaces the open screen, after asking first when the open card has
+     * changes not saved. In one column the list is only on screen when no card is open.
+     */
+    private void leaveDetail(final Runnable then) {
+        if (cardDirty == null || !cardDirty.dirty()) { then.run(); return; }
+        new AlertDialog.Builder(dialogContext())
+                .setTitle(s(R.string.discard_title))
+                .setMessage(s(R.string.discard_message))
+                .setNegativeButton(s(R.string.keep_editing), null)
+                .setPositiveButton(s(R.string.discard), (d, w) -> then.run())
+                .show();
+    }
+
+    /** Changes between one column and two, keeping the screen on show and the list's place. */
+    private void setSplit(boolean on) {
+        split = on;
+        if (detailBack != null) detailBack.setText(backLabel(detailBackRes));
+        if (on && !detailShown) showPlaceholder();
+        if (on || !detailShown) {
+            // The list is on screen in either case, with a pinned header only in two columns.
+            rememberListPlace();
+            buildList();
+        } else {
+            // One column with another screen open: that screen stays and the list goes.
+            listVisible = false;
+            listView = null;
+            listClocks.clear();
+            listHost.removeAllViews();
+            applyLayout();
+        }
     }
 
     /** Builds the list screen again; in two columns the other column is left as it is. */
@@ -326,11 +424,22 @@ class Ui {
         listBoard.setOrientation(LinearLayout.HORIZONTAL);
         head.addView(listBoard, margins(0, 0, 0, 10));
 
-        head.addView(row(
-                primary(s(R.string.add_at_my_position), () -> newCasualty(true)),
-                secondary(s(R.string.add_at_map_centre), () -> newCasualty(false))));
-        listRequests = secondary(s(R.string.requests_button, repo.requestCount()), this::showRequests);
-        head.addView(row(secondary(s(R.string.nine_line_request), () -> showNineLine(null)), listRequests), margins(0, 6, 0, 10));
+        listRequests = secondary(s(R.string.requests_button, repo.requestCount()), () -> leaveDetail(this::showRequests));
+        Button atSelf = primary(s(R.string.add_at_my_position), () -> leaveDetail(() -> newCasualty(true)));
+        Button atCentre = secondary(s(R.string.add_at_map_centre), () -> leaveDetail(() -> newCasualty(false)));
+        Button nineLine = secondary(s(R.string.nine_line_request), () -> leaveDetail(() -> showNineLine(null)));
+        if (split) {
+            // Two columns: the buttons share one row so the pinned header leaves room for rows.
+            for (Button b : new Button[] { atSelf, atCentre, nineLine, listRequests }) {
+                b.setTextSize(12);
+                b.setMinHeight(px(40)); b.setMinimumHeight(px(40));
+                b.setPadding(px(4), px(2), px(4), px(2));
+            }
+            head.addView(row(atSelf, atCentre, nineLine, listRequests), margins(0, 0, 0, 8));
+        } else {
+            head.addView(row(atSelf, atCentre));
+            head.addView(row(nineLine, listRequests), margins(0, 6, 0, 10));
+        }
 
         if (listWasLoading) head.addView(text(s(R.string.loading_cards), 15, true, Style.TEXT), margins(2, 0, 0, 8));
         if (listWasLoading) {
@@ -356,15 +465,25 @@ class Ui {
                 }
             });
         }
-        listView.addHeaderView(head, null, false);
+        if (split) {
+            // The board, the filter and the search stay at the top; only the rows scroll.
+            listHost.removeView(listView);
+            LinearLayout box = column();
+            box.setBackgroundColor(Style.BG);
+            box.addView(head);
+            box.addView(listView, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1));
+            listHost.addView(box, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+        } else {
+            listView.addHeaderView(head, null, false);
+        }
 
         LinearLayout foot = column();
         foot.setPadding(px(10), 0, px(10), px(28));
         listFoot = column();
         foot.addView(listFoot);
         foot.addView(row(
-                secondary(s(R.string.overview), this::showOverview),
-                secondary(s(R.string.settings), this::showSettings)), margins(0, 6, 0, 6));
+                secondary(s(R.string.overview), () -> leaveDetail(this::showOverview)),
+                secondary(s(R.string.settings), () -> leaveDetail(this::showSettings))), margins(0, 6, 0, 6));
         foot.addView(text(s(R.string.disclaimer), 11, false, Style.MUTED));
         listView.addFooterView(foot, null, false);
 
@@ -488,6 +607,12 @@ class Ui {
         mapLp.setMargins(0, 0, px(6), 0);
         if (!all.isEmpty()) listTop.addView(mapButton(), mapLp);
         if (!all.isEmpty()) listTop.addView(filterButton(), new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+        Button full = fullScreenButton();
+        if (full != null) {
+            LinearLayout.LayoutParams fullLp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+            fullLp.setMargins(px(6), 0, 0, 0);
+            listTop.addView(full, fullLp);
+        }
 
         if (listWasLoading) listBoard.removeAllViews();
         else drawBoard(listBoard, entries, lf, all.isEmpty() ? null : this::refreshList);
@@ -534,14 +659,14 @@ class Ui {
         if (ListFilter.hideDeceased())
             for (ListEntry e : entries) if (e.c.status.isDead() && e.match && lf.shows(e.c, e.handed, e.mine, false, true)) hiddenDead++;
         if (hiddenDead > 0) listFoot.addView(quick(s(R.string.deceased_hidden, hiddenDead),
-                () -> { ListFilter.setHideDeceased(false); showList(); }), margins(0, 0, 0, 6));
+                () -> { ListFilter.setHideDeceased(false); relist(); }), margins(0, 0, 0, 6));
         // So are casualties hidden for being handed over: they may still need following up.
         int hiddenHanded = 0;
         if (ListFilter.hideHanded() || ListFilter.hideMineHanded())
             for (ListEntry e : entries)
                 if (e.match && !lf.shows(e.c, e.handed, e.mine) && lf.shows(e.c, e.handed, e.mine, lf.hideDeceased, false)) hiddenHanded++;
         if (hiddenHanded > 0) listFoot.addView(quick(s(ListFilter.hideHanded() ? R.string.handed_all_hidden : R.string.handed_hidden, hiddenHanded),
-                () -> { ListFilter.setHideHanded(false); ListFilter.setHideMineHanded(false); showList(); }), margins(0, 0, 0, 6));
+                () -> { ListFilter.setHideHanded(false); ListFilter.setHideMineHanded(false); relist(); }), margins(0, 0, 0, 6));
     }
 
     /** Rows of the list: a casualty, or the heading above the dead. Rows are built when they come on screen. */
@@ -621,7 +746,7 @@ class Ui {
     void showOverview() {
         LinearLayout col = screen();
         overviewVisible = true;
-        col.addView(secondary(s(R.string.back), this::showList), margins(0, 0, 0, 8));
+        col.addView(backButton(R.string.back), margins(0, 0, 0, 8));
         List<Casualty> all = repo.store.sorted();
         List<String[]> known = knownIncidents();
         int named = 0;
@@ -724,13 +849,44 @@ class Ui {
         return b;
     }
 
+    /**
+     * Switches the pane between half the screen and all of it; shown on tablets only, where two
+     * columns fit. Null on a phone.
+     */
+    private Button fullScreenButton() {
+        if (fullScreen == null || MapView.getMapView().getContext().getResources().getConfiguration().smallestScreenWidthDp < 600) return null;
+        final boolean on = fullScreen.on();
+        Button b = button(s(on ? R.string.full_screen_exit : R.string.full_screen),
+                on ? Style.BLUE : Style.CARD, on ? 0 : Style.GREY, on ? Style.on(Style.BLUE) : Style.TEXT, () -> fullScreen.set(!on));
+        b.setTextSize(13);
+        return b;
+    }
+
+    /** Shows {@code mi} on the map, leaving full screen first, which would cover it. */
+    private void focusOnMap(MapItem mi) {
+        if (fullScreen != null && fullScreen.on()) fullScreen.set(false);
+        ATAKUtilities.scaleToFit(mi);
+    }
+
+    /**
+     * The pane was shown again in another size. Its views were detached meanwhile, which hands the
+     * map back its own choice and stops the clocks: take them up again.
+     */
+    void paneMoved() {
+        root.post(() -> {
+            if (detailUid != null) repo.setOpenCard(detailUid);
+            if (listVisible) buildList();
+            startClocks();
+        });
+    }
+
     /** Current incident for the list header; says when the list shows every incident. */
     private Button incidentButton() {
         String cur = ListFilter.incident();
         String label = cur.isEmpty() ? s(R.string.incident_button_unset)
                 : ListFilter.allIncidents() ? s(R.string.incident_button_all, cur) : cur;
         Button b = button(label, Style.CARD, cur.isEmpty() ? Style.GREY : Style.BLUE, cur.isEmpty() ? Style.MUTED : Style.TEXT,
-                () -> incidentDialog(this::showList));
+                () -> incidentDialog(this::relist));
         b.setTextSize(13);
         b.setMaxWidth(px(160));
         b.setSingleLine(true);
@@ -1408,7 +1564,7 @@ class Ui {
                     ListFilter.setHideMineHanded(false);
                     ListFilter.setHideHanded(false);
                     ListFilter.setAllIncidents(true);
-                    showList();
+                    relist();
                 })
                 .setPositiveButton(s(R.string.ok), (d, w) -> {
                     for (int g = 0; g < ids.length; g++) if (ids[g] == colour.getCheckedRadioButtonId()) ListFilter.setColour(g);
@@ -1418,7 +1574,7 @@ class Ui {
                     ListFilter.setHideMineHanded(handedBox.isChecked());
                     ListFilter.setHideHanded(allHandedBox.isChecked());
                     if (!cur.isEmpty()) ListFilter.setAllIncidents(inc.getCheckedRadioButtonId() == incAll.getId());
-                    showList();
+                    relist();
                 })
                 .show();
     }
@@ -1428,7 +1584,7 @@ class Ui {
     void showSettings() {
         LinearLayout col = screen();
         settingsVisible = true;
-        col.addView(secondary(s(R.string.back), this::showList), margins(0, 0, 0, 8));
+        col.addView(backButton(R.string.back), margins(0, 0, 0, 8));
         col.addView(header(s(R.string.settings_title), null));
         LinearLayout lang = card(s(R.string.language));
         String[] names = { s(R.string.language_follow), s(R.string.language_en), s(R.string.language_zh_tw) };
@@ -1765,8 +1921,14 @@ class Ui {
         LinearLayout row = new LinearLayout(ctx);
         row.setOrientation(LinearLayout.HORIZONTAL);
         row.setBaselineAligned(false);
-        row.setBackground(Style.pressable(Style.CARD, Style.STROKE, px(10), px(1)));
-        row.setOnClickListener(v -> { rememberListPlace(); showCard(copy(c), false); });
+        // In two columns the row of the card open beside the list is marked.
+        boolean open = split && c.uid.equals(detailUid);
+        row.setBackground(Style.pressable(Style.CARD, open ? Style.BLUE : Style.STROKE, px(10), px(open ? 3 : 1)));
+        row.setOnClickListener(v -> leaveDetail(() -> {
+            rememberListPlace();
+            showCard(copy(c), false);
+            if (split && listAdapter != null) listAdapter.notifyDataSetChanged();
+        }));
 
         TextView badge = dead ? text(s(c.status == Tccc.Status.KIA ? R.string.badge_kia : R.string.badge_deceased), 13, true, 0xFFFFFFFF)
                 : text(String.valueOf(c.precedence.letter), 22, true, Style.on(colour));
@@ -1994,8 +2156,8 @@ class Ui {
      */
     private void showCard(final Casualty c, final boolean isNew, final Card seen, final Map<String, String> picks) {
         final LinearLayout col = screen();
-        if (!isNew) repo.setOpenCard(c.uid);
-        col.addView(secondary(s(R.string.back_discard), this::showList), margins(0, 0, 0, 8));
+        if (!isNew) { repo.setOpenCard(c.uid); detailUid = c.uid; }
+        col.addView(backButton(R.string.back_discard), margins(0, 0, 0, 8));
         col.addView(header(isNew ? s(R.string.new_casualty) : s(R.string.tccc_card, c.label()), repo.mgrs(c.lat, c.lon)));
         // A 0.6.1 casualty or a newer version's card: shown as it came, never saved or sent from here.
         final boolean readOnly = !isNew && repo.isReadOnly(c.uid);
@@ -2380,6 +2542,10 @@ class Ui {
                 if (fresh.conflictingFields().contains(p.getKey()) || fresh.conflict(p.getKey())) kept.put(p.getKey(), p.getValue());
             showCard(form, false, fresh, kept);
         };
+        // What the form holds now, to tell later whether anything was changed and not saved.
+        apply.run();
+        final String opened = CotCodec.toCot(c, 0L, 0L) + picks;
+        if (!readOnly) cardDirty = () -> { apply.run(); return !(CotCodec.toCot(c, 0L, 0L) + picks).equals(opened); };
         if (!readOnly) col.addView(row(
                 primary(s(R.string.save_send), () -> {
                     apply.run();
@@ -2399,7 +2565,7 @@ class Ui {
                 secondary(s(R.string.mist_report), () -> { apply.run(); report("MIST", Readout.mist(c)); }),
                 secondary(s(R.string.show_on_map), () -> {
                     MapItem mi = MapView.getMapView().getRootGroup().deepFindUID(c.uid);
-                    if (mi != null) ATAKUtilities.scaleToFit(mi); else toast(s(R.string.save_first));
+                    if (mi != null) focusOnMap(mi); else toast(s(R.string.save_first));
                 })), margins(0, 6, 0, 0));
         if (!isNew) col.addView(secondary(s(R.string.dd1380_export), () -> { apply.run(); dd1380Dialog(copy(c)); }), margins(0, 6, 0, 0));
         if (!isNew && !readOnly) {
@@ -3091,7 +3257,7 @@ class Ui {
         LinearLayout col = screen();
         requestsVisible = true;
         List<NineLine> all = repo.requests();
-        col.addView(secondary(s(R.string.back), this::showList), margins(0, 0, 0, 8));
+        col.addView(backButton(R.string.back), margins(0, 0, 0, 8));
         col.addView(header(s(R.string.requests_title), s(R.string.requests_sub, all.size())));
         if (all.isEmpty()) {
             LinearLayout empty = card();
@@ -3145,7 +3311,7 @@ class Ui {
                 secondary(s(R.string.open_in_atak), () -> { if (!repo.openNative(uid)) toast(s(R.string.request_gone)); })));
         col.addView(secondary(s(R.string.show_on_map), () -> {
             MapItem mi = MapView.getMapView().getRootGroup().deepFindUID(uid);
-            if (mi != null) ATAKUtilities.scaleToFit(mi); else toast(s(R.string.request_gone));
+            if (mi != null) focusOnMap(mi); else toast(s(R.string.request_gone));
         }), margins(0, 6, 0, 0));
     }
 
@@ -3162,6 +3328,9 @@ class Ui {
         overviewVisible = false;
         settingsVisible = false;
         cardChanged = null;
+        cardDirty = null;
+        detailUid = null;
+        detailBack = null;
         clocks.clear();
         detailHost.removeAllViews();
     }
