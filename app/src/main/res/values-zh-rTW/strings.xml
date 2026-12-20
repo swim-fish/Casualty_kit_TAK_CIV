@@ -176,7 +176,7 @@
     <string name="nine_line_updated">9-Line 已更新並送出：%1$s</string>
     <string name="requests_button">後送請求（%1$d）</string>
     <string name="requests_title">後送請求</string>
-    <string name="requests_sub">地圖上共 %1$d 份，包含 ATAK 原生工具建立的請求</string>
+    <string name="requests_sub">地圖上共 %1$d 份，包含 ATAK 傷患後送工具建立的請求</string>
     <string name="no_requests">地圖上沒有後送請求。</string>
     <string name="request_summary">第 3 行：%1$s　傷患 %2$d 位　%3$s</string>
     <string name="updated_ago">%1$s前更新</string>
@@ -185,7 +185,7 @@
     <string name="section_linked">此請求的傷患</string>
     <string name="linked_row">%1$s   %2$s %3$s   %4$s</string>
     <string name="cards_not_here">本裝置沒有的傷患卡：%1$d 張</string>
-    <string name="stock_request_note">這份請求由 ATAK 原生工具建立，沒有連結傷患卡。</string>
+    <string name="stock_request_note">這份請求由 ATAK 傷患後送工具建立，沒有連結傷患卡。</string>
     <string name="edit_resend">編輯並重送</string>
     <string name="open_in_atak">在 ATAK 開啟</string>
     <string name="edit_request_title">編輯 %1$s</string>
@@ -263,7 +263,7 @@
     <string name="timeline_handover">交接</string>
     <string name="timeline_assess">評估</string>
     <string name="timeline_status">狀態：%1$s</string>
-    <string name="timeline_precedence">後送等級：%1$s</string>
+    <string name="timeline_precedence">後送優先等級：%1$s</string>
     <string name="timeline_auto">（自動）</string>
     <string name="timeline_corrected">（時間已更正）</string>
     <string name="timeline_since_injury">受傷後 %1$s</string>
@@ -326,7 +326,7 @@
         <item>緊急</item>
         <item>緊急手術</item>
         <item>優先</item>
-        <item>常規</item>
+        <item>一般</item>
         <item>便利</item>
     </string-array>
     <string-array name="sex_labels">
@@ -470,7 +470,7 @@
     </string-array>
     <string name="prefs_summary">CasualtyKit 的語言與其他設定</string>
     <string-array name="language_entries">
-        <item>跟隨 ATAK</item>
+        <item>使用 ATAK 的語言</item>
         <item>English</item>
         <item>中文（臺灣正體）</item>
     </string-array>
@@ -572,11 +572,11 @@
         <item>ZULU 時間</item>
     </string-array>
     <string name="share_title">分享設定</string>
-    <string name="share_note">把目前事故、交接清單等設定匯出成 ATAK 偏好設定檔（.pref）或資料包（.dpk）、從檔案匯入，或傳送給隊員。檔案裡的清單會整份取代本機清單。</string>
+    <string name="share_note">把目前事故、交接清單等設定匯出成 ATAK 偏好設定檔（.pref）或 DPK 資料集檔案（.dpk）、從檔案匯入，或傳送給隊員。檔案裡的清單會整份取代本機清單。</string>
     <string name="share_export">匯出…</string>
     <string name="share_import">匯入…</string>
     <string name="share_send">傳送給隊員…</string>
-    <string name="share_export_note">.pref 存到 atak/config/prefs（ATAK 設定的「載入偏好設定」也會列出）。.dpk 存到 atak/export，可用 ATAK 的 Import Manager 匯入。</string>
+    <string name="share_export_note">.pref 存到 atak/config/prefs（ATAK 設定的「載入偏好設定」也會列出）。.dpk 存到 atak/export，可用 ATAK 的匯入管理器（Import Manager）匯入。</string>
     <string name="share_send_note">ATAK 會請你選擇接收者。接收端的 ATAK 會直接套用設定，不會詢問。</string>
     <string name="share_pick_receivers">選擇接收者…</string>
     <string name="share_as_pref">存成 .pref</string>
@@ -585,7 +585,7 @@
     <string name="share_failed">無法分享設定：%1$s</string>
     <string name="share_no_files">atak/config/prefs、atak/export 與 Download 裡沒有 .pref、.dpk 或 .zip 檔案。</string>
     <string name="share_import_pick">選擇要匯入的檔案</string>
-    <string name="share_not_pref">%1$s 不是偏好設定檔或資料包。</string>
+    <string name="share_not_pref">%1$s 不是偏好設定檔或 DPK 資料集檔案。</string>
     <string name="share_nothing">%1$s 裡沒有 CasualtyKit 設定。</string>
     <string name="share_import_title">匯入 %1$s</string>
     <string name="share_same">%1$s：%2$s（相同）</string>
@@ -618,9 +618,9 @@
     <string name="dd1380_save">儲存</string>
     <string name="dd1380_share">分享</string>
     <string name="dd1380_send">傳送（Mission Package）</string>
-    <string name="dd1380_last4">傷患 LAST 4（選填）</string>
+    <string name="dd1380_last4">傷患證號末 4 碼（選填）</string>
     <string name="dd1380_last4_hint">4 位數字，只用於這個檔案，不會儲存或傳送</string>
-    <string name="dd1380_last4_invalid">LAST 4 必須是 4 位數字。</string>
+    <string name="dd1380_last4_invalid">證號末 4 碼必須是 4 位數字。</string>
     <string name="dd1380_preview">正面預覽</string>
     <string name="dd1380_do">匯出</string>
     <string name="dd1380_working">正在產生 DD1380 檔案…</string>
@@ -628,10 +628,10 @@
     <string name="dd1380_saved">DD1380 已儲存</string>
     <string name="dd1380_saved_in">已存到 %1$s：</string>
     <string name="dd1380_open">開啟</string>
-    <string name="dd1380_my_last4">我的 LAST 4（首位救護者）</string>
-    <string name="dd1380_my_last4_value">我的 LAST 4（首位救護者）：%1$s</string>
-    <string name="dd1380_my_last4_edit">修改我的 LAST 4…</string>
-    <string name="dd1380_settings_note">紙張尺寸與表單語言會隨其他設定一起分享。「我的 LAST 4」用於表單的 FIRST RESPONDER 欄，只存在本機，不會寫進設定檔。</string>
+    <string name="dd1380_my_last4">我的證號末 4 碼（首位救護者）</string>
+    <string name="dd1380_my_last4_value">我的證號末 4 碼（首位救護者）：%1$s</string>
+    <string name="dd1380_my_last4_edit">修改我的證號末 4 碼…</string>
+    <string name="dd1380_settings_note">紙張尺寸與表單語言會隨其他設定一起分享。「我的證號末 4 碼」用於表單的 FIRST RESPONDER 欄，只存在本機，不會寫進設定檔。</string>
     <string-array name="dd1380_lang_entries"><item>英文（官方表單）</item><item>中文（非官方翻譯）</item></string-array>
     <string-array name="catch_up_entries"><item>快速（每 5 分鐘）</item><item>預設（每 15 分鐘）</item><item>慢速（每 60 分鐘）</item><item>關閉（只在連線恢復時）</item></string-array>
 </resources>

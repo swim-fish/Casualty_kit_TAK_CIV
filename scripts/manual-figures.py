@@ -130,7 +130,8 @@ UI = {
         ("m", 6, r"OK|確定", "TL"),
     ],
     "10_timeline_3": [
-        ("m", 1, r"Dec 19, 19:40   0 min after injury|12月19日 19:40   受傷後 0 分鐘", "L", 0),
+        # The first row that shows the time since injury.
+        ("m", 1, r"\w+ \d+, \d+:\d+   \d+ min after injury|\d+月\d+日 \d+:\d+   受傷後 \d+ 分鐘", "L", 0),
         ("m", 2, r"Vitals .*|生命徵象 .*", "L"),
         ("m", 3, r"· LAMPO", "L", 0),
         ("m", 4, ("px", 1316, 440), "C"),
