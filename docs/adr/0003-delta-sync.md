@@ -2,6 +2,11 @@
 
 - Status: accepted for phase 0 (2026-12-19); steps 1-4 wait on its numbers.
   The user's answers are under "Decisions" at the end.
+- Update 2026-12-20: 0.7 no longer writes `__casualtykit` (v1) and does not
+  work with 0.6.1 (`docs/plans/drop-0.6.1-compat.md`). Decision 1 below is
+  replaced: there is no compatibility mode. The v1 sizes and the rows about
+  v1 and `absorb` are history; a delta now competes with an event of about
+  the CRDT part alone.
 - Scope: plugin 0.7 or later, `feature/crdt-sync`. Phase 3 of ADR 0001, which
   left delta sync to a later ADR. Builds on ADR 0002 (digests).
 
@@ -447,7 +452,8 @@ commit that first sends or reads the new form.
 
 ## Decisions (2026-12-19)
 
-1. **v1 element:** a new setting, backward-compatible mode, off by default.
+1. **v1 element** (replaced on 2026-12-20, see Status: v1 is gone and there
+   is no such setting): a new setting, backward-compatible mode, off by default.
    When it is off, events carry no `__casualtykit` (v1) at all; when it is
    on, v1 is sent whole as today, for teams that still use 0.6.1. With it
    off, 0.6.1 devices stop updating the card; devices without the plugin

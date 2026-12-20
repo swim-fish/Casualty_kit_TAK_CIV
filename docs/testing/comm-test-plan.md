@@ -50,13 +50,14 @@ screens, the pulled files, and the logcat of the plugin.
 
 ## B. Mixed versions
 
-B runs 0.6.1.
+B runs 0.6.1. From 2026-12-20, 0.7 does not work with 0.6.1
+(`docs/plans/drop-0.6.1-compat.md`); run 1 tested the earlier behaviour.
 
 | # | Scenario | Expected |
 |---|---|---|
-| B1 | A (0.7) sends a card | 0.6.1 reads it from `__casualtykit` |
-| B2 | 0.6.1 edits it and sends it back | A merges it: the values arrive as `fobs`, `rev0` rises, nothing is lost |
-| B3 | Handover made on A | 0.6.1 shows the card; the handover is not lost on A when 0.6.1 sends the card back |
+| B1 | A (0.7) sends a card | 0.6.1 does not list it (the event has no `__casualtykit`); it shows ATAK's plain marker |
+| B2 | 0.6.1 sends a new casualty | A lists it as FROM 0.6.1: read only; it cannot be saved, sent, handed over or withdrawn |
+| B3 | 0.6.1 sends a casualty A holds a card for | A ignores it; the card does not change |
 
 ## C. Receiver without the plugin
 

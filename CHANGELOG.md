@@ -4,6 +4,11 @@
 
 ### Sync
 
+- Not compatible with 0.6.1: every device of a team needs 0.7. A 0.7 card event no longer carries
+  the old `__casualtykit` element, so 0.6.1 does not read 0.7 cards, and 0.7 does not take over
+  what a 0.6.1 device sends: such a casualty is listed read-only, marked FROM 0.6.1, and cannot be
+  saved, sent, handed over or withdrawn. Cards an earlier version stored on a device still load and
+  update to the new format (see Old cards below).
 - Cards are merged instead of replaced. Until now the card with the higher revision replaced the
   other whole, so of two edits made at the same time one was lost, and a save from a screen that
   had been open for a while wiped out what had arrived meanwhile. Now:
@@ -23,31 +28,26 @@
   and an old copy sent later does not bring it back. Remove data in the settings still removes
   cards from this device only.
 - A marker moved without its card changing, by dragging it here or on a device without the plugin,
-  is taken as the casualty's new position and sent on. Neither this nor an edit from an earlier
-  version marks the card TO CONFIRM.
-- CoT: the event keeps `__casualtykit` as before and adds the card as `__casualtykit_crdt` (see
-  `docs/COT-SPEC.md`). Devices without the plugin and earlier versions read the event as before.
-  A card from an earlier version stays as it is until it is edited here; an edit an earlier
-  version makes afterwards is taken over, except that it cannot remove records.
+  is taken as the casualty's new position and sent on. It does not mark the card TO CONFIRM.
+- CoT: the event carries the card as `__casualtykit_crdt` beside the marker, callsign, colour and
+  MIST remarks that devices without the plugin show (see `docs/COT-SPEC.md`).
 - The card shows who wrote each wound, burn, set of vitals and treatment, after the row. A record
-  taken over from an earlier version names nobody.
+  from a card an earlier version stored on the device names nobody.
 - A record removed from a card stays on it struck through, with who removed it and when. It is in
-  no report and not in `__casualtykit`.
+  no report.
 - Handover: a card has a HANDOVER section to hand the casualty over to another team, with an
   optional place. It is sent at once, the list shows the team, and the card keeps the chain of
   handovers with who made each. Two teams that take a casualty over at the same time both stay
-  on the card, marked TO CONFIRM, until it is handed over again. Earlier versions and devices
-  without the plugin do not see handovers; they are in no report.
-- Old cards: the settings list how many cards on the device are still in the format of an earlier
-  version and can update them to cards that merge. Only that device changes and nothing is sent;
-  two devices that update the same card arrive at the same one. A card is still updated by itself
-  when it is edited. After the update, an edit from 0.6.1 is merged in instead of replacing the
-  card, so a record 0.6.1 deletes stays.
+  on the card, marked TO CONFIRM, until it is handed over again. Devices without the plugin do
+  not see handovers; they are in no report.
+- Old cards: the settings list how many cards an earlier version stored on the device are still
+  in its format and can update them to cards that merge. Only that device changes and nothing is
+  sent; two devices that update the same card arrive at the same one. A card is still updated by
+  itself when it is edited. A casualty received from 0.6.1 is not counted: it stays read-only.
 - A device that ran 0.6.1 holds the cards it received without the record authors. After it is
   updated, a record it holds that a card from this version also holds is shown once, with its
   author, and removing it on either side removes it.
-- A card from a version newer than this one is stored as it came, so it is still left alone after
-  ATAK restarts and the settings do not offer to update it.
+- A card from a version newer than this one is not read; ATAK still shows its marker.
 - A card saved while the TAK Server link is down is sent again when the link comes back: every
   card this device sent from 10 minutes before the drop is sent again, also after an ATAK restart.
   Save-only edits are not sent.
@@ -56,7 +56,7 @@
   `docs/adr/0002-catch-up-on-missed-cards.md`). A device that holds something the other lacks
   sends those cards again, at most 4 a second. A digest goes out when a server link comes up, at
   start, from the Settings button "Catch up with online devices", and on a timer while a link is
-  up. Earlier versions and devices without the plugin ignore it and draw nothing on the map.
+  up. Devices without the plugin ignore it and draw nothing on the map.
 - A device that holds more than a sender answers after a short random wait, and only if no other
   copy that holds everything arrived meanwhile, so one old copy no longer draws an answer from
   every device.

@@ -124,6 +124,8 @@ zip to a published release, are in [docs/release/tpp-runbook.md](docs/release/tp
 
 ## Known limits
 
+- 0.7 does not work with 0.6.1 on the network: every device of a team needs 0.7. A casualty a
+  0.6.1 device sends is shown read-only. Cards an earlier version stored on a device still load.
 - Vital-sign alert limits in `VitalsAlerts` are placeholders and must be set by a medical lead.
 - Burned area uses adult proportions only, and no fluid volumes are calculated.
 - Cards are stored in `atak/tools/casualtykit/cards.sqlite` through ATAK's IO provider. Unless

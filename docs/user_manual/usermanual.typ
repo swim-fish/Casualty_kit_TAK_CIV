@@ -223,7 +223,7 @@ When a field, the status or the precedence is changed on two devices at once, bo
 
 When the open card is changed on another device, an amber bar reads *This card was updated*. *Reload* shows the new data and keeps your unsaved changes and picks.
 
-A card from an earlier version stays as it is until it is edited here; its edits are still taken over. *Settings* can update such cards to the new format (see Settings).
+This version does not work with 0.6.1: every device of the team needs 0.7. A casualty a 0.6.1 device sends is listed as *FROM 0.6.1: read only*; its card cannot be saved, sent, handed over or withdrawn here. Cards an earlier version stored on this device are updated to the new format when they are edited, or from *Settings* (see Settings).
 ]
 
 #ui([Values to confirm], "12_conflict_1", (
@@ -342,7 +342,7 @@ Screens that are open redraw when a setting changes from outside, for example by
 
 Cards are kept in a database, `atak/tools/casualtykit/cards.sqlite`. On the first start of this version, the card files of the earlier version are copied in, checked, and moved to `migrated/` as a backup. Cards load in the background; the list shows *Loading stored casualties...* meanwhile. Unless ATAK is set up with an encrypting provider, the data is not encrypted.
 
-*Old-format cards* counts the cards on this device that come from an earlier version, which are replaced whole when they change. *Update* turns them into cards that merge. Only this device changes and nothing is sent.
+*Old-format cards* counts the cards an earlier version stored on this device. *Update* turns them into cards that merge. Only this device changes and nothing is sent. Casualties received from 0.6.1 are not counted: they stay read-only.
 
 *Remove data* removes the cards of the current incident, or all cards, from this device only. 9-line requests and other devices keep theirs, and a removed card comes back when another device sends it again or answers a catch-up.
 

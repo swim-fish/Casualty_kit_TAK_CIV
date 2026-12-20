@@ -53,4 +53,6 @@ DEVELOPER NOTES
 - Vital-sign alert limits in VitalsAlerts are placeholders and must be set by a medical lead.
 - Cards are saved under atak/tools/casualtykit/ through the ATAK IO provider.
 - Deleting a marker on the map does not delete the card.
+- 0.7 does not work with plugin 0.6.1 on the network: every device of a team needs 0.7. Cards an
+  earlier version stored on a device still load and update to the new format.
 - No third-party libraries are bundled.
