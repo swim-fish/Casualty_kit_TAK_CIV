@@ -203,8 +203,8 @@
     <string name="sync_conflict_chip">待確認：有欄位被同時修改</string>
     <string name="received_old_chip">來自 0.6.1：唯讀</string>
     <string name="newer_chip">來自較新版本：唯讀</string>
-    <string name="received_old_note">由外掛 0.6.1 送出。本版本不與 0.6.1 互通：此卡依原樣顯示，無法在此儲存、送出、交接或撤回。</string>
-    <string name="newer_note">由較新版本的外掛寫入。此卡依原樣顯示，無法在此儲存、送出、交接或撤回。</string>
+    <string name="received_old_note">由外掛套件 0.6.1 送出。本版本不與 0.6.1 互通：此卡依原樣顯示，無法在此儲存、送出、交接或撤回。</string>
+    <string name="newer_note">由較新版本的外掛套件寫入。此卡依原樣顯示，無法在此儲存、送出、交接或撤回。</string>
     <string name="sync_saved_conflict">%1$s 有待確認的值，請開啟傷患卡核對。</string>
     <string name="sync_f_roster">編號</string>
     <string name="sync_f_nat">國籍</string>
