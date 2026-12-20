@@ -48,13 +48,19 @@ final class DebugCommands extends BroadcastReceiver {
 
     DebugCommands(Repo repo) { this.repo = repo; }
 
+    /**
+     * Only a sender holding this permission is heard. adb's shell holds it; ordinary apps cannot get
+     * it, so another app on the device cannot remove or convert cards through these commands.
+     */
+    private static final String SENDER_PERMISSION = "android.permission.DUMP";
+
     // Before Android 13 there is no flag to give; from 13 on the receiver is exported so adb reaches it.
     @android.annotation.SuppressLint("UnspecifiedRegisterReceiverFlag")
     void register() {
         Context ctx = MapView.getMapView().getContext();
         IntentFilter f = new IntentFilter(ACTION);
-        if (Build.VERSION.SDK_INT >= 33) ctx.registerReceiver(this, f, Context.RECEIVER_EXPORTED);
-        else ctx.registerReceiver(this, f);
+        if (Build.VERSION.SDK_INT >= 33) ctx.registerReceiver(this, f, SENDER_PERMISSION, null, Context.RECEIVER_EXPORTED);
+        else ctx.registerReceiver(this, f, SENDER_PERMISSION, null);
     }
 
     void unregister() {
