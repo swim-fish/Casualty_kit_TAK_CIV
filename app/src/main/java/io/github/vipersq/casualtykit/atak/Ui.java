@@ -93,7 +93,19 @@ class Ui {
             R.string.body_thigh, R.string.body_lower_leg, R.string.body_foot };
 
     private final Context ctx;
+    /** The pane. It holds {@link #frame}; every screen is drawn into one of its two hosts. */
     private final FrameLayout root;
+    /** The list column and the column for every other screen, side by side in {@link #frame}. */
+    private final LinearLayout frame;
+    private final FrameLayout listHost, detailHost;
+    private final View divider;
+    /**
+     * Whether both columns are on screen. When false, one host fills the pane at a time, as on a
+     * phone: opening any other screen replaces the list, and going back builds it again.
+     */
+    private boolean split;
+    /** Whether {@link #detailHost} holds a screen; in one column it is then the host on screen. */
+    private boolean detailShown;
     private final Repo repo;
     private final float dp;
     /** Strings in the language chosen in the settings; see {@link Lang}. */
@@ -110,8 +122,10 @@ class Ui {
     private boolean burnMode;
     /** True while the 9-line request list is on screen, so it can follow changes on the map. */
     private boolean requestsVisible;
-    /** Updaters for the elapsed-time labels on the visible screen; run every {@link #TICK_MS}. */
+    /** Updaters for the elapsed-time labels on the detail screen; run every {@link #TICK_MS}. */
     private final List<Runnable> clocks = new ArrayList<>();
+    /** The same for the list's visible rows. */
+    private final List<Runnable> listClocks = new ArrayList<>();
     /** What is typed in the list's search; kept while the panel is open. */
     private String listQuery = "";
     /** The precedence picked on the A to E board, or null for all; kept while the panel is open. */
@@ -119,7 +133,8 @@ class Ui {
     private boolean ticking;
     private final Runnable tick = new Runnable() {
         @Override public void run() {
-            if (clocks.isEmpty() || !root.isAttachedToWindow()) { ticking = false; return; }
+            if ((clocks.isEmpty() && listClocks.isEmpty()) || !root.isAttachedToWindow()) { ticking = false; return; }
+            for (Runnable r : listClocks) r.run();
             for (Runnable r : clocks) r.run();
             root.postDelayed(this, TICK_MS);
         }
@@ -148,20 +163,19 @@ class Ui {
         @Override public void run() {
             cardRedrawPending = false;
             if (!root.isAttachedToWindow()) return;
-            final int y = root.getChildCount() > 0 && root.getChildAt(0) instanceof ScrollView ? root.getChildAt(0).getScrollY() : 0;
+            final int y = detailScrollY();
             long start = SystemClock.uptimeMillis();
             // The list keeps its place and its search field: only its contents are redrawn.
             if (listVisible) refreshList();
-            else if (overviewVisible) showOverview();
+            // An open card is not redrawn, so edits not saved yet stay: it says that it changed.
+            if (cardChanged != null) cardChanged.run();
+            if (overviewVisible) showOverview();
             else if (settingsVisible) showSettings();
-            else return;
+            else if (!listVisible) return;
             long end = SystemClock.uptimeMillis();
             nextCardRedraw = end + 2 * (end - start);
             if (BuildConfig.DEBUG) Log.d(TAG, "redrew for cards in " + (end - start) + " ms");
-            if (y > 0 && root.getChildCount() > 0 && root.getChildAt(0) instanceof ScrollView) {
-                final View sv = root.getChildAt(0);
-                sv.post(() -> sv.scrollTo(0, y));
-            }
+            if (overviewVisible || settingsVisible) restoreDetailScroll(y);
         }
     };
 
@@ -170,24 +184,32 @@ class Ui {
         @Override public void run() {
             if (!root.isAttachedToWindow()) return;
             // Keep the place the user scrolled to: the screen is built again from the top.
-            final int y = root.getChildCount() > 0 && root.getChildAt(0) instanceof ScrollView ? root.getChildAt(0).getScrollY() : 0;
-            if (settingsVisible) showSettings();
-            else if (listVisible) {
+            final int y = detailScrollY();
+            if (listVisible) {
                 // A setting can change how every row looks: build the list again in the same place.
                 int first = listView == null ? 0 : listView.getFirstVisiblePosition();
                 int top = listView == null || listView.getChildCount() == 0 ? 0 : listView.getChildAt(0).getTop();
-                showList();
+                buildList();
                 listView.setSelectionFromTop(first, top);
-                return;
             }
+            if (settingsVisible) showSettings();
             else if (overviewVisible) showOverview();
             else return;
-            if (y > 0 && root.getChildCount() > 0 && root.getChildAt(0) instanceof ScrollView) {
-                final View sv = root.getChildAt(0);
-                sv.post(() -> sv.scrollTo(0, y));
-            }
+            restoreDetailScroll(y);
         }
     };
+
+    /** How far the detail screen is scrolled, when it is a scrolled column. */
+    private int detailScrollY() {
+        return detailHost.getChildCount() > 0 && detailHost.getChildAt(0) instanceof ScrollView ? detailHost.getChildAt(0).getScrollY() : 0;
+    }
+
+    private void restoreDetailScroll(final int y) {
+        if (y > 0 && detailHost.getChildCount() > 0 && detailHost.getChildAt(0) instanceof ScrollView) {
+            final View sv = detailHost.getChildAt(0);
+            sv.post(() -> sv.scrollTo(0, y));
+        }
+    }
 
     /**
      * Redraws the visible screen when a CasualtyKit setting changes from outside it: received from
@@ -218,14 +240,24 @@ class Ui {
         this.ctx = pluginContext;
         this.root = root;
         this.repo = repo;
+        frame = new LinearLayout(pluginContext);
+        frame.setOrientation(LinearLayout.HORIZONTAL);
+        frame.setBackgroundColor(Style.BG);
+        listHost = new FrameLayout(pluginContext);
+        detailHost = new FrameLayout(pluginContext);
+        divider = new View(pluginContext);
+        divider.setBackgroundColor(Style.STROKE);
+        frame.addView(listHost);
+        frame.addView(divider);
+        frame.addView(detailHost);
+        root.addView(frame, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
         this.dp = pluginContext.getResources().getDisplayMetrics().density;
         this.res = Lang.resources(pluginContext);
         this.resTag = Lang.tag();
         repo.onRemoteChange = () -> {
-            if (listVisible || overviewVisible || settingsVisible) cardsChanged();
-            else if (cardChanged != null) cardChanged.run();
+            if (listVisible || overviewVisible || settingsVisible || cardChanged != null) cardsChanged();
         };
-        repo.onRequestsChange = () -> { if (requestsVisible) showRequests(); else if (listVisible) refreshList(); };
+        repo.onRequestsChange = () -> { if (requestsVisible) showRequests(); if (listVisible) refreshList(); };
         repo.onCardsChange = this::cardsChanged;
         PreferenceManager.getDefaultSharedPreferences(MapView.getMapView().getContext())
                 .registerOnSharedPreferenceChangeListener(prefListener);
@@ -265,9 +297,15 @@ class Ui {
     /** Whether the cards were still loading when the list screen was built: it shows a line saying so. */
     private boolean listWasLoading;
 
+    /** Shows the list: in one column it replaces the screen on show. */
     void showList() {
-        long start = SystemClock.uptimeMillis();
         repo.setOpenCard(null);
+        buildList();
+    }
+
+    /** Builds the list screen again; in two columns the other column is left as it is. */
+    private void buildList() {
+        long start = SystemClock.uptimeMillis();
         listScreen();
         listVisible = true;
         listWasLoading = !repo.loaded();
@@ -335,7 +373,7 @@ class Ui {
         fillList(all);
         if (listPlace != null) { listView.setSelectionFromTop(listPlace[0], listPlace[1]); listPlace = null; }
         // The visible rows' clocks; rows scrolled away are not ticked.
-        clocks.add(() -> {
+        listClocks.add(() -> {
             if (listView == null) return;
             for (int i = 0; i < listView.getChildCount(); i++) {
                 Object tag = listView.getChildAt(i).getTag();
@@ -351,14 +389,35 @@ class Ui {
      * Other screens are a column in a scroll view ({@link #screen()}).
      */
     private void listScreen() {
-        screen();
-        root.removeAllViews();
+        if (!split) {
+            // One column: the list replaces the screen on show.
+            resetDetail();
+            detailShown = false;
+        }
+        if (!Lang.tag().equals(resTag)) { resTag = Lang.tag(); res = Lang.resources(ctx); }
+        listClocks.clear();
+        listHost.removeAllViews();
         listView = new ListView(ctx);
         listView.setBackgroundColor(Style.BG);
         listView.setDivider(null);
         listView.setItemsCanFocus(true);
         listView.setDescendantFocusability(ViewGroup.FOCUS_AFTER_DESCENDANTS);
-        root.addView(listView, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+        listHost.addView(listView, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+        applyLayout();
+    }
+
+    /** Lays the two hosts out for one column or two. */
+    private void applyLayout() {
+        boolean list = split || !detailShown, detail = split || detailShown;
+        listHost.setVisibility(list ? View.VISIBLE : View.GONE);
+        detailHost.setVisibility(detail ? View.VISIBLE : View.GONE);
+        divider.setVisibility(split ? View.VISIBLE : View.GONE);
+        float width = frame.getWidth() / dp;
+        int listW = split ? px(Math.max(360, Math.round(width * 0.4f))) : 0;
+        listHost.setLayoutParams(split ? new LinearLayout.LayoutParams(listW, ViewGroup.LayoutParams.MATCH_PARENT)
+                : new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.MATCH_PARENT, 1));
+        divider.setLayoutParams(new LinearLayout.LayoutParams(px(1), ViewGroup.LayoutParams.MATCH_PARENT));
+        detailHost.setLayoutParams(new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.MATCH_PARENT, 1));
     }
 
     /**
@@ -368,9 +427,9 @@ class Ui {
      */
     private void refreshList() {
         if (listView == null || !listVisible) return;
-        if (listWasLoading) { if (repo.loaded()) showList(); return; }
+        if (listWasLoading) { if (repo.loaded()) buildList(); return; }
         List<Casualty> all = repo.store.sorted();
-        if (all.isEmpty() != listWasEmpty) { showList(); return; }
+        if (all.isEmpty() != listWasEmpty) { buildList(); return; }
         long start = SystemClock.uptimeMillis();
         listRequests.setText(s(R.string.requests_button, repo.requestCount()));
         fillList(all);
@@ -3094,30 +3153,42 @@ class Ui {
 
     private Context dialogContext() { return MapView.getMapView().getContext(); }
 
-    private LinearLayout screen() {
+    /** Empties the detail column and forgets what its screen followed. */
+    private void resetDetail() {
         // The language can also be changed under ATAK Settings while the pane is closed.
         if (!Lang.tag().equals(resTag)) { resTag = Lang.tag(); res = Lang.resources(ctx); }
         formLocked = false;
-        listVisible = false;
         requestsVisible = false;
         overviewVisible = false;
         settingsVisible = false;
         cardChanged = null;
         clocks.clear();
-        listView = null;
-        root.removeAllViews();
+        detailHost.removeAllViews();
+    }
+
+    /** A new screen in the detail column: a column in a scroll view. In one column it replaces the list. */
+    private LinearLayout screen() {
+        resetDetail();
+        if (!split) {
+            listVisible = false;
+            listView = null;
+            listClocks.clear();
+            listHost.removeAllViews();
+        }
+        detailShown = true;
         ScrollView sv = new ScrollView(ctx);
         sv.setBackgroundColor(Style.BG);
         sv.setFillViewport(true);
         LinearLayout col = column();
         col.setPadding(px(10), px(10), px(10), px(28));
         sv.addView(col);
-        root.addView(sv, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+        detailHost.addView(sv, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+        applyLayout();
         return col;
     }
 
     private void startClocks() {
-        if (ticking || clocks.isEmpty()) return;
+        if (ticking || (clocks.isEmpty() && listClocks.isEmpty())) return;
         ticking = true;
         root.postDelayed(tick, TICK_MS);
     }
