@@ -1,5 +1,26 @@
 # Changelog
 
+## 0.7.1 (2026-12-20)
+
+### Tablets
+
+- Full screen: on a tablet a *Full screen* button at the top of the list shows the plugin over the
+  whole map, with the list on the left and the open screen on the right. The list keeps its
+  precedence boxes, buttons and search pinned at the top while the rows scroll. *Exit full screen*
+  goes back to the half pane; the choice is kept on the device, and *Show on map* leaves full screen
+  first. The list and the screen sit side by side whenever the pane is at least 840 dp wide (also a
+  half pane on a tablet held upright); narrower, they take turns as before.
+- The row of the open card is framed in blue. *Close* takes the card off the right-hand side, and
+  selecting another row or a list button while the open card has changes not saved asks first.
+- Where there is room, the card's sections sit as boxes in two columns: casualty, evacuation,
+  injuries and notes on the left; mechanism, signs and symptoms, treatments and handover on the
+  right, with the card's buttons under them. The notes box grows down to where the right-hand
+  column ends, and no button is wider than a box.
+
+### Fixes
+
+- The adb debug commands are taken only from adb's shell, not from other apps on the device.
+
 ## 0.7 (2026-12-20)
 
 ### Sync

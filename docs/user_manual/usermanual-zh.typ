@@ -3,7 +3,7 @@
 
 #show: userguide.with(
    plugin-name: "CasualtyKit",
-   plugin-version: "0.7",
+   plugin-version: "0.7.1",
    platform: "ATAK",
    platform-version: "5.8.0",
    lang: "zh",

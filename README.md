@@ -6,7 +6,7 @@ Everything is shared with the team as standard Cursor-on-Target (CoT).
 
 <p align="center"><img src="docs/icons/icon_C.png" width="96" alt="CasualtyKit icon"></p>
 
-> **Status: early test build (v0.7).** The plugin targets ATAK 5.5.0 and loads in
+> **Status: early test build (v0.7.1).** The plugin targets ATAK 5.5.0 and loads in
 > ATAK 5.5 and later (tested in 5.8.0); an earlier version was built and signed by the tak.gov
 > pipeline for ATAK 5.8.0. The core logic is unit-tested. Device testing
 > so far is brief and informal. This software is unvalidated and is **not a medical device**.
@@ -58,6 +58,8 @@ Everything is shared with the team as standard Cursor-on-Target (CoT).
   under ATAK Settings > Tool Preferences > CasualtyKit. Data sent over CoT stays in English.
 - **Share settings** as an ATAK `.pref` file or a data package, and import them with a preview of
   each change.
+- **Tablets**: in full screen the list and the open card sit side by side, and the card's sections
+  sit as boxes in two columns.
 - **Toolbar icon** shows a dot in the colour of the most urgent open casualty.
 
 ## Screens and symbols
@@ -76,7 +78,7 @@ These two pictures are design previews drawn from the plugin's geometry and colo
 
 | Platform | State |
 |---|---|
-| ATAK (Android) | v0.7, this repository |
+| ATAK (Android) | v0.7.1, this repository |
 | WinTAK (Windows) | Planned. Will share the CoT format in [`docs/COT-SPEC.md`](docs/COT-SPEC.md) |
 | iTAK (iOS) | No plugin planned; iTAK users see the markers and MIST text |
 
