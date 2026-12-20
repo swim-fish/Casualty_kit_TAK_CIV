@@ -1751,6 +1751,8 @@ class Ui {
         String handedTo = repo.handedTo(c.uid);
         if (!handedTo.isEmpty()) body.addView(text(s(R.string.handover_to, handedTo), 12, false, Style.MUTED));
         if (repo.hasConflicts(c.uid)) body.addView(text(s(R.string.sync_conflict_chip), 13, true, Style.AMBER));
+        if (repo.isReceivedOld(c.uid)) body.addView(text(s(R.string.received_old_chip), 12, true, Style.MUTED));
+        else if (repo.isNewer(c.uid)) body.addView(text(s(R.string.newer_chip), 12, true, Style.MUTED));
         row.addView(body, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1));
 
         FrameLayout wrap = new FrameLayout(ctx);
@@ -1911,6 +1913,10 @@ class Ui {
         if (!isNew) repo.setOpenCard(c.uid);
         col.addView(secondary(s(R.string.back_discard), this::showList), margins(0, 0, 0, 8));
         col.addView(header(isNew ? s(R.string.new_casualty) : s(R.string.tccc_card, c.label()), repo.mgrs(c.lat, c.lon)));
+        // A 0.6.1 casualty or a newer version's card: shown as it came, never saved or sent from here.
+        final boolean readOnly = !isNew && repo.isReadOnly(c.uid);
+        if (readOnly) col.addView(text(s(repo.isReceivedOld(c.uid) ? R.string.received_old_note : R.string.newer_note), 13, true, Style.AMBER),
+                margins(2, 0, 0, 8));
         if (!isNew) {
             // Who made the newest edit, from the card's records; an earlier version's card names its last saver.
             String editor = seen != null ? seen.lastEditor() : "";
@@ -2242,7 +2248,7 @@ class Ui {
                 }
             };
             drawHo[0].run();
-            ho.addView(secondary(s(R.string.handover_button), () -> {
+            if (!readOnly) ho.addView(secondary(s(R.string.handover_button), () -> {
                 // Take the card as it is now, so a handover that arrived while the screen was open is
                 // shown and listed in the dialog, and the new one replaces it too.
                 shown[0] = repo.snapshot(c.uid);
@@ -2287,7 +2293,7 @@ class Ui {
                 if (fresh.conflictingFields().contains(p.getKey()) || fresh.conflict(p.getKey())) kept.put(p.getKey(), p.getValue());
             showCard(form, false, fresh, kept);
         };
-        col.addView(row(
+        if (!readOnly) col.addView(row(
                 primary(s(R.string.save_send), () -> {
                     apply.run();
                     toast(repo.save(c, seen, true, picks) ? s(R.string.saved_sent, c.label()) : s(R.string.saved_rejected));
@@ -2309,7 +2315,7 @@ class Ui {
                     if (mi != null) ATAKUtilities.scaleToFit(mi); else toast(s(R.string.save_first));
                 })), margins(0, 6, 0, 0));
         if (!isNew) col.addView(secondary(s(R.string.dd1380_export), () -> { apply.run(); dd1380Dialog(copy(c)); }), margins(0, 6, 0, 0));
-        if (!isNew) {
+        if (!isNew && !readOnly) {
             col.addView(danger(s(R.string.delete_card), () -> new AlertDialog.Builder(dialogContext())
                     .setTitle(s(R.string.delete_title, c.label()))
                     .setMessage(s(R.string.delete_message))

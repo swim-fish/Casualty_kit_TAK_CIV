@@ -230,24 +230,6 @@ class CardBridgeTest {
         assertFalse(card.versionVector().isEmpty());
     }
 
-    @Test void anEditOnAnOlderVersionIsTakenOverWithoutLosingOurs() {
-        Card card = edit(CardBridge.fromLegacy(legacy()), CardBridge.fromLegacy(legacy()), A, T + 60_000, c -> c.vitals.add(new Vitals(T + 60_000).pulse(110)));
-        // An older version edited its whole-card copy and sent it back.
-        Casualty old = CotCodec.casualtyFromCot(CotCodec.toCot(CardBridge.project(card), T + 61_000, STALE));
-        old.vitals.add(new Vitals(T + 120_000).pulse(99)); old.name = "LIN M";
-        old.touch(T + 121_000, "OLD-1");
-        assertTrue(CardBridge.project(card).isSupersededBy(old));
-        assertTrue(CardBridge.absorb(card, old));
-        Casualty out = CardBridge.project(card);
-        assertEquals(3, out.vitals.size());
-        assertEquals("LIN M", out.name);
-        assertTrue(out.rev > old.rev);
-        // The older version dropped a record before sending; nothing is removed here for that.
-        old.treatments.clear(); old.touch(T + 130_000, "OLD-1");
-        CardBridge.absorb(card, old);
-        assertEquals(1, CardBridge.project(card).treatments.size());
-    }
-
     @Test void handoversFollowOneAnotherAndConcurrentOnesAreBothShown() {
         Card a = CardBridge.fromLegacy(legacy());
         a.handOver(A, T + 10_000, "TRIAGE", "CCP", a);
@@ -260,35 +242,13 @@ class CardBridgeTest {
         assertEquals("AID-STN", Card.latest(m.handovers()).get("to"));
     }
 
-    @Test void aMovedMarkerAndAnOlderVersionsEditAskNobodyToConfirm() {
+    @Test void aMovedMarkerAsksNobodyToConfirm() {
         Card card = new Card("CASKIT-X");
         card.set("devA", 1000, CardBridge.NAME, "LIN");
         card.setPosition("devA", 1000, 25.0, 121.5);
         CardBridge.observeMove(card, 25.05, 121.6);
         assertTrue(card.conflictingFields().isEmpty(), String.valueOf(card.conflictingFields()));
         assertTrue(card.position().startsWith("25.0500000,121.6000000"));
-
-        Casualty old = CardBridge.project(card);
-        old.name = "LIN 2";
-        old.touch(card.latestTime() + 1000, "OLD-1");
-        CardBridge.absorb(card, old);
-        assertEquals("LIN 2", CardBridge.project(card).name);
-        assertTrue(card.conflictingFields().isEmpty(), String.valueOf(card.conflictingFields()));
-    }
-
-    @Test void anOlderVersionsEditIsNotLostToItsSlowClock() {
-        Card card = new Card("CASKIT-X");
-        card.set("devA", 100_000, CardBridge.NAME, "LIN");
-        card.assess("devA", 100_000, Card.WHAT_STATUS, "EVACUATED");
-        Casualty old = CardBridge.project(card);
-        old.name = "LIN 2";
-        old.status = Tccc.Status.DECEASED;
-        old.touch(50_000, "OLD-1");   // its clock is behind
-        assertTrue(CardBridge.project(card).isSupersededBy(old));
-        CardBridge.absorb(card, old);
-        assertEquals("LIN 2", CardBridge.project(card).name);
-        assertEquals(Tccc.Status.DECEASED, CardBridge.project(card).status);
-        assertTrue(old.isSupersededBy(CardBridge.project(card)), "the older version accepts the card back");
     }
 
     // ------------------------------------------------ who wrote a row, and voided rows
@@ -411,56 +371,6 @@ class CardBridgeTest {
         assertEquals(card, CardBridge.fromLegacy(copy(old)));
         assertEquals(card, CardCot.fromCot(CardCot.toCot(card, T, STALE)));
         assertTrue(card.conflictingFields().isEmpty());
-        // An earlier version sending back what the card shows adds nothing; only the revision
-        // goes up again, so that the earlier version accepts the card's next event.
-        Card echoed = card.copy();
-        CardBridge.absorb(echoed, CardBridge.project(card));
-        assertEquals(content(CardBridge.project(card)), content(CardBridge.project(echoed)));
-        assertTrue(echoed.conflictingFields().isEmpty());
-    }
-
-    /**
-     * edit-from-0.6.1.cot is the event the released 0.6.1 sent after its precedence was changed on
-     * its screen, in the end-to-end run against TAK Server. The card below is the one it had
-     * received, rebuilt as that run built it.
-     */
-    @Test void anEditTheReleased061SentIsTakenInWithoutLosingAnything() throws Exception {
-        String xml;
-        try (java.io.InputStream in = CardBridgeTest.class.getResourceAsStream("edit-from-0.6.1.cot")) {
-            xml = new String(in.readAllBytes(), java.nio.charset.StandardCharsets.UTF_8);
-        }
-        String uid = "CASKIT-E2E-KTNR-S16", me = "probeB";
-        long t = 1797164972531L;
-        Casualty start = new Casualty();
-        start.uid = uid; start.lat = 25.0478; start.lon = 121.5170; start.name = "OLDPEER"; start.unit = "1-BN";
-        Card card = new Card(uid);
-        CardBridge.applyEdit(card, new Card(uid), start, me, "PROBE-B", t);
-        card.add(me, t + 1, Entry.VITALS, Card.attrs("pulse", "101"));
-        Entry wrong = card.add(me, t + 2, Entry.VITALS, Card.attrs("pulse", "999"));
-        card.voidEntry(me, t + 3, wrong.id(), "removed");
-        card.add(me, t + 4, Entry.TX, Card.attrs("group", "M", "code", "TQ_EXTREMITY", "detail", "L leg"));
-        card.handOver(me, t + 5, "ROLE2", "LZ BLUE", card);
-        Card other = card.copy();
-        other.set("probeC", t + 6, CardBridge.BLOOD, "B+");
-        card.set(me, t + 6, CardBridge.BLOOD, "A+");
-        card = Card.merge(card, other);
-        card.add(me, 1797164981864L, Entry.VITALS, Card.attrs("pulse", "102"));
-
-        assertFalse(CardCot.hasCard(xml), "0.6.1 sends the old format only");
-        Casualty theirs = CotCodec.casualtyFromCot(xml);
-        assertEquals(Tccc.Precedence.PRIORITY, theirs.precedence);
-        assertTrue(theirs.rev > CardBridge.project(card).rev);
-        java.util.List<String> conflicts = card.conflictingFields();
-
-        Card mine = card.copy();
-        assertTrue(CardBridge.absorb(mine, theirs));
-        assertEquals(2, mine.live(Entry.VITALS).size());
-        assertEquals(1, mine.live(Entry.TX).size());
-        assertEquals(1, mine.voided(Entry.VITALS).size());
-        assertEquals(1, mine.handovers().size());
-        assertEquals(content(theirs), content(CardBridge.project(mine)));
-        assertEquals(conflicts, mine.conflictingFields(), "its whole-card copy settles nothing and asks nothing new");
-        assertTrue(CardBridge.project(mine).rev > theirs.rev, "0.6.1 accepts what is sent back");
     }
 
     /** A card written with dots, and what a device that ran 0.6.1 holds of it after updating. */
@@ -534,19 +444,6 @@ class CardBridgeTest {
         Card cleared = edit(saved, saved, B, T + 90_000, c -> c.sex = "");
         assertEquals("", CardBridge.project(cleared).sex, "a version that knows the field can clear it");
         assertEquals("", CardBridge.project(CardCot.fromCot(CardCot.toCot(cleared, T + 90_000, STALE))).sex);
-    }
-
-    @Test void anOlderVersionsEditKeepsTheSex() {
-        Card opened = CardBridge.fromLegacy(legacy());
-        Card card = edit(opened, opened, A, T + 60_000, c -> c.sex = Casualty.MALE);
-        // 0.6.1 opens the card, changes the notes and sends its own element, which has no sex.
-        Casualty old = CotCodec.casualtyFromCot(CotCodec.toCot(CardBridge.project(card), T, STALE).replace(" sex=\"M\"", ""));
-        assertEquals("", old.sex);
-        old.rev = CardBridge.project(card).rev + 1; old.updated = T + 120_000; old.notes = "seen by an old version";
-        assertTrue(CardBridge.absorb(card, old));
-        Casualty now = CardBridge.project(card);
-        assertEquals("seen by an old version", now.notes);
-        assertEquals("M", now.sex, "an event without the field says nothing about it");
     }
 
     @Test void sexIsReadInAnyCaseAndOnlyAsMOrF() {

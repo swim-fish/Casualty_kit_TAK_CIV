@@ -8,8 +8,13 @@ import java.util.List;
  * came, so they are still recognised after a restart.
  */
 public interface CardStorage {
-    /** What an event holds: a card that merges, an earlier version's casualty, or a newer version's card. */
-    enum Kind { CRDT, LEGACY, NEWER }
+    /**
+     * What an event holds: a card that merges; a casualty an earlier version stored on this device,
+     * which becomes a card when edited or updated; a newer version's card; or a casualty a 0.6.1
+     * device sent, shown read-only and never edited, merged, sent or updated (0.7 does not work
+     * with 0.6.1 devices).
+     */
+    enum Kind { CRDT, LEGACY, NEWER, RECEIVED_OLD }
 
     /** One stored card. */
     final class Row {

@@ -295,10 +295,10 @@ public final class CardBridge {
     // ------------------------------------------------------------------- absorb
 
     /**
-     * Take over a casualty from a version that replaces whole cards. What it holds that the card
-     * does not becomes records without a dot, so every device that takes over the same casualty
-     * adds the same records. Nothing is removed: such a version cannot say what it deleted.
-     * Returns true when the card changed.
+     * Take over a casualty an earlier version stored on this device (see {@link #fromLegacy}). What
+     * it holds that the card does not becomes records without a dot, so every device that updates
+     * the same casualty adds the same records. Nothing is removed. Returns true when the card
+     * changed. 0.7 no longer takes over what a 0.6.1 device sends.
      */
     public static boolean absorb(Card card, Casualty legacy) {
         String was = card.canonical();
@@ -333,11 +333,12 @@ public final class CardBridge {
 
     /**
      * The stored casualties still held as an earlier version holds them: those without a card that
-     * merges ({@code withCard}) and not written by a newer version ({@code newer}), in the order given.
+     * merges ({@code withCard}) and not read-only ({@code readOnly}: a newer version's card or a
+     * casualty a 0.6.1 device sent), in the order given.
      */
-    public static List<Casualty> oldFormat(Iterable<Casualty> stored, java.util.Set<String> withCard, java.util.Set<String> newer) {
+    public static List<Casualty> oldFormat(Iterable<Casualty> stored, java.util.Set<String> withCard, java.util.Set<String> readOnly) {
         List<Casualty> out = new ArrayList<>();
-        for (Casualty c : stored) if (!withCard.contains(c.uid) && !newer.contains(c.uid)) out.add(c);
+        for (Casualty c : stored) if (!withCard.contains(c.uid) && !readOnly.contains(c.uid)) out.add(c);
         return out;
     }
 

@@ -1,5 +1,0 @@
-<event version="2.0" uid="CASKIT-E2E-KTNR-S16" type="b-m-p-s-m" how="h-g-i-g-o" time="2026-12-13T12:33:13.119Z" start="2026-12-13T12:33:13.764Z" stale="2026-12-14T12:33:13.764Z" access="Undefined"><point lat="25.0478" lon="121.517" hae="9999999.0" ce="9999999.0" le="9999999.0"/><detail><contact callsign="CAS--S16"/><color argb="-16640"/><remarks>MIST CAS--S16 [C PRIORITY, AMBULATORY]
-M: UNK @UNK
-I: UNK
-S: HR 102 @131229ZDEC26
-T: TQ_EXTREMITY (L leg)</remarks><__casualtykit editor="LAMPO" rev="12" v="1" firstResponder="" type="AMBULATORY" updated="1797165193764" precedence="PRIORITY" status="ACTIVE"><patient allergies="" roster="" unit="1-BN" nationality="US_MILITARY" name="OLDPEER" blood="B+"/><injury moi="" moiOther="" time="0"/><vitals pulse="101" time="1797164972532"/><vitals pulse="102" time="1797164981864"/><tx code="TQ_EXTREMITY" time="1797164972535" detail="L leg" group="M"/></__casualtykit><_flow-tags_ TAK-Server-4575655cec544f55bc48f74b2c9fa77b="2026-12-13T12:33:13.119Z"/></detail></event>

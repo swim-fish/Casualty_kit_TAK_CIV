@@ -37,7 +37,7 @@ a device is lost.
 | An event with a card and a v1 element beside it that says more (`isSupersededBy`): v1 taken over ("an older version's edit beside the card"). | Removed: only the card counts. |
 | A copy from 0.6.1 of a card withdrawn here: its marker is removed again. | Stays (the marker would come back the same way). |
 | `CotCodec.isLegacyFold` reads the 0.6.x folding of precedence. | Kept only if a stored `LEGACY` card needs it to load (U3); checked in C2. |
-| A card from a newer version is shown from its v1 element. | No v1 from 0.7 on, so a newer card has nothing 0.7 can show: it is stored as it came and not shown (no compatibility either way). |
+| A card from a newer version is shown from its v1 element. | No v1 from 0.7 on, so a newer card has nothing 0.7 can show: it is not read, stored or listed; ATAK still shows its marker (E1). A newer card already stored stays, read-only. |
 | Summaries (`Summary.of`), the load path (`Repo` line ~389), `Ui` and `DebugCommands` read a card's casualty from v1. | They project the card (`CardBridge.project`). Events stored before this change still carry v1, which is no longer read for cards. |
 
 Kept as they are, as they hold data, not compatibility:
@@ -61,11 +61,11 @@ only when it tests a behaviour this plan removes, and the commit names it.
 | C4 | Check: core tests, debug build, emulator sync test with two devices (card, edit, withdraw, handover, digest catch-up, marker move from a device without the plugin), and loading a database with old-format cards (U3). No build goes on the phone R5CX12QZWLR without the user's OK. |
 | C5 | Release: new build number (`takStaticVersion`), CHANGELOG date, TPP zip rebuilt. Upload stays the user's. |
 
-## Open points
+## Decided (user, 2026-12-20)
 
-- E1 A newer version's card is not shown (table). Alternative: show its
-  plain CoT marker only (ATAK does that anyway, since the marker is a normal
-  CoT point). Proposed: rely on ATAK's marker; the plugin list skips it.
-- E2 Read-only 0.6.1 casualty (U2): listed with a "0.6.1" tag, or left to
-  ATAK's marker only like E1? Proposed: listed with the tag, as U2 says
-  "shown".
+- E1 A newer version's card is not read: ATAK shows its marker, the plugin
+  list does not list it.
+- E2 A 0.6.1 casualty is listed with "FROM 0.6.1: read only" (zh-TW
+  「來自 0.6.1：唯讀」); its card screen says why and has no save, handover
+  or withdraw. Stored as `CardStorage.Kind.RECEIVED_OLD`. A 0.7 card that
+  arrives later under the same uid replaces it.

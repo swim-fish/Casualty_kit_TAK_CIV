@@ -206,6 +206,10 @@
     <string name="card_reload">Reload (keeps your unsaved changes)</string>
     <string name="sync_conflict_picked">Kept on save: %1$s</string>
     <string name="sync_conflict_chip">TO CONFIRM: fields changed at the same time</string>
+    <string name="received_old_chip">FROM 0.6.1: read only</string>
+    <string name="newer_chip">FROM A NEWER VERSION: read only</string>
+    <string name="received_old_note">Sent by plugin 0.6.1. This version does not work with 0.6.1: the card is shown as it came and cannot be saved, sent, handed over or withdrawn here.</string>
+    <string name="newer_note">Written by a newer plugin version. It is shown as it came and cannot be saved, sent, handed over or withdrawn here.</string>
     <string name="sync_saved_conflict">%1$s has values to confirm. Open the card to check them.</string>
     <string name="sync_f_roster">Roster no.</string>
     <string name="sync_f_nat">Nationality</string>

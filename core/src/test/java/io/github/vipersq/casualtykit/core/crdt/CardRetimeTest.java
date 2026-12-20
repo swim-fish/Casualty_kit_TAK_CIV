@@ -125,18 +125,4 @@ class CardRetimeTest {
         assertEquals(1, CardBridge.project(back).vitals.size());
     }
 
-    @Test void anOlderVersionStillHoldingTheOldTimeDoesNotBringItBack() {
-        Card a = written();
-        Casualty old = CardBridge.project(a);
-        Card b = retimeVitals(a, B, T - 10 * MIN, T + 5000);
-        // A 0.6.1 device sends the casualty as it held it before the correction.
-        old.rev = 1; old.updated = T + 2000;
-        CardBridge.absorb(b, old);
-        assertEquals(1, b.live(Entry.VITALS).size());
-        assertEquals(T - 10 * MIN, b.live(Entry.VITALS).get(0).time);
-        // And one that took the correction over sends it back without doubling it.
-        Casualty updated = CardBridge.project(b);
-        CardBridge.absorb(b, updated);
-        assertEquals(1, CardBridge.project(b).vitals.size());
-    }
 }

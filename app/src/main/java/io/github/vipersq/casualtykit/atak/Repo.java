@@ -90,6 +90,8 @@ class Repo implements CotServiceRemote.CotEventListener {
      * carry the newer card.
      */
     private final java.util.Set<String> newer = new java.util.HashSet<>();
+    /** Casualties a 0.6.1 device sent: shown as they came, read-only. */
+    private final java.util.Set<String> receivedOld = new java.util.HashSet<>();
     /** Cards waiting to be sent again because this device holds more than the copy it received. */
     private final Map<String, Runnable> resends = new HashMap<>();
     private static final long RESEND_DELAY_MS = 800;
@@ -432,6 +434,7 @@ class Repo implements CotServiceRemote.CotEventListener {
         }
         store.mergeRemote(sum.casualty);
         if (kind == CardStorage.Kind.NEWER) synchronized (this) { newer.add(uid); }
+        if (kind == CardStorage.Kind.RECEIVED_OLD) synchronized (this) { receivedOld.add(uid); }
     }
 
     /**
@@ -769,6 +772,19 @@ class Repo implements CotServiceRemote.CotEventListener {
     /** The card was written by a newer plugin version: shown as it describes itself, never merged. */
     synchronized boolean isNewer(String uid) { return newer.contains(uid); }
 
+    /** The casualty was sent by a 0.6.1 device: shown as it came, read-only. */
+    synchronized boolean isReceivedOld(String uid) { return receivedOld.contains(uid); }
+
+    /** Shown as it came and never edited here: a newer version's card or a 0.6.1 casualty. */
+    synchronized boolean isReadOnly(String uid) { return newer.contains(uid) || receivedOld.contains(uid); }
+
+    /** Logs and returns true when {@code uid} may not be changed here; see {@link #isReadOnly}. */
+    private boolean refused(String uid) {
+        if (!isReadOnly(uid)) return false;
+        Log.w(TAG, "not changing read-only card " + uid);
+        return true;
+    }
+
     /** Names of what people have to settle on a card: fields, {@code status} and {@code precedence}. */
     synchronized List<String> conflicts(String uid) {
         Card card = cards.get(uid);
@@ -783,7 +799,9 @@ class Repo implements CotServiceRemote.CotEventListener {
 
     /** The casualties on this device still held as an earlier version holds them, without a card that merges. */
     private List<Casualty> oldFormat() {
-        return CardBridge.oldFormat(store.sorted(), cards.keySet(), newer);
+        java.util.Set<String> skip = new java.util.HashSet<>(newer);
+        skip.addAll(receivedOld);
+        return CardBridge.oldFormat(store.sorted(), cards.keySet(), skip);
     }
 
     synchronized int oldFormatCount() { return oldFormat().size(); }
@@ -879,7 +897,7 @@ class Repo implements CotServiceRemote.CotEventListener {
     boolean handOver(String uid, String toTeam, String atPlace, String toUid, Card seen) {
         Card card;
         synchronized (this) {
-            if (store.get(uid) == null) return false;
+            if (store.get(uid) == null || refused(uid)) return false;
             card = current(uid);
             card.handOver(device(), System.currentTimeMillis(), toTeam, atPlace == null || atPlace.isEmpty() ? null : atPlace,
                     toUid == null || toUid.isEmpty() ? null : toUid, seen);
@@ -903,6 +921,7 @@ class Repo implements CotServiceRemote.CotEventListener {
     boolean save(Casualty c, Card seen, boolean send, Map<String, String> picks) {
         Card card;
         synchronized (this) {
+            if (refused(c.uid)) return false;
             card = current(c.uid);
             Casualty shown = CardBridge.project(seen);
             if (store.get(c.uid) != null) {
@@ -948,7 +967,7 @@ class Repo implements CotServiceRemote.CotEventListener {
     void markRequested(String uid) {
         Card card;
         synchronized (this) {
-            if (store.get(uid) == null) return;
+            if (store.get(uid) == null || refused(uid)) return;
             card = current(uid);
             if (card.assessAuto(device(), System.currentTimeMillis(), Tccc.Status.EVAC_REQUESTED) == null) return;
             card.callsign(device(), callsign());
@@ -961,7 +980,7 @@ class Repo implements CotServiceRemote.CotEventListener {
     void markReleased(String uid) {
         Card card;
         synchronized (this) {
-            if (store.get(uid) == null) return;
+            if (store.get(uid) == null || refused(uid)) return;
             card = current(uid);
             if (card.status() != Tccc.Status.EVAC_REQUESTED) return;
             long now = System.currentTimeMillis();
@@ -981,6 +1000,7 @@ class Repo implements CotServiceRemote.CotEventListener {
     void withdraw(String uid) {
         Card card;
         synchronized (this) {
+            if (refused(uid)) return;
             card = current(uid);
             card.voidCard(device(), System.currentTimeMillis(), "withdrawn");
             card.callsign(device(), callsign());
@@ -1084,7 +1104,7 @@ class Repo implements CotServiceRemote.CotEventListener {
         synchronized (this) { uids.addAll(cards.keySet()); }
         // The stored events go with the database below.
         forgetAll(new ArrayList<>(uids), false);
-        synchronized (this) { cards.clear(); newer.clear(); }
+        synchronized (this) { cards.clear(); newer.clear(); receivedOld.clear(); }
         summaries.clear();
         SqliteCardStorage db = storage;
         storage = null;
@@ -1133,7 +1153,7 @@ class Repo implements CotServiceRemote.CotEventListener {
 
     /** {@code marker}: also take its marker off the map now; false when the caller does it for many at once. */
     private void forgetHere(String uid, boolean marker) {
-        synchronized (this) { cards.remove(uid); }
+        synchronized (this) { cards.remove(uid); newer.remove(uid); receivedOld.remove(uid); }
         summaries.remove(uid);
         markerSeen.remove(uid);
         sendLog.forget(uid);
@@ -1591,26 +1611,28 @@ class Repo implements CotServiceRemote.CotEventListener {
     private void receive(String xml) {
         Card in = CardCot.fromCot(xml);
         if (in == null) {
+            // A newer version's card: this version cannot read it, and from 0.7 it carries nothing
+            // else to show. ATAK still shows its marker.
+            if (CardCot.hasCard(xml)) { Log.i(TAG, "a newer version's card is not read here"); return; }
             Casualty c = CotCodec.casualtyFromCot(xml);
             if (c == null) return;
-            // Written by a newer version: shown as it describes itself, never merged or sent on.
-            // The event is stored as it came, card included, so that after a restart it is still
-            // known to be a newer version's and is not taken for an earlier version's casualty.
-            if (CardCot.hasCard(xml)) { synchronized (this) { if (cards.containsKey(c.uid)) return; newer.add(c.uid); } accept(c, xml); return; }
-            Card card;
+            // Sent by 0.6.1, which 0.7 does not work with: shown read-only when this device holds
+            // nothing else under its uid, and never merged into a card or sent on.
             synchronized (this) {
-                card = cards.get(c.uid);
-                if (card == null) { accept(c); return; }
-                // An earlier version's copy of a card withdrawn here: ATAK has just put its marker
-                // back on the map from that copy. Take it off again; the card stays withdrawn.
-                if (card.isVoided()) {
-                    removeMarker(c.uid);
-                    Log.d(TAG, "old copy of withdrawn " + c.uid + ": removing its marker shortly");
+                Card card = cards.get(c.uid);
+                if (card != null) {
+                    // ATAK has just put the marker back from that copy: a withdrawn card's goes again.
+                    if (card.isVoided()) removeMarker(c.uid);
+                    Log.i(TAG, "0.6.1 copy of " + c.uid + " ignored: this device holds its card");
                     return;
                 }
-                if (!CardBridge.project(card).isSupersededBy(c) || !CardBridge.absorb(card, c)) return;
+                if (store.get(c.uid) != null && !receivedOld.contains(c.uid)) {
+                    Log.i(TAG, "0.6.1 copy of " + c.uid + " ignored: an earlier version stored it here");
+                    return;
+                }
+                receivedOld.add(c.uid);
             }
-            arrived(card, true);
+            accept(c, xml, CardStorage.Kind.RECEIVED_OLD);
             return;
         }
         Card merged;
@@ -1618,7 +1640,9 @@ class Repo implements CotServiceRemote.CotEventListener {
         synchronized (this) {
             Card mine = cards.get(in.uid);
             other = mine == null || !in.equals(mine);
-            Casualty old = store.get(in.uid);
+            // A casualty an earlier version stored here becomes the card's base, as editing it would;
+            // a read-only one (0.6.1 or newer) is replaced by the card.
+            Casualty old = newer.remove(in.uid) | receivedOld.remove(in.uid) ? null : store.get(in.uid);
             Card base = mine != null ? mine : old != null ? CardBridge.fromLegacy(old) : null;
             merged = base == null ? in : Card.merge(base, in);
             // The event holds exactly our card but its marker is elsewhere: someone moved the
@@ -1626,13 +1650,6 @@ class Repo implements CotServiceRemote.CotEventListener {
             // with another card is still being applied to the marker and its place means nothing.
             double[] at = mine != null && in.equals(mine) ? CardCot.point(xml) : null;
             moved = at != null && CardBridge.observeMove(merged, at[0], at[1]);
-            // An earlier version that edits a card sends only its own element, and ATAK may keep
-            // the card element the marker had. The old element then says more than the card.
-            Casualty beside = CotCodec.casualtyFromCot(xml);
-            if (beside != null && CardBridge.project(merged).isSupersededBy(beside)) {
-                CardBridge.absorb(merged, beside);
-                Log.i(TAG, "took over an older version's edit beside the card of " + in.uid);
-            }
             news = mine == null || !merged.equals(mine);
             behind = !merged.equals(in);
             cards.put(in.uid, merged);
@@ -1940,19 +1957,17 @@ class Repo implements CotServiceRemote.CotEventListener {
         }
     }
 
-    /** A casualty from a version that replaces whole cards: store it if it supersedes ours, and tell the UI. */
-    private void accept(final Casualty c) { accept(c, null); }
-
-    /** As {@link #accept(Casualty)}, storing {@code event} as it came when it is not null. */
-    private void accept(final Casualty c, String event) {
+    /**
+     * A casualty that is not a card (a 0.6.1 device's), stored as {@code event} came under
+     * {@code kind} if it supersedes what this device holds, and shown.
+     */
+    private void accept(final Casualty c, String event, CardStorage.Kind kind) {
         try {
             if (c == null) return;
             Casualty old = store.get(c.uid);
             Vitals before = old == null ? null : old.latestVitals();
             if (!store.mergeRemote(c)) return;
-            boolean byNewer = event != null && CardCot.hasCard(event);
-            persist(c.uid, byNewer ? CardStorage.Kind.NEWER : CardStorage.Kind.LEGACY,
-                    event != null ? event : CotCodec.toCot(c, System.currentTimeMillis(), STALE_MS), Summary.of(c));
+            persist(c.uid, kind, event, Summary.of(c));
             refreshIcon(c.uid);
             changed();
             final List<String> fresh = alerts.newAlerts(before, c.latestVitals());
