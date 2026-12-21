@@ -6,6 +6,8 @@
     <!-- settings -->
     <string name="settings">設定</string>
     <string name="settings_title">設定</string>
+    <string name="plugin_version">外掛套件版本</string>
+    <string name="settings_version">版本 %1$s · 組建編號 %2$d</string>
     <string name="language">語言</string>
     <string name="language_follow">使用 ATAK 的語言</string>
     <string name="nationality_default_key">NONUS_CIVILIAN:TW</string>
@@ -34,7 +36,7 @@
     <string name="keep_editing">繼續編輯</string>
     <string name="copy">複製</string>
     <string name="copied">已複製</string>
-    <string name="other_ellipsis">其他……</string>
+    <string name="other_ellipsis">其他…</string>
     <string name="alert_line">警示  %1$s</string>
     <string name="alert_toast">警示：%1$s</string>
     <string name="elapsed_min">%1$d 分鐘</string>
@@ -48,7 +50,7 @@
     <string name="add_at_map_centre">+ 在地圖中心</string>
     <string name="nine_line_request">9-Line 醫療後送請求</string>
     <string name="no_casualties">尚未記錄傷患。</string>
-    <string name="no_casualties_hint">用上方按鈕新增第一位傷患。傷患會顯示在地圖上，送出後會分享給團隊。</string>
+    <string name="no_casualties_hint">用上方按鈕新增第一位傷患。傷患會顯示在地圖上，送出後會分享給隊伍。</string>
     <string name="loading_cards">正在載入已存的傷患卡…</string>
     <string name="disclaimer">本軟體未經驗證，不是醫療器材。</string>
     <string name="badge_kia">陣亡</string>
@@ -94,7 +96,7 @@
     <string name="hint_injury_location">部位（例如左大腿）</string>
     <string name="hint_injury_type_example">類型（例如槍傷、燒燙傷、骨折）</string>
     <string name="injury_summary">%2$s %1$s</string>
-    <string name="section_signs">症狀與徵象</string>
+    <string name="section_signs">症狀與徵候</string>
     <string name="no_vitals_dot">尚無生命徵象紀錄。</string>
     <string name="add_vitals">+ 生命徵象</string>
     <string name="section_treatments">處置（MARCH）</string>
@@ -177,7 +179,7 @@
     <string name="hint_remarks">備註</string>
     <string name="review_send">檢查並送出</string>
     <string name="select_one">請至少選取一位傷患</string>
-    <string name="send_title">要把這份 9-Line 送給團隊嗎？</string>
+    <string name="send_title">要把這份 9-Line 送給隊伍嗎？</string>
     <string name="edit">修改</string>
     <string name="send">送出</string>
     <string name="nine_line_rejected">ATAK 拒絕這份 9-Line，沒有送出任何資料</string>
@@ -256,6 +258,7 @@
     <string name="toi_time_title">受傷時間</string>
     <string name="vitals_entry_time">量測時間：%1$s</string>
     <string name="tx_entry_time">新增處置的時間：%1$s</string>
+    <string name="time_with_ago">%1$s（%2$s）</string>
     <string name="time_tap_hint">點時間可修改。</string>
     <string name="time_ago">%1$s前</string>
     <string name="time_just_now">剛剛</string>
@@ -371,9 +374,9 @@
     </string-array>
     <string-array name="mechanism_labels">
         <item>砲擊</item>
-        <item>鈍器傷</item>
-        <item>燒傷</item>
-        <item>摔落</item>
+        <item>鈍性外傷</item>
+        <item>燒燙傷</item>
+        <item>墜落</item>
         <item>手榴彈</item>
         <item>槍傷</item>
         <item>土製炸彈</item>
@@ -530,7 +533,9 @@
     <string name="hide_requested">隱藏已請求後送</string>
     <string name="hide_evacuated">隱藏已後送</string>
     <string name="filter_showing">顯示 %1$d／共 %2$d 人</string>
-    <string name="filter_none_match">共 %1$d 人，沒有符合篩選條件的傷患。</string>
+    <plurals name="filter_none_match">
+        <item quantity="other">共 %1$d 人，沒有符合篩選條件的傷患。</item>
+    </plurals>
     <string name="ok">確定</string>
     <string name="map_button">地圖</string>
     <string name="map_button_on">地圖 ●</string>
@@ -593,7 +598,9 @@
     <string name="remove_everything_confirm_title">確定要移除嗎？</string>
     <string name="remove_everything_confirm">此操作無法復原。現在完整移除傷患卡資料？</string>
     <string name="remove_everything_do">完整移除</string>
-    <string name="removed_everything">已完整移除傷患卡資料（%1$d 張）</string>
+    <plurals name="removed_everything">
+        <item quantity="other">已完整移除傷患卡資料（%1$d 張）</item>
+    </plurals>
     <string name="old_format_title">舊格式傷患卡</string>
     <string name="old_format_note">這些卡片由舊版儲存。更新後才會逐筆合併；編輯存檔時也會自動更新。</string>
     <string name="old_format_button">更新 %1$d 張為新格式</string>
@@ -610,7 +617,7 @@
         <item>ZULU 時間</item>
     </string-array>
     <string name="share_title">分享設定</string>
-    <string name="share_note">把目前事故、交接清單等設定匯出成 ATAK 偏好設定檔（.pref）或 DPK 資料集檔案（.dpk）、從檔案匯入，或傳送給隊員。檔案裡的清單會整份取代本機清單。</string>
+    <string name="share_note">把目前事故、交接清單等設定匯出成 ATAK 偏好設定檔（.pref）或 DPK 資料集（.dpk）、從檔案匯入，或傳送給隊員。檔案裡的清單會整份取代本機清單。</string>
     <string name="share_export">匯出…</string>
     <string name="share_import">匯入…</string>
     <string name="share_send">傳送給隊員…</string>
@@ -623,15 +630,18 @@
     <string name="share_failed">無法分享設定：%1$s</string>
     <string name="share_no_files">atak/config/prefs、atak/export 與 Download 裡沒有 .pref、.dpk 或 .zip 檔案。</string>
     <string name="share_import_pick">選擇要匯入的檔案</string>
-    <string name="share_not_pref">%1$s 不是偏好設定檔或 DPK 資料集檔案。</string>
+    <string name="share_not_pref">%1$s 不是偏好設定檔或 DPK 資料集。</string>
     <string name="share_nothing">%1$s 裡沒有 CasualtyKit 設定。</string>
     <string name="share_import_title">匯入 %1$s</string>
     <string name="share_same">%1$s：%2$s（相同）</string>
+    <string name="setting_line">%1$s：%2$s</string>
     <string name="share_change">%1$s：%2$s → %3$s</string>
     <string name="share_no_change">沒有任何設定會改變。</string>
     <string name="share_import_note">勾選的設定會取代本機設定。檔案裡的其他 ATAK 設定一律略過。</string>
     <string name="share_apply">套用</string>
-    <string name="share_applied">已套用 %1$d 項設定</string>
+    <plurals name="share_applied">
+        <item quantity="other">已套用 %1$d 項設定</item>
+    </plurals>
     <string name="share_empty">（空白）</string>
     <string name="share_list_value">%1$d 項：%2$s</string>
     <!-- DD Form 1380 匯出 -->

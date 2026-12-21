@@ -2,6 +2,8 @@ package io.github.vipersq.casualtykit.atak;
 
 import android.annotation.SuppressLint;
 import android.content.Context;
+import android.os.Bundle;
+import android.preference.Preference;
 
 import com.atakmap.android.preference.PluginPreferenceFragment;
 
@@ -20,5 +22,15 @@ public class CasualtyKitPreferences extends PluginPreferenceFragment {
     public CasualtyKitPreferences(Context pluginContext) {
         super(pluginContext, R.xml.casualtykit_preferences);
         staticPluginContext = pluginContext;
+    }
+
+    @Override
+    public void onCreate(Bundle savedInstanceState) {
+        super.onCreate(savedInstanceState);
+        Preference ver = findPreference("casualtykit.version");
+        if (ver != null && staticPluginContext != null) {
+            ver.setSummary(Lang.resources(staticPluginContext).getString(
+                    R.string.settings_version, BuildConfig.VERSION_NAME, BuildConfig.VERSION_CODE));
+        }
     }
 }

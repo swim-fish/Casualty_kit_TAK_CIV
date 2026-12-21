@@ -8,7 +8,7 @@
 // Words of the title and contents pages, per manual language.
 #let labels = (
   en: (version: "Plug-in Version: ", contents: "Contents", date: "[day] [month repr:long] [year]"),
-  zh: (version: "外掛版本：", contents: "目錄", date: "[year] 年 [month padding:none] 月 [day padding:none] 日"),
+  zh: (version: "外掛套件版本：", contents: "目錄", date: "[year] 年 [month padding:none] 月 [day padding:none] 日"),
 )
 
 #let maybe-read(path) = context {

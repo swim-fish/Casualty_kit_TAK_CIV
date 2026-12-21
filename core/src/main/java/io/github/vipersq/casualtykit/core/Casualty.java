@@ -56,7 +56,7 @@ public class Casualty {
     public String notes = "";
     public String firstResponder = "";
 
-    public String label() { return rosterId.isEmpty() ? "CAS-" + uid.substring(uid.length() - 4).toUpperCase() : rosterId; }
+    public String label() { return rosterId.isEmpty() ? "CAS-" + uid.substring(uid.length() - 4).toUpperCase(java.util.Locale.ROOT) : rosterId; }
 
     public Vitals latestVitals() {
         Vitals best = null;

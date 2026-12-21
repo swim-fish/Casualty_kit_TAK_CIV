@@ -179,7 +179,7 @@ class Dd1380BatchTest {
         Dd1380.Options zh = Dd1380Test.opts();
         zh.lang = Dd1380Text.ZH_TW;
         String z = Dd1380Batch.csv(p, p.parts.get(0), zh, "jpg");
-        assertTrue(z.startsWith("\uFEFF編號,卡片代號,姓名,單位,事故,後送順序,狀態,受傷時間,戰鬥名冊編號,UID,檔案,較新版外掛\r\n"), z);
+        assertTrue(z.startsWith("\uFEFF編號,卡片代號,姓名,單位,事故,後送順序,狀態,受傷時間,戰鬥名冊編號,UID,檔案,較新版外掛套件\r\n"), z);
         assertTrue(z.contains(",緊急,已請求後送,2026-12-13 19:28,"), z);
         assertTrue(z.contains(",1-DD1380-CAS-ABCD-front.jpg 1-DD1380-CAS-ABCD-back.jpg 1-DD1380-CAS-ABCD-cont1.jpg,"), z);
         assertTrue(z.endsWith(",2-DD1380-CAS-EF01-front.jpg 2-DD1380-CAS-EF01-back.jpg,較新版\r\n"), z);

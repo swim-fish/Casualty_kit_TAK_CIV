@@ -672,7 +672,7 @@ class Ui {
                 13, false, Style.MUTED), margins(2, 0, 0, 6));
         else if (searching) listFoot.addView(text(found == 0 ? s(R.string.search_none, listQuery.trim()) : s(R.string.search_found, found),
                 13, false, Style.MUTED), margins(2, 0, 0, 6));
-        else if (ListFilter.active() || shown < all.size()) listFoot.addView(text(shown == 0 ? s(R.string.filter_none_match, all.size())
+        else if (ListFilter.active() || shown < all.size()) listFoot.addView(text(shown == 0 ? q(R.plurals.filter_none_match, all.size())
                 : s(R.string.filter_showing, shown, all.size()), 13, false, Style.MUTED), margins(2, 0, 0, 6));
         // Hidden dead are always counted on screen, and one tap shows them again.
         int hiddenDead = 0;
@@ -1235,7 +1235,7 @@ class Ui {
         l.addView(note);
         for (String k : SettingsFile.KEYS) {
             CheckBox b = new CheckBox(dc);
-            b.setText(settingName(k) + "：" + settingValue(k, cur.get(k)));
+            b.setText(s(R.string.setting_line, settingName(k), settingValue(k, cur.get(k))));
             b.setChecked(!SettingsFile.LANGUAGE.equals(k));
             b.setTag(k);
             boxes.add(b);
@@ -1434,7 +1434,7 @@ class Ui {
                 }).show();
     }
 
-    /** A titled row of radio buttons in a dialog; the index is kept as each button's id. */
+    /** A titled row of radio buttons in a dialog. */
     private RadioGroup radios(Context dc, LinearLayout into, String title, String[] labels, int checked) {
         TextView t = new TextView(dc);
         t.setText(title);
@@ -1442,18 +1442,26 @@ class Ui {
         into.addView(t);
         RadioGroup g = new RadioGroup(dc);
         g.setOrientation(LinearLayout.HORIZONTAL);
+        int selected = Math.max(0, Math.min(labels.length - 1, checked));
+        int checkId = View.NO_ID;
         for (int i = 0; i < labels.length; i++) {
             RadioButton b = new RadioButton(dc);
             b.setText(labels[i]);
-            b.setId(1000 + i);
+            int id = View.generateViewId();
+            b.setId(id);
             g.addView(b);
+            if (i == selected) checkId = id;
         }
-        g.check(1000 + Math.max(0, Math.min(labels.length - 1, checked)));
+        if (checkId != View.NO_ID) g.check(checkId);
         into.addView(g);
         return g;
     }
 
-    private static int checked(RadioGroup g) { return Math.max(0, g.getCheckedRadioButtonId() - 1000); }
+    private static int checked(RadioGroup g) {
+        int id = g.getCheckedRadioButtonId();
+        View v = id == View.NO_ID ? null : g.findViewById(id);
+        return Math.max(0, g.indexOfChild(v));
+    }
 
     private boolean canShowDialog() {
         if (!root.isAttachedToWindow()) return false;
@@ -1544,7 +1552,7 @@ class Ui {
             Map<String, String> m = ticked(boxes, in);
             PrefShare.apply(m);
             if (m.containsKey(SettingsFile.LANGUAGE)) { res = Lang.resources(ctx); resTag = Lang.tag(); }
-            toast(s(R.string.share_applied, m.size()));
+            toast(q(R.plurals.share_applied, m.size()));
             showSettings();
         });
         b.show();
@@ -1648,7 +1656,8 @@ class Ui {
         LinearLayout col = screen();
         settingsVisible = true;
         col.addView(backButton(R.string.back), margins(0, 0, 0, 8));
-        col.addView(header(s(R.string.settings_title), null));
+        col.addView(header(s(R.string.settings_title),
+                s(R.string.settings_version, BuildConfig.VERSION_NAME, BuildConfig.VERSION_CODE)));
         LinearLayout lang = card(s(R.string.language));
         String[] names = { s(R.string.language_follow), s(R.string.language_en), s(R.string.language_zh_tw) };
         lang.addView(picker(s(R.string.language), names, Lang.index(), i -> {
@@ -1913,7 +1922,7 @@ class Ui {
                                 .setPositiveButton(s(R.string.remove_everything_do), (d2, w2) -> {
                                     repo.removeEverything(n -> {
                                         if (!root.isAttachedToWindow()) return;
-                                        toast(s(R.string.removed_everything, n));
+                                        toast(q(R.plurals.removed_everything, n));
                                         if (settingsVisible) showSettings();
                                     });
                                     showSettings();
@@ -1925,6 +1934,8 @@ class Ui {
     // ------------------------------------------------------------------ labels
 
     private String s(int id, Object... args) { return args.length == 0 ? res.getString(id) : res.getString(id, args); }
+    /** A count in words: {@code n} picks the plural form and fills the first placeholder. */
+    private String q(int id, int n) { return res.getQuantityString(id, n, n); }
     private String[] arr(int id) { return res.getStringArray(id); }
     private String label(int arrayId, Enum<?> e) { return arr(arrayId)[e.ordinal()]; }
     /**
@@ -2578,7 +2589,7 @@ class Ui {
         // The time new treatments get: now, unless set here to enter ones given earlier.
         nextTxTime = 0;
         final TextView txAt = text("", 13, false, Style.TEXT);
-        final Runnable showTxAt = () -> txAt.setText(s(R.string.tx_entry_time, nextTxTime == 0 ? s(R.string.now) : shownTime(nextTxTime) + "（" + ago(nextTxTime) + "）"));
+        final Runnable showTxAt = () -> txAt.setText(s(R.string.tx_entry_time, nextTxTime == 0 ? s(R.string.now) : s(R.string.time_with_ago, shownTime(nextTxTime), ago(nextTxTime))));
         showTxAt.run();
         LinearLayout txAtRow = new LinearLayout(ctx);
         txAtRow.setGravity(Gravity.CENTER_VERTICAL);
@@ -3277,7 +3288,7 @@ class Ui {
         atRow.setGravity(Gravity.CENTER_VERTICAL);
         final TextView atLabel = new TextView(dc);
         atLabel.setTextSize(15);
-        final Runnable showAt = () -> atLabel.setText(s(R.string.vitals_entry_time, at[0] == 0 ? s(R.string.now) : shownTime(at[0]) + "（" + ago(at[0]) + "）"));
+        final Runnable showAt = () -> atLabel.setText(s(R.string.vitals_entry_time, at[0] == 0 ? s(R.string.now) : s(R.string.time_with_ago, shownTime(at[0]), ago(at[0]))));
         showAt.run();
         atRow.addView(atLabel, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1));
         Button atBtn = new Button(dc);

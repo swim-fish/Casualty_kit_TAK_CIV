@@ -1234,7 +1234,9 @@ class Repo implements CotServiceRemote.CotEventListener {
      * files; the next start makes a new database. {@code onDone}, if non-null, runs on the UI
      * thread once disk removal has finished, with the number of cards removed.
      */
-    void removeEverything(final java.util.function.IntConsumer onDone) {
+    interface IntCallback { void onDone(int count); }
+
+    void removeEverything(final IntCallback onDone) {
         java.util.Set<String> uids = new java.util.LinkedHashSet<>();
         for (Casualty c : store.sorted()) uids.add(c.uid);
         synchronized (this) { uids.addAll(cards.keySet()); }
@@ -1267,7 +1269,7 @@ class Repo implements CotServiceRemote.CotEventListener {
             Log.i(TAG, "removed all card data: " + count + " cards");
             if (onDone != null) {
                 MapView mv = MapView.getMapView();
-                if (mv != null) mv.post(() -> onDone.accept(count));
+                if (mv != null) mv.post(() -> onDone.onDone(count));
             }
         };
         java.util.concurrent.ExecutorService ex = ioExecutor;

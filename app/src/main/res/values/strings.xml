@@ -9,6 +9,8 @@
     <!-- settings -->
     <string name="settings">SETTINGS</string>
     <string name="settings_title">SETTINGS</string>
+    <string name="plugin_version">Plugin version</string>
+    <string name="settings_version">Version %1$s · build %2$d</string>
     <string name="language">Language</string>
     <string name="language_follow">Follow ATAK</string>
     <string name="language_en" translatable="false">English</string>
@@ -260,6 +262,8 @@
     <string name="toi_time_title">Time of injury</string>
     <string name="vitals_entry_time">Taken: %1$s</string>
     <string name="tx_entry_time">Time of new treatments: %1$s</string>
+    <!-- A time, then how long ago it was. -->
+    <string name="time_with_ago">%1$s (%2$s)</string>
     <string name="time_tap_hint">Tap a time to change it.</string>
     <string name="time_ago">%1$s ago</string>
     <string name="time_just_now">just now</string>
@@ -560,7 +564,10 @@
     <string name="hide_requested">Hide evac requested</string>
     <string name="hide_evacuated">Hide evacuated</string>
     <string name="filter_showing">Showing %1$d of %2$d</string>
-    <string name="filter_none_match">None of the %1$d casualties match the filter.</string>
+    <plurals name="filter_none_match">
+        <item quantity="one">The only casualty does not match the filter.</item>
+        <item quantity="other">None of the %1$d casualties match the filter.</item>
+    </plurals>
     <string name="ok">OK</string>
     <string name="map_button">MAP</string>
     <string name="map_button_on">MAP ●</string>
@@ -623,7 +630,10 @@
     <string name="remove_everything_confirm_title">Are you sure?</string>
     <string name="remove_everything_confirm">This cannot be undone. Remove all card data now?</string>
     <string name="remove_everything_do">Remove all</string>
-    <string name="removed_everything">All card data removed (%1$d cards)</string>
+    <plurals name="removed_everything">
+        <item quantity="one">All card data removed (%1$d card)</item>
+        <item quantity="other">All card data removed (%1$d cards)</item>
+    </plurals>
     <string name="old_format_title">OLD-FORMAT CARDS</string>
     <string name="old_format_note">These cards were stored by an earlier version. Once updated they merge record by record; a card is also updated when it is edited.</string>
     <string name="old_format_button">Update %1$d to the new format</string>
@@ -662,11 +672,15 @@
     <string name="share_nothing">%1$s has no CasualtyKit settings.</string>
     <string name="share_import_title">Import %1$s</string>
     <string name="share_same">%1$s: %2$s (same)</string>
+    <string name="setting_line">%1$s: %2$s</string>
     <string name="share_change">%1$s: %2$s → %3$s</string>
     <string name="share_no_change">Nothing would change.</string>
     <string name="share_import_note">Ticked settings replace those here. Other ATAK settings in the file are ignored.</string>
     <string name="share_apply">Apply</string>
-    <string name="share_applied">%1$d settings applied</string>
+    <plurals name="share_applied">
+        <item quantity="one">%1$d setting applied</item>
+        <item quantity="other">%1$d settings applied</item>
+    </plurals>
     <string name="share_empty">(empty)</string>
     <string name="share_list_value">%1$d: %2$s</string>
     <!-- DD Form 1380 export (docs/plans/dd1380-export.md) -->
@@ -706,7 +720,7 @@
     <string name="dd1380_my_last4_edit">Change my LAST 4…</string>
     <string name="dd1380_settings_note">Page size and form language are shared with the other settings. My LAST 4 fills the FIRST RESPONDER line; it stays on this device and is never in a settings file.</string>
     <string-array name="dd1380_page_entries" translatable="false"><item>Letter</item><item>A4</item></string-array>
-    <string-array name="dd1380_page_values"><item>letter</item><item>a4</item></string-array>
+    <string-array name="dd1380_page_values" translatable="false"><item>letter</item><item>a4</item></string-array>
     <string-array name="dd1380_lang_entries"><item>English (official form)</item><item>Chinese (unofficial translation)</item></string-array>
     <string-array name="catch_up_entries"><item>Fast (every 5 min)</item><item>Default (every 15 min)</item><item>Slow (every 60 min)</item><item>Off (only when the link comes back)</item></string-array>
     <string-array name="catch_up_values" translatable="false"><item>5</item><item>15</item><item>60</item><item>off</item></string-array>
