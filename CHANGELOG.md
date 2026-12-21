@@ -1,5 +1,28 @@
 # Changelog
 
+## 0.7.2 (2026-12-21)
+
+Stability and safety fixes for 0.7.1. Works with 0.7.1 on the network; stored cards are unchanged.
+
+### Fixes
+
+- Removing many cards, or all card data from *Settings*, no longer holds up the screen: the files and
+  the database are cleared in the background. A card received or saved again while its removal is
+  still under way is kept, and a full removal cut short by ATAK closing finishes on the next start.
+  *Remove all card data* reports the number removed once it is done.
+- Freeing database space after removals waits 30 seconds and, in a new database, goes in small steps,
+  so opening or saving a card is not held up by it.
+- Settings files are read in the background when importing, and a `.pref` file over 256 KB, also
+  inside a `.zip` or `.dpk`, is refused.
+- The DD1380 export and its preview no longer crash ATAK when the pane closes before they finish,
+  and the preview keeps up with fast language changes.
+- An open card no longer crashes ATAK when its stored record cannot be read on an update.
+- A card stored by a later version in a form this one does not know is skipped instead of stopping
+  the card database from opening.
+- The toolbar icon's dot, map markers and receiving many cards at once use less work on the main
+  thread. Stopping the plugin releases its screens and cached pictures.
+- Reading PDF text and CoT is limited against oversized or crafted input.
+
 ## 0.7.1 (2026-12-20)
 
 The first release after 0.6.1: it also holds every change listed under 0.7, which was not
