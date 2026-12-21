@@ -1,8 +1,9 @@
 # Faster burn marking: depth brush and whole-limb scope
 
 Status: built and tested on a phone (2026-12-21). The design was agreed with the user in
-discussion; the answers are under "Decisions". Steps 1, 2, 3 and 5 are done; of step 4 the
-text is done and the annotated `06_card_burns` screens are still to be taken again.
+discussion; the answers are under "Decisions". All steps are done: the annotated
+`06_card_burns_1` (brush bar) and `06_card_burns_2` (marked figures) screens were taken on the
+phone.
 
 ## Goal
 

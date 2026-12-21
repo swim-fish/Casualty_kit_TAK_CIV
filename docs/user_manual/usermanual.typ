@@ -126,12 +126,17 @@ Each wound, burn, set of vitals and treatment ends with the callsign of whoever 
   [Back of the body.],
 ), note: [Below the figures each injury is listed with who recorded it; *X* removes it, and *+ Injury without diagram* adds one without a place on the body.])
 
-#ui([Card: burns], "06_card_burns_1", (
+#ui([Card: burn brush], "06_card_burns_1", (
   [*Burns* shows the burned regions instead of the wounds.],
-  [Tap a region to mark or edit a burn.],
-  [A partial thickness burn.],
-  [A full thickness burn.],
-), note: [Under the figures the card shows the burned area in % TBSA (adult), with the colours of the depths, and lists each burn.])
+  [The depth a tap marks: *2nd PT* is selected when the pane opens. *Erase* removes the burn of the region tapped.],
+  [*Region* marks the region tapped; *Whole limb* marks the arm or leg of that side and view.],
+  [What a tap does, and after a tap what it did. Hold a region for the burn dialog.],
+))
+
+#ui([Card: burns], "06_card_burns_2", (
+  [A partial thickness burn: the chest and the abdomen, one tap each.],
+  [A full thickness burn: the left arm, marked with one tap of *Whole limb*.],
+), note: [Each burn shows its share of the whole body. Under the figures the card shows the burned area in % TBSA (adult), with the colours of the depths, and lists each burn.])
 
 #ui([Card: signs and symptoms], "07_vitals_treatments_1", (
   [The time the vitals were taken. Tap it to correct the time.],
@@ -363,6 +368,7 @@ The *Current incident* (a disaster, an exercise or a mission) is shown beside *F
 ]
 
 #ui([Settings], "18_settings_1", (
+  [Plugin version and build number.],
   [*Language* of the plugin screens.],
   [What the setting changes.],
   [*Time display*: local time or Zulu time.],

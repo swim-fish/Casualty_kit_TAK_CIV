@@ -98,9 +98,9 @@ UI = {
     ],
     "06_card_burns_1": [
         ("m", 1, r"Burns|燒燙傷", "TL"),
-        ("m", 2, r"Tap a region .*|點選部位.*", "L"),
-        ("m", 3, {"en": ("px", 1425, 860), "zh": ("px", 1425, 830)}, "C"),
-        ("m", 4, {"en": ("px", 1680, 880), "zh": ("px", 1680, 860)}, "C"),
+        ("m", 2, r"2nd PT|二度", "TL"),
+        ("m", 3, r"Region|單區", "TL"),
+        ("m", 4, r"Tap a region .*|點部位.*", "L"),
     ],
     "07_vitals_treatments_1": [
         ("m", 1, r"Dec 19, 19:41|12月19日 19:41", "L"),
@@ -169,9 +169,10 @@ UI = {
         ("m", 4, r"ACTIVE|現場處置中", "L"),
     ],
     "18_settings_1": [
-        ("m", 1, r"Language: .*|語言：.*", "TL"),
-        ("m", 2, r"Changes the screens .*|只切換.*", "L"),
-        ("m", 3, r"Time display: .*|時間顯示：.*", "TL"),
+        ("m", 1, r"Version .*|版本 .*", "R"),
+        ("m", 2, r"Language: .*|語言：.*", "TL"),
+        ("m", 3, r"Changes the screens .*|只切換.*", "L"),
+        ("m", 4, r"Time display: .*|時間顯示：.*", "TL"),
     ],
     "21_settings_data_1": [
         ("m", 1, r"Update \d+ to the new format|更新 \d+ 張為新格式", "TL"),
@@ -261,6 +262,12 @@ MAP_MARKS = [(600, 500, 1), (410, 222, 2), (250, 548, 3), (770, 85, 4), (740, 32
 # 03b_marker_menu, the radial menu of a casualty marker, has no capture here: it was taken on a
 # phone from a test card placed in Taipei, cut to the ring and saved to both img folders by hand,
 # with its callouts written into marks.json. This script leaves the image and its entry alone.
+#
+# 06_card_burns_1, 06_card_burns_2 and 18_settings_1 were last taken on that phone (2340x1080,
+# the same screen as the emulator), cut to the pane below the toolbar, (1238, 225, 1102, 810).
+# The callouts of 06_card_burns_1 and 18_settings_1 follow the items above, except that the
+# version callout was moved by hand to just after its text; 06_card_burns_2 (the figures with a
+# partial thickness trunk and a full thickness left arm) has no entry here and is left alone.
 
 # Images are JPEG: the PDF keeps a JPEG as it is, while a PNG is stored decoded (several
 # times larger), and the manuals ship inside the APK.
