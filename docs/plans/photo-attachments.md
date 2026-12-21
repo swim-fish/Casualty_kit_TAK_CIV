@@ -38,7 +38,7 @@ Not in 0.8 (each gets its own plan when wanted):
 - A photo page in the DD1380 export.
 - Export of a photo to the stock ATAK marker attachments.
 
-## Decisions (proposed, waiting for the user)
+## Decisions (user, 2026-12-21: accepted as proposed)
 
 - D1 Photos only; video later.
 - D2 Long edge 1600 px, JPEG quality 80; at most 10 live photos per card.
@@ -206,7 +206,7 @@ One commit per step, after the user's review.
 
 | Step | Content | Done when |
 |---|---|---|
-| 0 Check | Debug ops only, no shipped behaviour: AT1, AT2, AT13 and the size measurement (see Tests) | results recorded in this file; the user has answered D1-D6 |
+| 0 Check | Debug ops only, no shipped behaviour: AT1, AT2, AT13 and the size measurement (see Tests) | results recorded in this file |
 | 1 Core | `Entry.ATT`, `Card` add and live-attachments lookup, caption replace rule, `CardBridge` projection; COT-SPEC, XSD and example `.cot` | core tests pass, including the round trip of a card with `att` through the 0.7.x codec rules |
 | 2 Store | `AttachmentStore`: shrink, strip, hash, file layout, deletion rules on `ioExecutor`, photos in the full-removal wipe, and start sweep | debug op `att` adds a test photo to a card on the emulator; files appear and go as the rules say |
 | 3 UI | Photos section, capture and pick, full-screen view, remove, reminder (D5), strings en + zh-TW | used end to end on the phone R5CX12QZWLR, in pane, full screen and split view |
@@ -235,7 +235,7 @@ server.
 
 ## Open questions
 
-- Q1 D1-D6 above.
+- Q1 D1-D6: decided 2026-12-21, see Decisions.
 - Q2 Caption edits in 0.8, or caption only when the photo is added?
 - Q3 Should a device that receives a withdrawn card's photos later (a late
   package) drop them at once? (Proposed: yes.)
