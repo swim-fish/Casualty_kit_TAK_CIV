@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.7.3 (unreleased)
+
+### Map
+
+- The radial menu of a 9-line request marker has the CasualtyKit button (the white cross). It opens
+  the request in CasualtyKit, whoever made it, opening the pane first if it is closed; a card open
+  with changes not saved asks first. A request made with ATAK's CASEVAC tool shows *ATAK*, and
+  ATAK's *details* button still opens its own 9-line form.
+
 ## 0.7.2 (2026-12-21)
 
 Faster burn marking, a map button to open a card, and stability and safety fixes for 0.7.1. Works

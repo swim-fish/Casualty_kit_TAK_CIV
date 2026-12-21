@@ -30,14 +30,19 @@ public class CasualtyKitPlugin implements IPlugin {
 
     private final Context pluginContext;
     private final IHostUIService uiService;
-    /** Opens the card of a casualty marker from its radial menu; see {@link CasualtyMenu}. */
+    /**
+     * Opens the card of a casualty marker, or the request of a 9-line marker, from the marker's
+     * radial menu; see {@link CasualtyMenu}.
+     */
     private final android.content.BroadcastReceiver openFromMenu = new android.content.BroadcastReceiver() {
         @Override
         public void onReceive(Context context, android.content.Intent intent) {
             final String uid = intent.getStringExtra("uid");
             if (uid == null || uiService == null) return;
+            final boolean request = CasualtyMenu.OPEN_REQUEST.equals(intent.getAction());
             MapView.getMapView().post(() -> {
-                if (!showPane(uid)) android.util.Log.w("CasualtyKit", "no card " + uid + " to open from the map");
+                if (!showPane(uid, request))
+                    android.util.Log.w("CasualtyKit", "no " + (request ? "request " : "card ") + uid + " to open from the map");
             });
         }
     };
@@ -118,8 +123,10 @@ public class CasualtyKitPlugin implements IPlugin {
                 .registerOnSharedPreferenceChangeListener(nationalityListener);
         // Before the markers are put back, so they get the radial menu with "open card".
         CasualtyMenu.build(pluginContext);
-        AtakBroadcast.getInstance().registerReceiver(openFromMenu,
-                new AtakBroadcast.DocumentedIntentFilter(CasualtyMenu.OPEN, "Open a casualty card from its marker's radial menu"));
+        AtakBroadcast.DocumentedIntentFilter open = new AtakBroadcast.DocumentedIntentFilter();
+        open.addAction(CasualtyMenu.OPEN, "Open a casualty card from its marker's radial menu");
+        open.addAction(CasualtyMenu.OPEN_REQUEST, "Open a 9-line request from its marker's radial menu");
+        AtakBroadcast.getInstance().registerReceiver(openFromMenu, open);
         repo.start();
         if (uiService != null)
             uiService.addToolbarItem(toolbarItem);
@@ -137,11 +144,9 @@ public class CasualtyKitPlugin implements IPlugin {
                 .unregisterOnSharedPreferenceChangeListener(nationalityListener);
         AtakBroadcast.getInstance().unregisterReceiver(openFromMenu);
         // Markers left on the map go back to ATAK's own menu, whose buttons still work.
-        String menu = CasualtyMenu.xml();
-        CasualtyMenu.clear();
-        if (menu != null) {
-            for (MapItem mi : MapView.getMapView().getRootGroup().deepFindItems("type", io.github.vipersq.casualtykit.core.CotCodec.TYPE_CASUALTY))
-                if (menu.equals(mi.getMetaString("menu", null))) mi.removeMetaData("menu");
+        for (java.util.Map.Entry<String, String> menu : CasualtyMenu.clear().entrySet()) {
+            for (MapItem mi : MapView.getMapView().getRootGroup().deepFindItems("type", menu.getKey()))
+                if (menu.getValue().equals(mi.getMetaString("menu", null))) mi.removeMetaData("menu");
         }
         repo.stop();
         if (ui != null) ui.dispose();
@@ -165,10 +170,11 @@ public class CasualtyKitPlugin implements IPlugin {
                 Lang.resources(pluginContext).getString(R.string.nationality_default_key)));
     }
 
-    private void showPane() { showPane(null); }
+    private void showPane() { showPane(null, false); }
 
     /** Shows the pane with the list, or with the card of {@code uid} when given. False when there is no such card. */
-    private boolean showPane(String uid) {
+    /** Opens the pane on the list, or on the card (or, with {@code request}, the 9-line request) of {@code uid}. */
+    private boolean showPane(String uid, boolean request) {
         if (root == null) {
             root = new FrameLayout(pluginContext);
             ui = new Ui(pluginContext, root, repo);
@@ -187,7 +193,7 @@ public class CasualtyKitPlugin implements IPlugin {
         else {
             // A pane just opened starts on the list, so Back from the card leads there.
             if (opening) ui.showList();
-            found = ui.openCard(uid);
+            found = request ? ui.openRequest(uid) : ui.openCard(uid);
         }
         if (!uiService.isPaneVisible(pane))
             uiService.showPane(pane, null);

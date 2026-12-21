@@ -292,6 +292,7 @@ Select *Requests* to list every 9-line on the map, newest first, including those
 - Select a request to see its 9-line and the casualty cards it lists.
 - *Edit and resend* opens the request with its values filled in. Cards added become evacuation requested; cards taken out go back to active unless another request lists them. If the request changed while you were editing, choose *Reload* or *Send anyway*.
 - *Open in ATAK* opens the request in the built-in 9-line form.
+- On the map, the CasualtyKit button in a 9-line marker's radial menu opens that request.
 - Saving a card that has left the scene reminds you of requests that still list it.
 ]
 
@@ -302,6 +303,11 @@ Select *Requests* to list every 9-line on the map, newest first, including those
   [Line 3, the number of casualties and the pickup site.],
   [When the request was last updated.],
 ))
+
+#ui([Radial menu of a 9-line marker], "16b_request_menu", (
+  [Select a 9-line marker on the map: ATAK opens its radial menu round it.],
+  [The CasualtyKit button (a white cross) opens the request in CasualtyKit, whoever made it, and opens the pane first if it is closed. A request made with the built-in tool shows *ATAK*.],
+), note: [*Details* still opens the built-in 9-line form; the other buttons are ATAK's own.])
 
 #tak-slide[
   = Overview

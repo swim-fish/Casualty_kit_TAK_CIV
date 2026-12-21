@@ -14,6 +14,7 @@ import java.util.Map;
 
 import io.github.vipersq.casualtykit.core.Casualty;
 import io.github.vipersq.casualtykit.core.CotCodec;
+import io.github.vipersq.casualtykit.core.NineLine;
 import io.github.vipersq.casualtykit.core.Tccc;
 import io.github.vipersq.casualtykit.core.Vitals;
 import io.github.vipersq.casualtykit.core.crdt.Card;
@@ -42,6 +43,8 @@ import io.github.vipersq.casualtykit.core.crdt.Card;
 final class DebugCommands extends BroadcastReceiver {
     static final String ACTION = "io.github.vipersq.casualtykit.DEBUG";
     private static final String TAG = "CasualtyKitDebug";
+    /** The only 9-line uids the request ops make or remove. */
+    private static final String TEST_REQUEST = "CASKIT-9L-TEST-";
     private final Repo repo;
     private final Map<String, Casualty> heldCopy = new HashMap<>();
     private final Map<String, Card> heldSeen = new HashMap<>();
@@ -93,6 +96,38 @@ final class DebugCommands extends BroadcastReceiver {
                 return;
             }
             if ("markers".equals(op)) { Log.i(TAG, "markers: " + repo.markerCounts()); return; }
+            // A 9-line request on this map only (not sent), titled and uid'd with a test prefix;
+            // "stock" true leaves out the CasualtyKit detail; "card" links a casualty card.
+            if ("request".equals(op) && uid != null && uid.startsWith(TEST_REQUEST)) {
+                NineLine n = new NineLine();
+                n.uid = uid;
+                n.title = i.getStringExtra("title") == null ? "TEST-9L" : i.getStringExtra("title");
+                double[] here = repo.here(false);
+                n.lat = here[0]; n.lon = here[1];
+                n.locationText = repo.mgrs(n.lat, n.lon);
+                n.precedence[Tccc.Precedence.URGENT.ordinal()] = 1;
+                n.litter = 1;
+                String card = i.getStringExtra("card");
+                if (card != null) n.casualtyUids.add(card);
+                n.updated = System.currentTimeMillis();
+                Log.i(TAG, "request " + uid + " put here: " + repo.putRequestHere(n, i.getBooleanExtra("stock", false)));
+                return;
+            }
+            // The CoT ATAK makes from a marker when it shares it, and its menu meta, to check the menu stays local.
+            if ("markercot".equals(op) && uid != null) {
+                com.atakmap.android.maps.MapItem mi = MapView.getMapView().getRootGroup().deepFindUID(uid);
+                if (mi == null) { Log.i(TAG, "markercot " + uid + ": not on the map"); return; }
+                com.atakmap.coremap.cot.event.CotEvent ev = com.atakmap.android.importexport.CotEventFactory.createCotEvent(mi);
+                String cot = ev == null ? "" : ev.toString();
+                Log.i(TAG, "markercot " + uid + ": menu meta " + (mi.hasMetaValue("menu") ? mi.getMetaString("menu", "").length() + " chars" : "none")
+                        + "; cot " + cot.length() + " chars, has menu=" + cot.contains("<menu") + ", has base64=" + cot.contains("base64://"));
+                return;
+            }
+            if ("forgetrequest".equals(op) && uid != null && uid.startsWith(TEST_REQUEST)) {
+                com.atakmap.android.maps.MapItem mi = MapView.getMapView().getRootGroup().deepFindUID(uid);
+                Log.i(TAG, "request " + uid + " removed: " + (mi != null && mi.removeFromGroup()));
+                return;
+            }
             if ("dropsummaries".equals(op)) { repo.dropSummaries(); Log.i(TAG, "dropped every stored summary"); return; }
             // Every stored summary made again from its event and compared: a difference is a bug.
             if ("verify".equals(op)) {

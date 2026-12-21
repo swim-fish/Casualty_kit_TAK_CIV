@@ -39,6 +39,15 @@ class RadialMenuXmlTest {
     }
 
     @Test
+    void nineLineMenuGetsASixthButton() {
+        // ATAK 5.8's menus/damaged_friendly.xml, the menu of 9-line markers: five buttons of 72 degrees.
+        String in = stock(5, " buttonRadius='65' buttonSpan='72' buttonWidth='90' buttonBg='bgs/button.xml'");
+        String out = RadialMenuXml.withButton(in, ICON, ACTION);
+        assertEquals(6, count(out, "<button"));
+        assertTrue(out.startsWith("<menu buttonRadius='65' buttonSpan='60.0' buttonWidth='90'"), out);
+    }
+
+    @Test
     void spanKeptWhenTheButtonsStillFit() {
         String out = RadialMenuXml.withButton(stock(5, " buttonSpan=\"40\""), ICON, ACTION);
         assertTrue(out.startsWith("<menu buttonSpan=\"40\">"), out);

@@ -1,9 +1,7 @@
 # Open a 9-line request from its marker's radial menu
 
-Status: plan, agreed in discussion (2026-12-21); nothing is built yet. Target: 0.7.3. Keep
-`main` at `e4eba18` until the 0.7.2 TPP bundle (build 1016) is staged: `stage-tpp-release.py`
-refuses a source archive whose commit is neither `HEAD` nor tag `v0.7.2`, and a bundle whose
-version differs from `app/build.gradle`. Commit this plan and the work on a branch until then.
+Status: built and tested on a phone (2026-12-21) on branch `feat/nine-line-menu`, for 0.7.3.
+The version is not raised yet. Test results are under "Phone test results".
 
 ## Goal
 
@@ -109,6 +107,26 @@ such a request.
   7. Clean up: delete every test request and card, count before and after, 0 left; the user's
      card and its stored hash unchanged; crash buffer empty.
 
+## Phone test results (2026-12-21)
+
+SM-S9260, developer ATAK-CIV 5.8.0.12, debug build. The test requests were put on this phone's
+map only with the debug op `request` (not sent), one with the CasualtyKit detail and one without
+it, as from ATAK's CASEVAC tool.
+
+- Both 9-line markers show six buttons, ATAK's five and the white cross.
+- With the pane closed, the button on the stock-style request opened the pane on that request,
+  tagged *ATAK*. On the plugin-made request it showed the *CasualtyKit* tag and the linked test card.
+- With the test card open and its name changed, the button asked to discard first; after
+  *Discard* the request opened.
+- After the request was sent to the map again (an update), the marker still had the menu.
+- The CoT ATAK makes to share either request, or a casualty marker, has no `menu` and no
+  `base64://` (debug op `markercot`).
+- Not tested: re-sending from ATAK's own 9-line form (it would send over the network), and
+  disabling the plugin in ATAK's plugin manager (outside what the phone test may touch). Both
+  stay for the release gate.
+- Clean up: 2 test requests and 1 test card removed; the user's card and its stored hash are
+  unchanged; no crashes.
+
 ## Plan
 
 1. `CasualtyMenu` per type and `actions/open_request.xml`; `RadialMenuXmlTest` case.
@@ -116,7 +134,7 @@ such a request.
 3. `CasualtyKitPlugin`: `OPEN_REQUEST` receiver and the request path in `showPane`;
    `Ui.openRequest`.
 4. User manual (English and zh-TW): a radial menu item on the *Requests* page, and a
-   `03c_request_menu` figure of a 9-line marker's menu taken on the phone; CHANGELOG 0.7.3.
+   `16b_request_menu` figure of a 9-line marker's menu taken on the phone; CHANGELOG 0.7.3.
 5. Phone test as above.
 6. Version 0.7.3 and a new `takStaticVersion` once 0.7.2 is staged.
 

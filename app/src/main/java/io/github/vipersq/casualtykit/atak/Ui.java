@@ -2224,6 +2224,16 @@ class Ui {
         return true;
     }
 
+    /**
+     * Opens the 9-line request of {@code uid}, whoever made it, asking first when the open card has
+     * changes not saved; false when no such request is on the map.
+     */
+    boolean openRequest(final String uid) {
+        if (repo.request(uid) == null) return false;
+        leaveDetail(() -> showRequest(uid));
+        return true;
+    }
+
     void showCard(final Casualty c, final boolean isNew) {
         // The card this screen opens on. A save replaces what it showed and keeps what arrived since.
         long start = SystemClock.uptimeMillis();

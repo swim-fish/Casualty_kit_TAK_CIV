@@ -193,6 +193,7 @@ class Repo implements CotServiceRemote.CotEventListener {
                 MapItem item = event.getItem();
                 if (item == null) return;
                 if (CotCodec.TYPE_NINE_LINE.equals(item.getType())) {
+                    if (!MapEvent.ITEM_REMOVED.equals(event.getType())) applyRequestMenu(item);
                     requestCount = -1;
                     // Several events can arrive for one change; refresh the screen once.
                     MapView mv = MapView.getMapView();
@@ -242,6 +243,9 @@ class Repo implements CotServiceRemote.CotEventListener {
         med.addMapEventListener(MapEvent.ITEM_ADDED, iconListener);
         med.addMapEventListener(MapEvent.ITEM_REFRESH, iconListener);
         med.addMapEventListener(MapEvent.ITEM_REMOVED, iconListener);
+        // 9-line markers already on the map get the menu with "open request" now; later ones as they come.
+        for (MapItem mi : MapView.getMapView().getRootGroup().deepFindItems("type", CotCodec.TYPE_NINE_LINE))
+            applyRequestMenu(mi);
         // Reading and decoding every card takes seconds with thousands of them: not on the UI thread.
         final long begin = SystemClock.uptimeMillis();
         Thread loader = new Thread(new Runnable() {
@@ -746,12 +750,23 @@ class Repo implements CotServiceRemote.CotEventListener {
         return uid != null && uid.startsWith("CASKIT-") && !uid.startsWith("CASKIT-9L-");
     }
 
+    /**
+     * The radial menu with "open request" on a 9-line marker, whoever made the request; ATAK's own
+     * when the plugin could not build it. Set again on every event, as ATAK may rebuild the marker.
+     * The meta stays on this device: it is not part of the CoT ATAK sends for the marker.
+     */
+    private static void applyRequestMenu(MapItem item) {
+        if (!(item instanceof Marker) || item.getGroup() == null) return;
+        String menu = CasualtyMenu.xml(CotCodec.TYPE_NINE_LINE);
+        if (menu != null && !menu.equals(item.getMetaString("menu", null))) item.setMetaString("menu", menu);
+    }
+
     private void applyIcon(MapItem item, boolean force) {
         if (!(item instanceof Marker) || !isCasualtyUid(item.getUID())) return;
         Casualty c = store.get(item.getUID());
         if (c == null) return;
         // The radial menu with "open card"; ATAK's own when the plugin could not build it.
-        String menu = CasualtyMenu.xml();
+        String menu = CasualtyMenu.xml(CotCodec.TYPE_CASUALTY);
         if (menu != null && !menu.equals(item.getMetaString("menu", null))) item.setMetaString("menu", menu);
         String key = MarkerIcons.key(c);
         if (!force && key.equals(item.getMetaString(META_ICON, ""))) return;
@@ -1477,6 +1492,17 @@ class Repo implements CotServiceRemote.CotEventListener {
         CotMapComponent.getInternalDispatcher().dispatch(ev);
         if (external) CotMapComponent.getExternalDispatcher().dispatch(ev);
         return true;
+    }
+
+    /**
+     * Debug builds: a 9-line request on this device's map only, not sent. With {@code stock} the
+     * CasualtyKit detail is left out, as in a request made with ATAK's own CASEVAC tool.
+     */
+    boolean putRequestHere(NineLine n, boolean stock) {
+        String xml = CotCodec.toCot(n, System.currentTimeMillis(), STALE_MS);
+        if (xml == null) return false;
+        if (stock) xml = xml.replaceAll("<" + CotCodec.DETAIL_NINE_LINE + "\\b[^>]*?(/>|>.*?</" + CotCodec.DETAIL_NINE_LINE + ">)", "");
+        return publish(xml, false);
     }
 
     /** Send without putting the marker on this device's map, as for a withdrawn card. */

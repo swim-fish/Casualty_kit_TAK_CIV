@@ -262,6 +262,8 @@ MAP_MARKS = [(600, 500, 1), (410, 222, 2), (250, 548, 3), (770, 85, 4), (740, 32
 # 03b_marker_menu, the radial menu of a casualty marker, has no capture here: it was taken on a
 # phone from a test card placed in Taipei, cut to the ring and saved to both img folders by hand,
 # with its callouts written into marks.json. This script leaves the image and its entry alone.
+# 16b_request_menu, the radial menu of a 9-line marker, was made the same way from a test request
+# placed on the phone's map only (debug op "request"), and is left alone too.
 #
 # 06_card_burns_1, 06_card_burns_2 and 18_settings_1 were last taken on that phone (2340x1080,
 # the same screen as the emulator), cut to the pane below the toolbar, (1238, 225, 1102, 810).
