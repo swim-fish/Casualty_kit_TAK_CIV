@@ -27,6 +27,16 @@ with 0.7.1 on the network; stored cards are unchanged.
   opening the pane first if it is closed. A card open with changes not saved asks first. The rest of
   the menu is ATAK's own for that marker type, read from ATAK when the plugin starts.
 
+### Settings and language
+
+- The plugin's *Settings* screen shows the version and build number under its title, and ATAK's
+  *Tool Preferences > CasualtyKit* has a plugin version row.
+- The Chinese screens and manual use the terms of the TAK glossary, for example 外掛套件 (plugin),
+  隊伍 (team), 環形選單 (radial menu) and 症狀與徵候. The column 較新版外掛 of the Chinese DD1380
+  batch CSV is now 較新版外掛套件.
+- In English, the settings export dialog and the time pickers no longer show Chinese full-width
+  colons and brackets, and counts of one card, casualty or setting read in the singular.
+
 ### Fixes
 
 - Removing many cards, or all card data from *Settings*, no longer holds up the screen: the files and
