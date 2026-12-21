@@ -136,6 +136,8 @@ Each wound, burn, set of vitals and treatment ends with the callsign of whoever 
 #ui([Card: burns], "06_card_burns_2", (
   [A partial thickness burn: the chest and the abdomen, one tap each.],
   [A full thickness burn: the left arm, marked with one tap of *Whole limb*.],
+  [Half of the upper back: two taps. Only a band of half the region is shaded, at the spot tapped.],
+  [A quarter of the lower back: three taps.],
 ), note: [Each burn shows its share of the whole body. Under the figures the card shows the burned area in % TBSA (adult), with the colours of the depths, and lists each burn.])
 
 #ui([Card: signs and symptoms], "07_vitals_treatments_1", (
