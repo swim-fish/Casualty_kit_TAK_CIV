@@ -347,12 +347,14 @@ public final class Card {
     private List<Entry> outdatedCorrections(List<Entry> records) {
         Map<String, Entry> kept = new TreeMap<>();
         List<Entry> out = new ArrayList<>();
+        Map<String, Long> retimeVoidTimes = null;
         for (Entry e : records) {
             if (e.get(Entry.OVER).isEmpty()) continue;
             String root = original(e).id();
             Entry other = kept.get(root);
             if (other == null) { kept.put(root, e); continue; }
-            long we = writtenAt(e), wo = writtenAt(other);
+            if (retimeVoidTimes == null) retimeVoidTimes = indexRetimeVoids();
+            long we = writtenAt(e, retimeVoidTimes), wo = writtenAt(other, retimeVoidTimes);
             boolean eWins = we != wo ? we > wo : e.id().compareTo(other.id()) > 0;
             out.add(eWins ? other : e);
             if (eWins) kept.put(root, e);
@@ -360,14 +362,28 @@ public final class Card {
         return out;
     }
 
+    /** Single-pass index of RETIME voids: (device, target) -> latest void time. */
+    private Map<String, Long> indexRetimeVoids() {
+        Map<String, Long> map = new java.util.HashMap<>();
+        for (Entry v : entries.values()) {
+            if (!Entry.VOID.equals(v.kind) || !Entry.RETIME.equals(v.get("reason")) || v.dot == null) continue;
+            String k = v.dot.device + "\u0000" + v.get("target");
+            Long prev = map.get(k);
+            if (prev == null || v.time > prev) map.put(k, v.time);
+        }
+        return map;
+    }
+
     /** When a correction was written: the time of the void that came with it, or its own time. */
-    private long writtenAt(Entry correction) {
+    private long writtenAt(Entry correction, Map<String, Long> retimeVoidTimes) {
+        if (correction.dot == null) return correction.time;
         long t = Long.MIN_VALUE;
-        Set<String> over = new TreeSet<>();
-        Collections.addAll(over, correction.get(Entry.OVER).split(" "));
-        for (Entry v : entries.values())
-            if (Entry.VOID.equals(v.kind) && Entry.RETIME.equals(v.get("reason")) && over.contains(v.get("target"))
-                    && v.dot != null && correction.dot != null && v.dot.device.equals(correction.dot.device)) t = Math.max(t, v.time);
+        String prefix = correction.dot.device + "\u0000";
+        for (String target : correction.get(Entry.OVER).split(" ")) {
+            if (target.isEmpty()) continue;
+            Long vt = retimeVoidTimes.get(prefix + target);
+            if (vt != null && vt > t) t = vt;
+        }
         return t == Long.MIN_VALUE ? correction.time : t;
     }
 
@@ -643,7 +659,14 @@ public final class Card {
         return sb.toString();
     }
 
-    @Override public boolean equals(Object o) { return o instanceof Card && canonical().equals(((Card) o).canonical()); }
-    @Override public int hashCode() { return canonical().hashCode(); }
+    @Override public boolean equals(Object o) {
+        if (this == o) return true;
+        if (!(o instanceof Card)) return false;
+        Card other = (Card) o;
+        return revFloor == other.revFloor && uid.equals(other.uid)
+                && vv.equals(other.vv) && names.equals(other.names)
+                && fields.equals(other.fields) && entries.equals(other.entries);
+    }
+    @Override public int hashCode() { return java.util.Objects.hash(uid, revFloor, vv, names, fields, entries); }
     @Override public String toString() { return canonical(); }
 }

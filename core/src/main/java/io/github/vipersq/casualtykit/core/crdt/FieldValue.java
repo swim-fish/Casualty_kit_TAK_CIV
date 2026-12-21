@@ -21,7 +21,13 @@ public final class FieldValue {
         return Entry.sha256(a.canonical()).compareTo(Entry.sha256(b.canonical())) <= 0 ? a : b;
     }
 
-    @Override public boolean equals(Object o) { return o instanceof FieldValue && canonical().equals(((FieldValue) o).canonical()); }
-    @Override public int hashCode() { return canonical().hashCode(); }
+    @Override public boolean equals(Object o) {
+        if (this == o) return true;
+        if (!(o instanceof FieldValue)) return false;
+        FieldValue other = (FieldValue) o;
+        return time == other.time && java.util.Objects.equals(dot, other.dot)
+                && value.equals(other.value) && over.equals(other.over);
+    }
+    @Override public int hashCode() { return java.util.Objects.hash(dot, time, value, over); }
     @Override public String toString() { return canonical(); }
 }

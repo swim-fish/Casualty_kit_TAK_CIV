@@ -170,6 +170,19 @@ class Repo implements CotServiceRemote.CotEventListener {
         @Override public void run() { if (onRequestsChange != null) onRequestsChange.run(); }
     };
     private boolean started;
+    /** True between {@link #start()} and {@link #stop()}; read by background maintenance. */
+    private final java.util.concurrent.atomic.AtomicBoolean running = new java.util.concurrent.atomic.AtomicBoolean();
+    /** Single-thread executor for marker restore passes so rapid map-rule updates do not spawn many threads. */
+    private java.util.concurrent.ExecutorService markerExecutor;
+    private final java.util.concurrent.atomic.AtomicBoolean restoreQueued = new java.util.concurrent.atomic.AtomicBoolean();
+    /** Single-thread executor for heavy background DB/file deletions. */
+    private java.util.concurrent.ExecutorService ioExecutor;
+    /** Guards pendingDeletes against concurrent persist() and background removeAll(). */
+    private final Object deleteLock = new Object();
+    /** Uids queued for background deletion; removed if persisted again before deletion runs. */
+    private final java.util.Set<String> pendingDeletes = new java.util.HashSet<>();
+    /** Marker written before a full wipe so an interrupted wipe finishes on the next start. */
+    private static final String WIPE_MARKER = "wipe_pending";
     /** Commands from adb for testing; debug builds only. */
     private DebugCommands debug;
     private static final String META_ICON = "casualtykit_icon";
@@ -216,6 +229,10 @@ class Repo implements CotServiceRemote.CotEventListener {
     void start() {
         if (started) return;
         started = true;
+        running.set(true);
+        restoreQueued.set(false);
+        markerExecutor = java.util.concurrent.Executors.newSingleThreadExecutor(r -> new Thread(r, "casualtykit-markers"));
+        ioExecutor = java.util.concurrent.Executors.newSingleThreadExecutor(r -> new Thread(r, "casualtykit-io"));
         dir = FileSystemUtils.getItem("tools/casualtykit");
         synchronized (whileLoading) { loaded = false; whileLoading.clear(); markerEvents.clear(); }
         // Listen from the start, so nothing that arrives while the cards load is missed; what
@@ -266,6 +283,7 @@ class Repo implements CotServiceRemote.CotEventListener {
         SqliteCardStorage db = null;
         try {
             if (!IOProviderFactory.exists(dir)) IOProviderFactory.mkdirs(dir);
+            finishPendingWipe();
             db = new SqliteCardStorage(new File(dir, DB_NAME));
             if (db.meta(Migration.DONE) == null) migrate(db);
             if (db.meta(Migration.DONE) != null) {
@@ -453,24 +471,30 @@ class Repo implements CotServiceRemote.CotEventListener {
             if (again != null) sum = again;
         }
         summaries.put(uid, sum);
-        SqliteCardStorage db = storage;
-        if (db == null) { write(new File(dir, safe(uid) + ".cot"), event); return; }
-        try {
-            db.put(new CardStorage.Row(uid, kind, event, System.currentTimeMillis(), sum.encode()));
-        } catch (Exception e) {
-            Log.e(TAG, "could not save card " + uid, e);
+        synchronized (deleteLock) {
+            pendingDeletes.remove(uid);
+            SqliteCardStorage db = storage;
+            if (db == null) { write(new File(dir, safe(uid) + ".cot"), event); return; }
+            try {
+                db.put(new CardStorage.Row(uid, kind, event, System.currentTimeMillis(), sum.encode()));
+            } catch (Exception e) {
+                Log.e(TAG, "could not save card " + uid, e);
+            }
         }
     }
 
     /** Removes a card's stored event. */
     private void unpersist(String uid) {
-        SqliteCardStorage db = storage;
-        try {
-            if (db != null) { db.remove(uid); return; }
-            File f = new File(dir, safe(uid) + ".cot");
-            if (IOProviderFactory.exists(f)) IOProviderFactory.delete(f);
-        } catch (Exception e) {
-            Log.e(TAG, "could not delete saved card " + uid, e);
+        synchronized (deleteLock) {
+            pendingDeletes.remove(uid);
+            SqliteCardStorage db = storage;
+            try {
+                if (db != null) { db.remove(uid); return; }
+                File f = new File(dir, safe(uid) + ".cot");
+                if (IOProviderFactory.exists(f)) IOProviderFactory.delete(f);
+            } catch (Exception e) {
+                Log.e(TAG, "could not delete saved card " + uid, e);
+            }
         }
     }
 
@@ -509,11 +533,29 @@ class Repo implements CotServiceRemote.CotEventListener {
         MapView.getMapView().postDelayed(iconSweep, 2500);
         // ATAK does not keep markers that came over the network across a restart: put back the
         // marker of every stored card that has none, once ATAK has restored what it keeps.
-        MapView.getMapView().postDelayed(new Runnable() {
-            @Override public void run() { new Thread(new Runnable() { @Override public void run() { restoreMarkers(); } }, "casualtykit-markers").start(); }
-        }, RESTORE_DELAY_MS);
+        MapView.getMapView().postDelayed(startRestore, RESTORE_DELAY_MS);
         if (BuildConfig.DEBUG) { debug = new DebugCommands(this); debug.register(); }
         changed();
+    }
+
+    private final Runnable startRestore = new Runnable() {
+        @Override public void run() {
+            if (!started) return;
+            queueRestoreMarkers();
+        }
+    };
+
+    private void queueRestoreMarkers() {
+        java.util.concurrent.ExecutorService ex = markerExecutor;
+        if (!started || ex == null || ex.isShutdown() || !restoreQueued.compareAndSet(false, true)) return;
+        try {
+            ex.execute(() -> {
+                restoreQueued.set(false);
+                if (started) restoreMarkers();
+            });
+        } catch (java.util.concurrent.RejectedExecutionException ignored) {
+            restoreQueued.set(false);
+        }
     }
 
     /** Whether the stored cards have been read; until then the list may be incomplete. */
@@ -605,6 +647,7 @@ class Repo implements CotServiceRemote.CotEventListener {
     void stop() {
         if (!started) return;
         started = false;
+        running.set(false);
         markerSeen.clear();
         oldCopySeen.clear();
         CommsMapComponent.getInstance().removeOnCotEventListener(this);
@@ -613,16 +656,34 @@ class Repo implements CotServiceRemote.CotEventListener {
         med.removeMapEventListener(MapEvent.ITEM_REFRESH, iconListener);
         med.removeMapEventListener(MapEvent.ITEM_REMOVED, iconListener);
         // Nothing posted earlier may reach the UI of a stopped plugin.
-        MapView.getMapView().removeCallbacks(requestsChanged);
-        MapView.getMapView().removeCallbacks(flushIfConnected);
-        MapView.getMapView().removeCallbacks(flush);
-        MapView.getMapView().removeCallbacks(digestTimer);
+        MapView mv = MapView.getMapView();
+        mv.removeCallbacks(requestsChanged);
+        mv.removeCallbacks(flushIfConnected);
+        mv.removeCallbacks(flush);
+        mv.removeCallbacks(digestTimer);
         prefs().unregisterOnSharedPreferenceChangeListener(catchUpListener);
-        MapView.getMapView().removeCallbacks(answerPacer);
+        mv.removeCallbacks(answerPacer);
         synchronized (answers) { answers.clear(); }
-        MapView.getMapView().removeCallbacks(iconSweep);
+        mv.removeCallbacks(iconSweep);
+        mv.removeCallbacks(startRestore);
+        mv.removeCallbacks(runCompact);
+        mv.removeCallbacks(clearRestored);
+        mv.removeCallbacks(updateMapShown);
+        mapRulePendingSince = 0;
         if (link != null) { link.dispose(); link = null; }
         if (debug != null) { debug.unregister(); debug = null; }
+        if (markerExecutor != null) { markerExecutor.shutdownNow(); markerExecutor = null; }
+        restoreQueued.set(false);
+        if (ioExecutor != null) {
+            ioExecutor.shutdown();
+            try {
+                if (!ioExecutor.awaitTermination(2, java.util.concurrent.TimeUnit.SECONDS))
+                    Log.w(TAG, "background storage tasks did not finish before stop");
+            } catch (InterruptedException e) {
+                Thread.currentThread().interrupt();
+            }
+            ioExecutor = null;
+        }
         // Closed, not dropped: a write still under way opens it again rather than writing a file.
         SqliteCardStorage db = storage;
         if (db != null) db.close();
@@ -631,13 +692,25 @@ class Repo implements CotServiceRemote.CotEventListener {
             watched.clear();
         }
         synchronized (pendingMoves) {
-            for (Runnable r : pendingMoves.values()) MapView.getMapView().removeCallbacks(r);
+            for (Runnable r : pendingMoves.values()) mv.removeCallbacks(r);
             pendingMoves.clear();
         }
         synchronized (pendingRemovals) {
-            for (Runnable r : pendingRemovals.values()) MapView.getMapView().removeCallbacks(r);
+            for (Runnable r : pendingRemovals.values()) mv.removeCallbacks(r);
             pendingRemovals.clear();
         }
+        synchronized (resends) {
+            for (Runnable r : resends.values()) mv.removeCallbacks(r);
+            resends.clear();
+        }
+        synchronized (pendingIcons) {
+            for (Runnable r : pendingIcons.values()) mv.removeCallbacks(r);
+            pendingIcons.clear();
+        }
+        onRemoteChange = null;
+        onAnyChange = null;
+        onCardsChange = null;
+        onRequestsChange = null;
     }
 
     /**
@@ -687,6 +760,9 @@ class Repo implements CotServiceRemote.CotEventListener {
         m.setMetaString(META_ICON, key);
     }
 
+    /** Per uid, the pending delayed icon refresh; cancelled on {@link #stop()}. */
+    private final Map<String, Runnable> pendingIcons = new HashMap<>();
+
     /**
      * Re-apply the icon after a card was saved or received. ATAK builds the marker from the CoT
      * shortly after dispatch and may reset the icon while doing so, hence the two delayed passes.
@@ -694,7 +770,9 @@ class Repo implements CotServiceRemote.CotEventListener {
     private void refreshIcon(final String uid) {
         final MapView mv = MapView.getMapView();
         Runnable r = new Runnable() {
+            private int pass;
             @Override public void run() {
+                if (!started) return;
                 try {
                     long t0 = System.nanoTime();
                     MapItem mi = mv.getRootGroup().deepFindUID(uid);
@@ -703,8 +781,14 @@ class Repo implements CotServiceRemote.CotEventListener {
                 } catch (Exception e) {
                     Log.e(TAG, "could not refresh marker icon", e);
                 }
+                if (++pass >= 2) {
+                    synchronized (pendingIcons) { if (pendingIcons.get(uid) == this) pendingIcons.remove(uid); }
+                }
             }
         };
+        Runnable old;
+        synchronized (pendingIcons) { old = pendingIcons.put(uid, r); }
+        if (old != null) mv.removeCallbacks(old);
         mv.postDelayed(r, 400);
         mv.postDelayed(r, 2500);
     }
@@ -768,7 +852,17 @@ class Repo implements CotServiceRemote.CotEventListener {
     }
 
     /** A copy of the card as it is now, for a screen to open on and hand back to {@link #save}. */
-    synchronized Card snapshot(String uid) { return current(uid).copy(); }
+    Card snapshot(String uid) {
+        // Warm the LRU cache outside Repo's monitor so a SQLite read does not block concurrent merges.
+        cards.get(uid);
+        synchronized (this) { return current(uid).copy(); }
+    }
+
+    /** {@link Digest#state} from the card's in-memory summary, or null when not a merged card. */
+    Integer summaryState(String uid) {
+        Summary sum = summaries.get(uid);
+        return sum != null && sum.merges ? sum.state : null;
+    }
 
     /** The card was written by a newer plugin version: shown as it describes itself, never merged. */
     synchronized boolean isNewer(String uid) { return newer.contains(uid); }
@@ -1063,67 +1157,160 @@ class Repo implements CotServiceRemote.CotEventListener {
      */
     private void forgetAll(List<String> uids, boolean stored) {
         if (uids.isEmpty()) return;
-        for (String uid : uids) forgetHere(uid, false);
-        removeMarkers(uids);
-        if (stored) {
-            SqliteCardStorage db = storage;
-            if (db != null) {
-                try { db.removeAll(uids); } catch (Exception e) { Log.e(TAG, "could not delete saved cards", e); }
-                compactLater();
-            } else {
-                for (String uid : uids) unpersist(uid);
+        final List<String> toDelete = new ArrayList<>(uids);
+        if (stored) synchronized (deleteLock) { pendingDeletes.addAll(toDelete); }
+        for (String uid : toDelete) forgetHere(uid, false);
+        removeMarkers(toDelete);
+        final SqliteCardStorage db = storage;
+        Runnable io = () -> {
+            try {
+                if (stored) {
+                    List<String> actual = new ArrayList<>();
+                    synchronized (deleteLock) {
+                        for (String uid : toDelete) if (pendingDeletes.contains(uid)) actual.add(uid);
+                        if (!actual.isEmpty()) {
+                            if (db != null) {
+                                try { db.removeAll(actual); } catch (Exception e) { Log.e(TAG, "could not delete saved cards", e); }
+                            } else {
+                                for (String uid : actual) {
+                                    File f = new File(dir, safe(uid) + ".cot");
+                                    if (IOProviderFactory.exists(f)) IOProviderFactory.delete(f);
+                                }
+                            }
+                            pendingDeletes.removeAll(actual);
+                        }
+                    }
+                    if (!actual.isEmpty() && db != null) compactLater();
+                }
+                // Read the send log at execution time so a newer write is never overwritten.
+                saveSendLog();
+            } finally {
+                if (!running.get() && db != null) db.close();
             }
+        };
+        java.util.concurrent.ExecutorService ex = ioExecutor;
+        if (ex != null && !ex.isShutdown()) {
+            try { ex.execute(io); return; } catch (java.util.concurrent.RejectedExecutionException ignored) { }
         }
-        saveSendLog();
+        io.run();
     }
+
+    /** Wait before compacting so startup or an interactive burst is not stalled by SQLite maintenance. */
+    private static final long COMPACT_DELAY_MS = 30_000L;
+
+    private final Runnable runCompact = new Runnable() {
+        @Override public void run() {
+            if (!started) return;
+            final SqliteCardStorage db = storage;
+            if (db == null) return;
+            new Thread(() -> {
+                try {
+                    long t = android.os.SystemClock.uptimeMillis();
+                    long[] r = db.compactIfWorth(running);
+                    if (r != null) Log.i(TAG, "compacted the card database from " + r[0] + " to " + r[1] + " bytes in "
+                            + (android.os.SystemClock.uptimeMillis() - t) + " ms");
+                } catch (Exception e) {
+                    Log.w(TAG, "could not compact the card database", e);
+                }
+            }, "casualtykit-compact").start();
+        }
+    };
 
     /** After many cards were removed, gives their space in the database back, off the UI thread. */
     private void compactLater() {
-        final SqliteCardStorage db = storage;
-        if (db == null) return;
-        new Thread(() -> {
-            try {
-                long t = android.os.SystemClock.uptimeMillis();
-                long[] r = db.compactIfWorth();
-                if (r != null) Log.i(TAG, "compacted the card database from " + r[0] + " to " + r[1] + " bytes in "
-                        + (android.os.SystemClock.uptimeMillis() - t) + " ms");
-            } catch (Exception e) {
-                Log.w(TAG, "could not compact the card database", e);
-            }
-        }, "casualtykit-compact").start();
+        MapView mv = MapView.getMapView();
+        if (mv == null || storage == null || !started) return;
+        mv.removeCallbacks(runCompact);
+        mv.postDelayed(runCompact, COMPACT_DELAY_MS);
     }
 
     /**
      * Full removal (Settings, after two confirmations): every card on this device, withdrawn ones
      * included, the send log, the card database and the files kept in {@link #MIGRATED}. Their
      * markers leave the map, as for {@link #delete}. Nothing is sent. The rest of the run keeps
-     * files; the next start makes a new database. Returns how many cards were removed.
+     * files; the next start makes a new database. {@code onDone}, if non-null, runs on the UI
+     * thread once disk removal has finished, with the number of cards removed.
      */
-    int removeEverything() {
+    void removeEverything(final java.util.function.IntConsumer onDone) {
         java.util.Set<String> uids = new java.util.LinkedHashSet<>();
         for (Casualty c : store.sorted()) uids.add(c.uid);
         synchronized (this) { uids.addAll(cards.keySet()); }
-        // The stored events go with the database below.
-        forgetAll(new ArrayList<>(uids), false);
+        final int count = uids.size();
+        // Record the wipe before returning so an interrupted wipe finishes on the next start.
+        final long wipeAt = System.currentTimeMillis();
+        final File marker = new File(dir, WIPE_MARKER);
+        write(marker, String.valueOf(wipeAt));
+        for (String uid : uids) forgetHere(uid, false);
+        removeMarkers(uids);
         synchronized (this) { cards.clear(); newer.clear(); receivedOld.clear(); }
         summaries.clear();
-        SqliteCardStorage db = storage;
+        unreadable.clear();
+        final SqliteCardStorage db = storage;
         storage = null;
         // Files from now on; every card left in memory is held there.
         cards.setLoader(null);
-        if (db != null) {
-            try { db.removeAll(); } catch (Exception e) { Log.e(TAG, "could not empty the card database", e); }
-            db.close();
+        // Empty: nothing is written until a card is sent again, so no send log file is left behind.
+        sendLog = new SendLog();
+        Runnable wipeIo = () -> {
+            synchronized (deleteLock) {
+                pendingDeletes.clear();
+                if (db != null) {
+                    try { db.removeAll(); } catch (Exception e) { Log.e(TAG, "could not empty the card database", e); }
+                    db.close();
+                }
+                wipeStorageFiles(wipeAt, true);
+                if (IOProviderFactory.exists(marker)) IOProviderFactory.delete(marker);
+            }
+            Log.i(TAG, "removed all card data: " + count + " cards");
+            if (onDone != null) {
+                MapView mv = MapView.getMapView();
+                if (mv != null) mv.post(() -> onDone.accept(count));
+            }
+        };
+        java.util.concurrent.ExecutorService ex = ioExecutor;
+        if (ex != null && !ex.isShutdown()) {
+            try { ex.execute(wipeIo); changed(); return; } catch (java.util.concurrent.RejectedExecutionException ignored) { }
         }
+        wipeIo.run();
+        changed();
+    }
+
+    /** Finishes a full removal interrupted by a crash or force-stop before loading any cards. */
+    private void finishPendingWipe() {
+        File marker = new File(dir, WIPE_MARKER);
+        if (!IOProviderFactory.exists(marker)) return;
+        long wipeAt = Long.MAX_VALUE;
+        try { wipeAt = Long.parseLong(read(marker).trim()); } catch (Exception ignored) { }
+        wipeStorageFiles(wipeAt, false);
+        IOProviderFactory.delete(marker);
+        Log.i(TAG, "finished pending full removal from an earlier run");
+    }
+
+    /**
+     * Deletes the card database, {@link #MIGRATED}, the send log and {@code .cot} files in {@link #dir}.
+     * When {@code keepLive} is true, any {@code .cot} belonging to a card saved after the wipe began
+     * (present in {@link #summaries}) is spared; during startup recovery, files newer than {@code wipeAt}
+     * are spared.
+     */
+    private void wipeStorageFiles(long wipeAt, boolean keepLive) {
         try {
             for (String end : new String[] { "", "-journal", "-wal", "-shm" }) {
                 File f = new File(dir, DB_NAME + end);
                 if (IOProviderFactory.exists(f)) IOProviderFactory.delete(f);
             }
+            java.util.Set<String> liveFiles = new java.util.HashSet<>();
+            if (keepLive) for (String uid : summaries.keySet()) liveFiles.add(safe(uid) + ".cot");
             File[] list = IOProviderFactory.listFiles(dir);
             if (list != null) for (File f : list) {
                 String name = f.getName();
-                if ((name.endsWith(".cot") || name.equals(SEND_LOG)) && !IOProviderFactory.isDirectory(f)) IOProviderFactory.delete(f);
+                if (IOProviderFactory.isDirectory(f)) continue;
+                if (name.equals(SEND_LOG)) {
+                    if (!keepLive && IOProviderFactory.lastModified(f) > wipeAt) continue;
+                    IOProviderFactory.delete(f);
+                } else if (name.endsWith(".cot")) {
+                    if (keepLive ? liveFiles.contains(name) : IOProviderFactory.lastModified(f) > wipeAt) continue;
+                    IOProviderFactory.delete(f);
+                }
             }
             File kept = new File(dir, MIGRATED);
             if (IOProviderFactory.exists(kept)) {
@@ -1131,16 +1318,9 @@ class Repo implements CotServiceRemote.CotEventListener {
                 if (old != null) for (File f : old) IOProviderFactory.delete(f);
                 IOProviderFactory.delete(kept);
             }
-            // The rest of this run keeps files, as before the database; the next start copies
-            // whatever arrived meanwhile into a new database.
         } catch (Exception e) {
             Log.e(TAG, "could not remove all card data", e);
         }
-        // Empty: nothing is written until a card is sent again, so no send log file is left behind.
-        sendLog = new SendLog();
-        Log.i(TAG, "removed all card data: " + uids.size() + " cards");
-        changed();
-        return uids.size();
     }
 
     private void forget(String uid) {
@@ -1537,7 +1717,7 @@ class Repo implements CotServiceRemote.CotEventListener {
             Log.i(TAG, "map shows " + (now == null ? "every card" : now.size() + " cards") + ": " + shown + " markers shown, "
                     + hidden + " hidden, in " + (SystemClock.uptimeMillis() - begin) + " ms");
             // Cards shown now whose marker was not put back while they were hidden.
-            if (restoredOnce) new Thread(new Runnable() { @Override public void run() { restoreMarkers(); } }, "casualtykit-markers").start();
+            if (restoredOnce) queueRestoreMarkers();
         }
     };
 

@@ -137,21 +137,48 @@ final class PrefShare {
         }
     }
 
+    /** Upper bound on a .pref XML file read from external storage or a data package. */
+    static final int MAX_PREF_BYTES = 256 * 1024;
+
     /** The CasualtyKit settings in a .pref, or in the first .pref inside a data package that has any. */
     static Map<String, String> read(File f) throws Exception {
         String n = f.getName().toLowerCase(Locale.ROOT);
-        if (n.endsWith(".pref")) try (InputStream in = new FileInputStream(f)) { return SettingsFile.read(in); }
+        if (n.endsWith(".pref")) {
+            if (f.length() > MAX_PREF_BYTES) throw new java.io.IOException("preference file too large");
+            try (InputStream in = bounded(new FileInputStream(f), MAX_PREF_BYTES)) { return SettingsFile.read(in); }
+        }
         try (ZipFile z = new ZipFile(f)) {
             java.util.Enumeration<? extends ZipEntry> es = z.entries();
             while (es.hasMoreElements()) {
                 ZipEntry e = es.nextElement();
                 if (e.isDirectory() || !e.getName().toLowerCase(Locale.ROOT).endsWith(".pref")) continue;
-                try (InputStream in = z.getInputStream(e)) {
+                if (e.getSize() > MAX_PREF_BYTES) continue;
+                try (InputStream in = bounded(z.getInputStream(e), MAX_PREF_BYTES)) {
                     Map<String, String> m = SettingsFile.read(in);
                     if (!m.isEmpty()) return m;
                 } catch (Exception ignored) { }
             }
         }
         return new LinkedHashMap<>();
+    }
+
+    /** Limits bytes read from {@code in} to {@code max}, throwing {@link java.io.IOException} if exceeded. */
+    private static InputStream bounded(final InputStream in, final int max) {
+        return new java.io.FilterInputStream(in) {
+            private int seen;
+            @Override public int read() throws java.io.IOException {
+                int b = super.read();
+                if (b >= 0 && ++seen > max) throw new java.io.IOException("preference file too large");
+                return b;
+            }
+            @Override public int read(byte[] b, int off, int len) throws java.io.IOException {
+                int n = super.read(b, off, len);
+                if (n > 0) {
+                    seen += n;
+                    if (seen > max) throw new java.io.IOException("preference file too large");
+                }
+                return n;
+            }
+        };
     }
 }

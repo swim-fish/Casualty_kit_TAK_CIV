@@ -64,6 +64,8 @@ final class DebugCommands extends BroadcastReceiver {
     }
 
     void unregister() {
+        heldCopy.clear();
+        heldSeen.clear();
         try { MapView.getMapView().getContext().unregisterReceiver(this); } catch (Exception ignored) { }
     }
 

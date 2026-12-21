@@ -172,6 +172,17 @@ class PdfTextTest {
         assertSame(notPdf, PdfText.plain(notPdf));
     }
 
+    @Test void oversizedFlateCMapIsLeftAloneWithoutOom() {
+        byte[] bomb = new byte[PdfText.MAX_CMAP_BYTES + 4096];
+        byte[] compressed = deflate(bomb);
+        ByteArrayOutputStream out = new ByteArrayOutputStream();
+        write(out, "%PDF-1.4\n1 0 obj\n<< /ToUnicode 2 0 R >>\nendobj\n2 0 obj\n<< /Filter /FlateDecode /Length " + compressed.length + " >>\nstream\n");
+        out.write(compressed, 0, compressed.length);
+        write(out, "\nendstream\nendobj\nxref\n0 3\n0000000000 65535 f \n0000000009 00000 n \n0000000050 00000 n \ntrailer\n<< /Size 3 >>\nstartxref\n0\n%%EOF\n");
+        byte[] in = out.toByteArray();
+        assertSame(in, PdfText.plain(in));
+    }
+
     /** A zh-TW export from the phone, when the device-test evidence is on this machine. */
     @Test void aPhoneExportCopiesAsPlainText() throws Exception {
         File f = new File("../build/e2e/dd1380/zh-run1/card/zh/DD1380-CAS-ZH01-20261219-031847Z.pdf");

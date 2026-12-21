@@ -87,9 +87,7 @@ public class CasualtyKitPlugin implements IPlugin {
      * (red A/B, amber C, green D/E) and hides it when there are none.
      */
     private void updateIcon() {
-        Tccc.Precedence top = null;
-        for (Casualty c : repo.store.sorted())
-            if (c.status.isOpen() && (top == null || c.precedence.ordinal() < top.ordinal())) top = c.precedence;
+        Tccc.Precedence top = repo.store.mostUrgentOpen();
         int alpha = top == null ? 0 : 255;
         if (top != null) iconDot.setColorFilter(top.argb, PorterDuff.Mode.SRC_IN);
         iconRing.setAlpha(alpha);
@@ -100,6 +98,8 @@ public class CasualtyKitPlugin implements IPlugin {
 
     @Override
     public void onStart() {
+        Dd1380Export.plugin = pluginContext;
+        repo.onAnyChange = this::updateIcon;
         applyDefaultNationality();
         PreferenceManager.getDefaultSharedPreferences(MapView.getMapView().getContext())
                 .registerOnSharedPreferenceChangeListener(nationalityListener);
@@ -126,6 +126,13 @@ public class CasualtyKitPlugin implements IPlugin {
         if (uiService != null)
             uiService.removeToolbarItem(toolbarItem);
         ToolsPreferenceFragment.unregister(CasualtyKitPreferences.KEY);
+        Dd1380Export.clearCache();
+        Dd1380Export.plugin = null;
+        ui = null;
+        root = null;
+        pane = null;
+        halfPane = null;
+        fullPane = null;
     }
 
     private void applyDefaultNationality() {

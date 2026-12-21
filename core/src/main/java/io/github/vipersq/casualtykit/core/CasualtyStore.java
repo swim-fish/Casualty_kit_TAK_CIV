@@ -33,6 +33,14 @@ public class CasualtyStore {
     /** Remove a record from this device only. Returns false if it was not present. */
     public synchronized boolean remove(String uid) { return byUid.remove(uid) != null; }
 
+    /** Most urgent precedence among open casualties, or null when none are open; avoids copying or sorting. */
+    public synchronized Tccc.Precedence mostUrgentOpen() {
+        Tccc.Precedence top = null;
+        for (Casualty c : byUid.values())
+            if (c.status.isOpen() && (top == null || c.precedence.ordinal() < top.ordinal())) top = c.precedence;
+        return top;
+    }
+
     /** On-scene casualties first, then the evacuated and returned to duty, the dead last. */
     private static int group(Casualty c) { return c.status.isOpen() ? 0 : c.status.isDead() ? 2 : 1; }
 

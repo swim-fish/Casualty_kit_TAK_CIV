@@ -32,6 +32,9 @@ final class SqliteCardStorage implements CardStorage {
         db = IOProviderFactory.createDatabase(file);
         int was = db.getVersion();
         if (was < VERSION) {
+            // New databases reclaim freed pages in small slices instead of a full VACUUM;
+            // auto_vacuum must be set outside a transaction and before any table is created.
+            if (was < 1) db.execute("PRAGMA auto_vacuum = INCREMENTAL", null);
             db.beginTransaction();
             try {
                 // 1: cards and meta. 2: a summary per card (ADR 0001 phase 2b).
@@ -53,6 +56,8 @@ final class SqliteCardStorage implements CardStorage {
 
     /** Space left unused by deleted rows that is worth giving back: over half the file and over this. */
     static final long COMPACT_MIN_FREE = 5L * 1024 * 1024;
+    /** Pages reclaimed per incremental slice, so reads and writes are never blocked for long. */
+    private static final int INCREMENTAL_PAGES = 256;
 
     private long pragma(String name) {
         try (CursorIface c = open().query("PRAGMA " + name, null)) {
@@ -63,27 +68,63 @@ final class SqliteCardStorage implements CardStorage {
     /**
      * Gives the space of deleted rows back to the device when most of the file is unused, which
      * happens only after thousands of cards were removed: SQLite keeps that space for new rows
-     * otherwise. Takes a copy's worth of space while it runs and blocks writes until done.
-     * Returns {bytes before, bytes after}, or null when it was not worth it.
+     * otherwise. On databases with incremental auto-vacuum this reclaims a few hundred pages at a
+     * time, releasing the lock between slices so the UI is not blocked; older databases fall back
+     * to a single VACUUM when {@code keepGoing} is still true.
+     * Returns {bytes before, bytes after}, or null when it was not worth it or stopped early.
      */
-    synchronized long[] compactIfWorth() {
-        long page = pragma("page_size");
-        long total = pragma("page_count") * page;
-        long free = pragma("freelist_count") * page;
-        if (free < COMPACT_MIN_FREE || free * 2 < total) return null;
-        open().execute("VACUUM", null);
-        return new long[] { total, pragma("page_count") * page };
+    long[] compactIfWorth(java.util.concurrent.atomic.AtomicBoolean keepGoing) {
+        long total, mode;
+        synchronized (this) {
+            if (db == null || !keepGoing.get()) return null;
+            long page = pragma("page_size");
+            total = pragma("page_count") * page;
+            long free = pragma("freelist_count") * page;
+            if (free < COMPACT_MIN_FREE || free * 2 < total) return null;
+            mode = pragma("auto_vacuum");
+            if (mode != 2) {
+                open().execute("VACUUM", null);
+                return new long[] { total, pragma("page_count") * page };
+            }
+        }
+        // Incremental auto-vacuum (mode 2): reclaim in small slices and yield the lock between them.
+        while (keepGoing.get()) {
+            long before;
+            synchronized (this) {
+                if (db == null) return null;
+                before = pragma("freelist_count");
+                if (before <= 0) break;
+                open().execute("PRAGMA incremental_vacuum(" + INCREMENTAL_PAGES + ")", null);
+                if (pragma("freelist_count") >= before) break;
+            }
+            Thread.yield();
+        }
+        synchronized (this) {
+            if (db == null) return null;
+            return new long[] { total, pragma("page_count") * pragma("page_size") };
+        }
     }
 
     synchronized void close() {
         if (db != null) { db.close(); db = null; }
     }
 
+    private static Kind parseKind(String s) {
+        if (s == null) return null;
+        try { return Kind.valueOf(s); }
+        catch (IllegalArgumentException e) {
+            com.atakmap.coremap.log.Log.w("CasualtyKit", "skipping stored card with unknown kind: " + s);
+            return null;
+        }
+    }
+
     @Override public synchronized List<Row> loadAll() {
         List<Row> out = new ArrayList<>();
         try (CursorIface c = open().query("SELECT uid, kind, event, updated, summary FROM cards", null)) {
-            while (c.moveToNext())
-                out.add(new Row(c.getString(0), Kind.valueOf(c.getString(1)), c.getString(2), c.getLong(3), c.getString(4)));
+            while (c.moveToNext()) {
+                Kind k = parseKind(c.getString(1));
+                if (k != null) out.add(new Row(c.getString(0), k, c.getString(2), c.getLong(3), c.getString(4)));
+            }
         }
         return out;
     }
@@ -93,8 +134,10 @@ final class SqliteCardStorage implements CardStorage {
         // The event is read only where the summary has to be made again.
         try (CursorIface c = open().query("SELECT uid, kind, CASE WHEN substr(summary, 1, ?) = ? THEN NULL ELSE event END, "
                 + "updated, summary FROM cards", new String[] { String.valueOf(prefix.length()), prefix })) {
-            while (c.moveToNext())
-                out.add(new Row(c.getString(0), Kind.valueOf(c.getString(1)), c.getString(2), c.getLong(3), c.getString(4)));
+            while (c.moveToNext()) {
+                Kind k = parseKind(c.getString(1));
+                if (k != null) out.add(new Row(c.getString(0), k, c.getString(2), c.getLong(3), c.getString(4)));
+            }
         }
         return out;
     }

@@ -429,6 +429,7 @@ public final class CotCodec {
         // Events arrive from the network: refuse DTDs and external entities.
         try { f.setFeature("http://apache.org/xml/features/disallow-doctype-decl", true); } catch (Exception ignored) { }
         try { f.setFeature("http://xml.org/sax/features/external-general-entities", false); } catch (Exception ignored) { }
+        try { f.setFeature("http://xml.org/sax/features/external-parameter-entities", false); } catch (Exception ignored) { }
         try { f.setExpandEntityReferences(false); } catch (Exception ignored) { }
         DocumentBuilder b = f.newDocumentBuilder();
         return b.parse(new InputSource(new StringReader(xml))).getDocumentElement();

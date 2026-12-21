@@ -470,4 +470,29 @@ class CoreTest {
         assertNull(Burns.find(o, "Chest").burnDepth);
         assertEquals(-1, o.tbsaEstimate, 1e-9);
     }
+
+    @Test void mostUrgentOpenSkipsClosedCasualties() {
+        CasualtyStore store = new CasualtyStore();
+        assertNull(store.mostUrgentOpen());
+        Casualty deadUrgent = new Casualty();
+        deadUrgent.precedence = Tccc.Precedence.URGENT;
+        deadUrgent.status = Tccc.Status.DECEASED;
+        store.putLocal(deadUrgent);
+        assertNull(store.mostUrgentOpen());
+        Casualty routine = new Casualty();
+        routine.precedence = Tccc.Precedence.ROUTINE;
+        routine.status = Tccc.Status.ACTIVE;
+        store.putLocal(routine);
+        assertEquals(Tccc.Precedence.ROUTINE, store.mostUrgentOpen());
+        Casualty priority = new Casualty();
+        priority.precedence = Tccc.Precedence.PRIORITY;
+        priority.status = Tccc.Status.EVAC_REQUESTED;
+        store.putLocal(priority);
+        assertEquals(Tccc.Precedence.PRIORITY, store.mostUrgentOpen());
+        Casualty evacuatedUrgent = new Casualty();
+        evacuatedUrgent.precedence = Tccc.Precedence.URGENT;
+        evacuatedUrgent.status = Tccc.Status.EVACUATED;
+        store.putLocal(evacuatedUrgent);
+        assertEquals(Tccc.Precedence.PRIORITY, store.mostUrgentOpen());
+    }
 }

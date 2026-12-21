@@ -245,10 +245,15 @@ class Ui {
         PreferenceManager.getDefaultSharedPreferences(MapView.getMapView().getContext())
                 .unregisterOnSharedPreferenceChangeListener(prefListener);
         repo.onCardsChange = null;
+        repo.onRemoteChange = null;
+        repo.onRequestsChange = null;
         // The search and the open card go with the pane; the map keeps only the list filter.
         repo.setMapNarrow(null);
         repo.setOpenCard(null);
         root.removeCallbacks(redrawForCards);
+        root.removeCallbacks(redrawForSettings);
+        root.removeCallbacks(tick);
+        ticking = false;
         cardRedrawPending = false;
     }
 
@@ -1312,18 +1317,24 @@ class Ui {
         final boolean newer = repo.isNewer(c.uid);
         // Drawn again when the language changes; only the latest drawing is shown.
         final int[] shown = { 0 };
+        final AlertDialog[] dlgRef = new AlertDialog[1];
         final Runnable drawPreview = () -> {
             final int n = ++shown[0];
             final String lg = checked(lang) == 1 ? Dd1380Text.ZH_TW : Dd1380Text.EN;
             new Thread(() -> {
                 try {
-                    android.graphics.Bitmap b = Dd1380Export.bitmap(ctx, Dd1380Export.sheet(ctx, Dd1380Export.form(c, "", newer, lg)), 0, 110f);
-                    root.post(() -> { if (n == shown[0]) preview.setImageBitmap(b); });
-                } catch (Exception e) { Log.e("CasualtyKit", "DD1380 preview failed", e); }
+                    final android.graphics.Bitmap b = Dd1380Export.bitmap(ctx, Dd1380Export.sheet(ctx, Dd1380Export.form(c, "", newer, lg)), 0, 110f);
+                    root.post(() -> {
+                        AlertDialog d = dlgRef[0];
+                        if (n == shown[0] && d != null && d.isShowing() && root.isAttachedToWindow()) {
+                            preview.setImageBitmap(b);
+                        } else {
+                            b.recycle();
+                        }
+                    });
+                } catch (Throwable e) { Log.e("CasualtyKit", "DD1380 preview failed", e); }
             }, "casualtykit-dd1380-preview").start();
         };
-        drawPreview.run();
-        lang.setOnCheckedChangeListener((g, id) -> drawPreview.run());
 
         ScrollView sv = new ScrollView(dc);
         sv.addView(l);
@@ -1344,16 +1355,19 @@ class Ui {
                         try {
                             final List<File> files = Dd1380Export.write(ctx, c, Dd1380Export.form(c, l4v, newer, lg), f, a4, Dd1380Export.folder());
                             root.post(() -> dd1380Done(c, files, f, ai));
-                        } catch (Exception e) {
+                        } catch (Throwable e) {
                             Log.e("CasualtyKit", "DD1380 export failed", e);
-                            root.post(() -> toast(s(R.string.dd1380_failed, String.valueOf(e.getMessage()))));
+                            root.post(() -> { if (root.isAttachedToWindow()) toast(s(R.string.dd1380_failed, String.valueOf(e.getMessage()))); });
                         }
                     }, "casualtykit-dd1380").start();
                 }).create();
+        dlgRef[0] = dlg;
+        lang.setOnCheckedChangeListener((g, id) -> drawPreview.run());
         // Done only closes the keyboard here: the format and action are still to be checked.
         last4.setImeOptions(android.view.inputmethod.EditorInfo.IME_ACTION_DONE | android.view.inputmethod.EditorInfo.IME_FLAG_NO_EXTRACT_UI);
         last4.setSingleLine(true);
         dlg.show();
+        drawPreview.run();
     }
 
     /** The DD1380 form languages in picker order: English, then zh-TW. */
@@ -1379,6 +1393,12 @@ class Ui {
 
     /** After the files are written: say where, then share or send them (R3.2-R3.4). */
     private void dd1380Done(Casualty c, List<File> files, Dd1380Export.Format f, int action) {
+        if (!root.isAttachedToWindow()) return;
+        Context dc = dialogContext();
+        if (dc instanceof android.app.Activity) {
+            android.app.Activity act = (android.app.Activity) dc;
+            if (act.isFinishing() || act.isDestroyed()) return;
+        }
         String subject = "DD1380 " + c.label();
         try {
             if (action == 1) { Dd1380Export.share(files, f, subject); return; }
@@ -1394,7 +1414,7 @@ class Ui {
         }
         StringBuilder names = new StringBuilder();
         for (File x : files) names.append("\n").append(x.getName());
-        new AlertDialog.Builder(dialogContext()).setTitle(s(R.string.dd1380_saved))
+        new AlertDialog.Builder(dc).setTitle(s(R.string.dd1380_saved))
                 .setMessage(s(R.string.dd1380_saved_in, files.get(0).getParent()) + names)
                 .setNegativeButton(s(R.string.ok), null)
                 .setPositiveButton(s(R.string.dd1380_open), (d, w) -> {
@@ -1424,23 +1444,38 @@ class Ui {
 
     private static int checked(RadioGroup g) { return Math.max(0, g.getCheckedRadioButtonId() - 1000); }
 
+    private boolean canShowDialog() {
+        if (!root.isAttachedToWindow()) return false;
+        Context dc = dialogContext();
+        if (dc instanceof android.app.Activity) {
+            android.app.Activity act = (android.app.Activity) dc;
+            if (act.isFinishing() || act.isDestroyed()) return false;
+        }
+        return true;
+    }
+
     private void importDialog() {
-        final List<File> files = PrefShare.candidates();
-        if (files.isEmpty()) {
-            new AlertDialog.Builder(dialogContext()).setTitle(s(R.string.share_import)).setMessage(s(R.string.share_no_files))
-                    .setPositiveButton(s(R.string.ok), null).show();
-            return;
-        }
-        String[] names = new String[files.size()];
-        File root = com.atakmap.coremap.filesystem.FileSystemUtils.getRoot();
-        for (int i = 0; i < files.size(); i++) {
-            File f = files.get(i);
-            String where = f.getParentFile() == null ? "" : f.getParentFile().getAbsolutePath().replace(root.getAbsolutePath() + "/", "");
-            names[i] = f.getName() + "\n" + where + "  " + shownTime(f.lastModified());
-        }
-        new AlertDialog.Builder(dialogContext()).setTitle(s(R.string.share_import_pick))
-                .setItems(names, (d, i) -> importPreview(files.get(i)))
-                .setNegativeButton(s(R.string.cancel), null).show();
+        new Thread(() -> {
+            final List<File> files = PrefShare.candidates();
+            root.post(() -> {
+                if (!canShowDialog()) return;
+                if (files.isEmpty()) {
+                    new AlertDialog.Builder(dialogContext()).setTitle(s(R.string.share_import)).setMessage(s(R.string.share_no_files))
+                            .setPositiveButton(s(R.string.ok), null).show();
+                    return;
+                }
+                String[] names = new String[files.size()];
+                File atakRoot = com.atakmap.coremap.filesystem.FileSystemUtils.getRoot();
+                for (int i = 0; i < files.size(); i++) {
+                    File f = files.get(i);
+                    String where = f.getParentFile() == null ? "" : f.getParentFile().getAbsolutePath().replace(atakRoot.getAbsolutePath() + "/", "");
+                    names[i] = f.getName() + "\n" + where + "  " + shownTime(f.lastModified());
+                }
+                new AlertDialog.Builder(dialogContext()).setTitle(s(R.string.share_import_pick))
+                        .setItems(names, (d, i) -> importPreview(files.get(i)))
+                        .setNegativeButton(s(R.string.cancel), null).show();
+            });
+        }, "casualtykit-pref-scan").start();
     }
 
     /**
@@ -1448,10 +1483,23 @@ class Ui {
      * file replaces the whole list here.
      */
     private void importPreview(final File f) {
-        final Map<String, String> in;
-        try { in = PrefShare.read(f); }
-        catch (Exception e) { toast(s(R.string.share_not_pref, f.getName())); return; }
-        if (in.isEmpty()) { toast(s(R.string.share_nothing, f.getName())); return; }
+        new Thread(() -> {
+            Map<String, String> parsed = null;
+            Exception err = null;
+            try { parsed = PrefShare.read(f); }
+            catch (Exception e) { err = e; }
+            final Map<String, String> in = parsed;
+            final Exception failed = err;
+            root.post(() -> {
+                if (!canShowDialog()) return;
+                if (failed != null || in == null) { toast(s(R.string.share_not_pref, f.getName())); return; }
+                if (in.isEmpty()) { toast(s(R.string.share_nothing, f.getName())); return; }
+                showImportPreviewDialog(f, in);
+            });
+        }, "casualtykit-pref-read").start();
+    }
+
+    private void showImportPreviewDialog(final File f, final Map<String, String> in) {
         Context dc = dialogContext();
         LinearLayout l = new LinearLayout(dc);
         l.setOrientation(LinearLayout.VERTICAL);
@@ -1852,7 +1900,11 @@ class Ui {
                                 .setMessage(s(R.string.remove_everything_confirm))
                                 .setNegativeButton(s(R.string.cancel), null)
                                 .setPositiveButton(s(R.string.remove_everything_do), (d2, w2) -> {
-                                    toast(s(R.string.removed_everything, repo.removeEverything()));
+                                    repo.removeEverything(n -> {
+                                        if (!root.isAttachedToWindow()) return;
+                                        toast(s(R.string.removed_everything, n));
+                                        if (settingsVisible) showSettings();
+                                    });
                                     showSettings();
                                 })
                                 .show())
@@ -2188,10 +2240,19 @@ class Ui {
         final Runnable[] reload = new Runnable[1];
         updated.addView(smallButton(s(R.string.card_reload), () -> reload[0].run()), margins(0, 4, 0, 0));
         col.addView(updated, margins(0, 0, 0, 8));
-        if (!isNew) cardChanged = () -> {
-            Card now = repo.snapshot(c.uid);
-            if (!now.equals(seen)) updated.setVisibility(View.VISIBLE);
-        };
+        if (!isNew) {
+            final int seenState = Digest.state(seen);
+            cardChanged = () -> {
+                Integer curState = repo.summaryState(c.uid);
+                if (curState != null && curState == seenState) return;
+                try {
+                    Card now = repo.snapshot(c.uid);
+                    if (!now.equals(seen)) updated.setVisibility(View.VISIBLE);
+                } catch (IllegalStateException e) {
+                    Log.w(TAG, "could not check card " + c.uid + " for updates", e);
+                }
+            };
+        }
         // Two small buttons switch between the card and its timeline. The timeline is drawn from
         // what the screen holds, so edits not saved yet are in it too and stay when switching back.
         final Button[] viewBtn = { smallButton(s(R.string.view_card), () -> { }), smallButton(s(R.string.view_timeline), () -> { }) };

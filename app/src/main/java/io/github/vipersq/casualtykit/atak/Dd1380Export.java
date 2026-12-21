@@ -114,6 +114,11 @@ final class Dd1380Export {
 
     private static final Map<String, Bitmap> BACKGROUNDS = new HashMap<>();
 
+    /** Drops cached form backgrounds (~30 MB decoded) when the plugin stops so GC can reclaim them safely. */
+    static synchronized void clearCache() {
+        BACKGROUNDS.clear();
+    }
+
     private static synchronized Bitmap background(Context plugin, String side) {
         Bitmap b = BACKGROUNDS.get(side);
         if (b != null) return b;
@@ -126,6 +131,7 @@ final class Dd1380Export {
         } catch (Exception e) {
             throw new IllegalStateException("DD1380 background " + side + " missing", e);
         }
+        if (b == null) throw new IllegalStateException("DD1380 background " + side + " could not be decoded");
         BACKGROUNDS.put(side, b);
         return b;
     }
@@ -235,6 +241,7 @@ final class Dd1380Export {
         List<File> out = new ArrayList<>();
         if (fmt == Format.PDF) {
             float w = a4 ? Dd1380Sheet.A4_W : Dd1380Sheet.LETTER_W, h = a4 ? Dd1380Sheet.A4_H : Dd1380Sheet.LETTER_H;
+            File file = new File(dir, base + ".pdf");
             PdfDocument doc = new PdfDocument();
             try {
                 for (int i = 0; i < sheet.pageCount(); i++) {
@@ -244,15 +251,27 @@ final class Dd1380Export {
                     sheet.draw(i, new AndroidPainter(plugin, cv));
                     doc.finishPage(page);
                 }
-                File file = new File(dir, base + ".pdf");
-                // Copied or searched text names 小, not the Kangxi radical Android's writer may name.
-                java.io.ByteArrayOutputStream pdf = new java.io.ByteArrayOutputStream();
-                doc.writeTo(pdf);
-                try (OutputStream o = new FileOutputStream(file)) { o.write(io.github.vipersq.casualtykit.core.PdfText.plain(pdf.toByteArray())); }
-                out.add(file);
+                try (OutputStream o = new java.io.BufferedOutputStream(new FileOutputStream(file), 1 << 16)) { doc.writeTo(o); }
             } finally {
                 doc.close();
             }
+            // Copied or searched text names 小, not the Kangxi radical Android's writer may name.
+            // Stream file-to-file so the PDF is never held in memory multiple times.
+            File plain = new File(dir, base + ".pdf.plain");
+            try {
+                if (io.github.vipersq.casualtykit.core.PdfText.plain(file, plain)) {
+                    if (!plain.renameTo(file)) {
+                        if (!(file.delete() && plain.renameTo(file))) {
+                            if (!file.exists()) file = plain; else plain.delete();
+                        }
+                    }
+                } else {
+                    plain.delete();
+                }
+            } catch (Throwable ignored) {
+                plain.delete();
+            }
+            out.add(file);
             return out;
         }
         for (int i = 0; i < sheet.pageCount(); i++) {

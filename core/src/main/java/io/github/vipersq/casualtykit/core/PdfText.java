@@ -375,28 +375,40 @@ public final class PdfText {
         return h;
     }
 
+    /** Upper bound on a decompressed ToUnicode CMap stream (typically a few KB). */
+    static final int MAX_CMAP_BYTES = 16 * 1024 * 1024;
+
     private static byte[] inflate(byte[] b) throws DataFormatException {
         Inflater inf = new Inflater();
-        inf.setInput(b);
-        ByteArrayOutputStream out = new ByteArrayOutputStream(b.length * 4);
-        byte[] buf = new byte[4096];
-        while (!inf.finished()) {
-            int n = inf.inflate(buf);
-            if (n == 0 && (inf.needsInput() || inf.needsDictionary())) break;
-            out.write(buf, 0, n);
+        try {
+            inf.setInput(b);
+            ByteArrayOutputStream out = new ByteArrayOutputStream(Math.min(MAX_CMAP_BYTES, b.length * 4));
+            byte[] buf = new byte[4096];
+            int total = 0;
+            while (!inf.finished()) {
+                int n = inf.inflate(buf);
+                if (n == 0 && (inf.needsInput() || inf.needsDictionary())) break;
+                total += n;
+                if (total > MAX_CMAP_BYTES) throw new DataFormatException("stream exceeds " + MAX_CMAP_BYTES + " bytes");
+                out.write(buf, 0, n);
+            }
+            return out.toByteArray();
+        } finally {
+            inf.end();
         }
-        inf.end();
-        return out.toByteArray();
     }
 
     private static byte[] deflate(byte[] b) {
         Deflater def = new Deflater();
-        def.setInput(b);
-        def.finish();
-        ByteArrayOutputStream out = new ByteArrayOutputStream(b.length);
-        byte[] buf = new byte[4096];
-        while (!def.finished()) out.write(buf, 0, def.deflate(buf));
-        def.end();
-        return out.toByteArray();
+        try {
+            def.setInput(b);
+            def.finish();
+            ByteArrayOutputStream out = new ByteArrayOutputStream(b.length);
+            byte[] buf = new byte[4096];
+            while (!def.finished()) out.write(buf, 0, def.deflate(buf));
+            return out.toByteArray();
+        } finally {
+            def.end();
+        }
     }
 }
