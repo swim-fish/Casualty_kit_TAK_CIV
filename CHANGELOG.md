@@ -12,9 +12,15 @@
 ### Requests
 
 - A request shows one row per line. *9-Line* shows each line as it is sent; *Details* spells each line
-  out with its name, after the letter said for it on the radio. A small *Copy* button puts the lines on show on the clipboard.
+  out with its name, after the letter said for it on the radio. A small *Copy* button puts the lines
+  on show on the clipboard.
 - Line 1 is the MGRS grid of where the marker is, also for requests made with ATAK's CASEVAC tool,
   which carry no grid, and for a marker moved with ATAK's *Move* button.
+
+### Burns
+
+- A burn on 1/2 or 1/4 of a region shades only a band across the region with that share of its
+  area, at the spot tapped, instead of the whole region.
 
 ## 0.7.2 (2026-12-21)
 

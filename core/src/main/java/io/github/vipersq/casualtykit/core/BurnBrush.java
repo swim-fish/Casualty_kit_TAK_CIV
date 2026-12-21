@@ -130,7 +130,7 @@ public final class BurnBrush {
     }
 
     /** The burn's area as a share of its region; a burn with no area counts as whole. */
-    static double shareOf(Injury burn, String region) {
+    public static double shareOf(Injury burn, String region) {
         double max = Burns.regionMax(region);
         if (Double.isNaN(max) || max <= 0 || burn.burnPct < 0) return 1;
         return Math.min(1, burn.burnPct / max);

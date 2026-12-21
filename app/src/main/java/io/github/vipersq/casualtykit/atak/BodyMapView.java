@@ -15,6 +15,8 @@ import java.util.ArrayList;
 import java.util.List;
 
 import io.github.vipersq.casualtykit.core.BodyMap;
+import io.github.vipersq.casualtykit.core.BurnBrush;
+import io.github.vipersq.casualtykit.core.BurnShade;
 import io.github.vipersq.casualtykit.core.Burns;
 import io.github.vipersq.casualtykit.core.Injury;
 import io.github.vipersq.casualtykit.core.Treatment;
@@ -169,10 +171,21 @@ class BodyMapView extends View {
             c.scale(s, s);
             for (int i = 0; i < paths.length; i++) {
                 // Regions are shaded only in the burn view; the injury view marks tapped spots as before.
-                Injury burn = burnMode ? burnOn(regions.get(i).name) : null;
-                fill.setColor(regions.get(i) == pressedRegion && view.equals(pressedView) ? Style.BODY_PRESSED
-                        : burn != null ? burnColour(burn) : Style.BODY);
+                BodyMap.Region rg = regions.get(i);
+                Injury burn = burnMode ? burnOn(rg.name) : null;
+                boolean pressed = rg == pressedRegion && view.equals(pressedView);
+                // A burn on half or a quarter of a region shades a band of that share of it, at the burn.
+                float[] band = burn == null || pressed ? null
+                        : BurnShade.band(rg, BurnBrush.shareOf(burn, rg.name), burn.y * BodyMap.HEIGHT);
+                fill.setColor(pressed ? Style.BODY_PRESSED : burn != null && band == null ? burnColour(burn) : Style.BODY);
                 c.drawPath(paths[i], fill);
+                if (band != null) {
+                    c.save();
+                    c.clipRect(rg.x0 - 1, band[0], rg.x1 + 1, band[1]);
+                    fill.setColor(burnColour(burn));
+                    c.drawPath(paths[i], fill);
+                    c.restore();
+                }
                 c.drawPath(paths[i], stroke);
             }
             // Light anatomical guides so front and back are told apart at a glance.
