@@ -9,6 +9,13 @@
   with changes not saved asks first. A request made with ATAK's CASEVAC tool shows *ATAK*, and
   ATAK's *details* button still opens its own 9-line form.
 
+### Requests
+
+- A request shows one row per line. *9-Line* shows each line as it is sent; *Details* spells each line
+  out with its name, after the letter said for it on the radio. A small *Copy* button puts the lines on show on the clipboard.
+- Line 1 is the MGRS grid of where the marker is, also for requests made with ATAK's CASEVAC tool,
+  which carry no grid, and for a marker moved with ATAK's *Move* button.
+
 ## 0.7.2 (2026-12-21)
 
 Faster burn marking, a map button to open a card, and stability and safety fixes for 0.7.1. Works

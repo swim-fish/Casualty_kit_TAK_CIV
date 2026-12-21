@@ -38,6 +38,13 @@
     <string name="keep_editing">Keep editing</string>
     <string name="copy">Copy</string>
     <string name="copied">Copied</string>
+    <string name="request_view_short">9-Line</string>
+    <string name="request_view_detail">Details</string>
+    <string name="nl_none">None</string>
+    <string name="nl_value">%1$s: %2$s</string>
+    <string name="nl_count_letter">%2$c %1$s: %3$d</string>
+    <string name="nl_nbc">NBC</string>
+    <string name="nl_slope">%1$s, facing %2$s</string>
     <string name="other_ellipsis">Other...</string>
     <string name="alert_line">ALERT  %1$s</string>
     <string name="alert_toast">ALERT: %1$s</string>
@@ -356,6 +363,25 @@
         <item>Not known</item>
         <item>M (male)</item>
         <item>F (female)</item>
+    </string-array>
+    <string-array name="nine_line_names">
+        <item>Location of pickup site</item>
+        <item>Radio frequency and call sign</item>
+        <item>Patients by precedence</item>
+        <item>Special equipment</item>
+        <item>Patients by type</item>
+        <item>Security at pickup site</item>
+        <item>Marking of pickup site</item>
+        <item>Patient nationality and status</item>
+        <item>NBC contamination or terrain</item>
+    </string-array>
+    <string-array name="nationality_line8_labels">
+        <item>US MILITARY</item>
+        <item>US CIVILIAN</item>
+        <item>NONUS MILITARY</item>
+        <item>NONUS CIVILIAN</item>
+        <item>EPW</item>
+        <item>CHILD</item>
     </string-array>
     <string-array name="patient_type_labels">
         <item>LITTER</item>

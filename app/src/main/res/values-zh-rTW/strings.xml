@@ -36,6 +36,13 @@
     <string name="keep_editing">繼續編輯</string>
     <string name="copy">複製</string>
     <string name="copied">已複製</string>
+    <string name="request_view_short">9-Line</string>
+    <string name="request_view_detail">詳細資訊</string>
+    <string name="nl_none">無</string>
+    <string name="nl_value">%1$s：%2$s</string>
+    <string name="nl_count_letter">%2$c %1$s：%3$d</string>
+    <string name="nl_nbc">核生化</string>
+    <string name="nl_slope">%1$s，朝 %2$s</string>
     <string name="other_ellipsis">其他…</string>
     <string name="alert_line">警示  %1$s</string>
     <string name="alert_toast">警示：%1$s</string>
@@ -349,6 +356,25 @@
         <item>未填</item>
         <item>男（M）</item>
         <item>女（F）</item>
+    </string-array>
+    <string-array name="nine_line_names">
+        <item>接運點位置</item>
+        <item>無線電頻率與呼號</item>
+        <item>各後送優先等級傷患人數</item>
+        <item>特殊裝備</item>
+        <item>各類型傷患人數</item>
+        <item>接運點安全狀況</item>
+        <item>接運點標示方式</item>
+        <item>傷患國籍與身分</item>
+        <item>核生化污染或地形</item>
+    </string-array>
+    <string-array name="nationality_line8_labels">
+        <item>美軍</item>
+        <item>美國平民</item>
+        <item>非美國軍人</item>
+        <item>非美國平民</item>
+        <item>敵方戰俘</item>
+        <item>兒童</item>
     </string-array>
     <string-array name="patient_type_labels">
         <item>擔架</item>

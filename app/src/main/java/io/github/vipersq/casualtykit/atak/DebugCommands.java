@@ -107,6 +107,17 @@ final class DebugCommands extends BroadcastReceiver {
                 n.locationText = repo.mgrs(n.lat, n.lon);
                 n.precedence[Tccc.Precedence.URGENT.ordinal()] = 1;
                 n.litter = 1;
+                // "full" true fills every line, to check how each one shows.
+                if (i.getBooleanExtra("full", false)) {
+                    n.freq = "38.90"; n.callsign = "DUSTOFF 21";
+                    n.precedence[Tccc.Precedence.PRIORITY.ordinal()] = 1;
+                    n.ambulatory = 1;
+                    n.hoist = true; n.ventilator = true;
+                    n.security = Tccc.Security.POSSIBLE_ENEMY; n.marking = Tccc.Marking.SMOKE;
+                    n.nationality[Tccc.Nationality.NONUS_MILITARY.ordinal()] = 1;
+                    n.nationality[Tccc.Nationality.NONUS_CIVILIAN.ordinal()] = 1;
+                    n.terrainRough = true;
+                }
                 String card = i.getStringExtra("card");
                 if (card != null) n.casualtyUids.add(card);
                 n.updated = System.currentTimeMillis();

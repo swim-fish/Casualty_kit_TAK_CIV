@@ -1452,6 +1452,10 @@ class Repo implements CotServiceRemote.CotEventListener {
             NineLine n = ev == null ? null : CotCodec.nineLineFromCot(ev.toString());
             if (n == null) return null;
             if (!n.fromKit) n.updated = mi.getMetaLong("lastUpdateTime", 0);
+            // Line 1 as MGRS from where the marker is now: a stock request carries no grid, and a
+            // marker moved with ATAK's Move button keeps the grid it was sent with.
+            String grid = mgrs(n.lat, n.lon);
+            if (!grid.isEmpty()) n.locationText = grid;
             return n;
         } catch (Exception e) {
             Log.e(TAG, "could not read 9-line " + mi.getUID(), e);

@@ -149,6 +149,8 @@ class Ui {
     void resetBurnBrush() { burnBrush = DEFAULT_BRUSH; burnScope = BurnBrush.Scope.REGION; }
     /** True while the 9-line request list is on screen, so it can follow changes on the map. */
     private boolean requestsVisible;
+    /** Whether a 9-line request shows its lines spelled out rather than as the 9-line itself; kept while ATAK runs. */
+    private boolean requestDetail;
     /** Updaters for the elapsed-time labels on the detail screen; run every {@link #TICK_MS}. */
     private final List<Runnable> clocks = new ArrayList<>();
     /** The same for the list's visible rows. */
@@ -3527,6 +3529,69 @@ class Ui {
         }
     }
 
+    /**
+     * The lines of a request: number, name (spelled out only) and value. Short values are those of
+     * {@link Readout#nineLine}, so the screen and the copied text match what is sent and spoken.
+     * Spelled out, each value starts with the letter said on the radio for it (Line 6 "N", Line 4
+     * "B" for a hoist), so the details can still be read out as the 9-line.
+     */
+    private List<String[]> nineLineRows(NineLine n, boolean detail) {
+        List<String[]> out = new ArrayList<>();
+        if (!detail) {
+            for (String l : Readout.nineLine(n).split("\n")) {
+                int c = l.indexOf(": ");
+                if (l.startsWith("9-LINE ") || c < 0) continue;
+                String k = l.substring(0, c);
+                out.add(new String[] { k.matches("\\d") ? k : "", k.matches("\\d") ? "" : s(R.string.hint_remarks), l.substring(c + 2) });
+            }
+            return out;
+        }
+        String[] names = arr(R.array.nine_line_names);
+        List<String> v = new ArrayList<>();
+        v.add(n.locationText.isEmpty() ? String.format(Locale.US, "%.5f %.5f", n.lat, n.lon) : n.locationText);
+        v.add(join(n.freq.isEmpty() ? "" : s(R.string.nl_value, s(R.string.hint_frequency), n.freq),
+                n.callsign.isEmpty() ? "" : s(R.string.nl_value, s(R.string.hint_callsign), n.callsign)));
+        List<String> l3 = new ArrayList<>();
+        for (Tccc.Precedence p : Tccc.Precedence.values())
+            if (n.precedence[p.ordinal()] > 0) l3.add(s(R.string.nl_count_letter, precedenceLabel(p), p.letter, n.precedence[p.ordinal()]));
+        v.add(join(l3.toArray(new String[0])));
+        List<String> l4 = new ArrayList<>();
+        if (n.hoist) l4.add(coded('B', s(R.string.hoist)));
+        if (n.extraction) l4.add(coded('C', s(R.string.extraction)));
+        if (n.ventilator) l4.add(coded('D', s(R.string.ventilator)));
+        if (!n.equipmentOther.isEmpty()) l4.add(n.equipmentOther);
+        v.add(l4.isEmpty() ? coded('A', s(R.string.nl_none)) : join(l4.toArray(new String[0])));
+        String[] types = arr(R.array.patient_type_labels);
+        v.add(join(s(R.string.nl_count_letter, types[0], 'L', n.litter), s(R.string.nl_count_letter, types[1], 'A', n.ambulatory)));
+        v.add(coded(n.security.letter, label(R.array.security_labels, n.security)));
+        v.add(coded(n.marking.letter, label(R.array.marking_labels, n.marking) + (n.markingOther.isEmpty() ? "" : " " + n.markingOther)));
+        String[] nat = arr(R.array.nationality_line8_labels);
+        List<String> l8 = new ArrayList<>();
+        for (Tccc.Nationality x : Tccc.Nationality.values())
+            if (n.nationality[x.ordinal()] > 0) l8.add(s(R.string.nl_count_letter, nat[x.ordinal()], x.letter, n.nationality[x.ordinal()]));
+        v.add(join(l8.toArray(new String[0])));
+        List<String> l9 = new ArrayList<>();
+        if (!n.nbc.isEmpty()) l9.add(s(R.string.nl_value, s(R.string.nl_nbc), n.nbc));
+        if (n.terrainSlope) l9.add(s(R.string.nl_slope, s(R.string.slope), n.terrainSlopeDir));
+        if (n.terrainRough) l9.add(s(R.string.rough));
+        if (n.terrainLoose) l9.add(s(R.string.loose));
+        if (!n.terrainOther.isEmpty()) l9.add(n.terrainOther);
+        v.add(l9.isEmpty() ? s(R.string.nl_none) : join(l9.toArray(new String[0])));
+        for (int i = 0; i < 9; i++) out.add(new String[] { String.valueOf(i + 1), names[i], v.get(i) });
+        if (!n.remarks.isEmpty()) out.add(new String[] { "", s(R.string.hint_remarks), n.remarks });
+        return out;
+    }
+
+    /** A value with the letter said for it on the radio first, e.g. "N No enemy". */
+    private static String coded(char letter, String value) { return letter + " " + value; }
+
+    /** The parts that are not empty, one per line. */
+    private static String join(String... parts) {
+        StringBuilder b = new StringBuilder();
+        for (String p : parts) if (p != null && !p.isEmpty()) { if (b.length() > 0) b.append('\n'); b.append(p); }
+        return b.toString();
+    }
+
     void showRequest(final String uid) {
         final NineLine n = repo.request(uid);
         if (n == null) { toast(s(R.string.request_gone)); showRequests(); return; }
@@ -3534,10 +3599,63 @@ class Ui {
         col.addView(secondary(s(R.string.back), this::showRequests), margins(0, 0, 0, 8));
         col.addView(header(n.title, (n.casevac ? "CASEVAC   " : "") + (n.fromKit ? "CasualtyKit" : "ATAK")));
 
-        LinearLayout body = card(s(R.string.section_request));
-        TextView t = text(Readout.nineLine(n), 13, false, Style.TEXT);
-        t.setTypeface(Typeface.MONOSPACE);
-        body.addView(t);
+        // The request line by line, as the 9-line itself ("3: 1A") or spelled out with each line's
+        // name; two small buttons switch, as on the card. Copy takes the text of the view on show.
+        final Button[] viewBtn = { smallButton(s(R.string.request_view_short), () -> { }),
+                smallButton(s(R.string.request_view_detail), () -> { }) };
+        LinearLayout viewRow = new LinearLayout(ctx);
+        viewRow.setGravity(Gravity.END);
+        LinearLayout.LayoutParams firstLp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        firstLp.setMargins(0, 0, px(6), 0);
+        viewRow.addView(viewBtn[0], firstLp);
+        viewRow.addView(viewBtn[1], new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+        col.addView(viewRow, margins(0, 0, 0, 6));
+
+        LinearLayout body = card();
+        LinearLayout top = new LinearLayout(ctx);
+        top.setGravity(Gravity.CENTER_VERTICAL);
+        TextView title = text(s(R.string.section_request), 12, true, Style.GREEN);
+        title.setLetterSpacing(0.08f);
+        top.addView(title, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1));
+        final String[] shownText = { "" };
+        top.addView(smallButton(s(R.string.copy), () -> {
+            ClipboardManager cm = (ClipboardManager) dialogContext().getSystemService(Context.CLIPBOARD_SERVICE);
+            if (cm != null) cm.setPrimaryClip(ClipData.newPlainText("9-line", shownText[0]));
+            toast(s(R.string.copied));
+        }), new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+        body.addView(top, margins(0, 0, 0, 6));
+        final LinearLayout lines = column();
+        body.addView(lines);
+        final Runnable showLines = () -> {
+            lines.removeAllViews();
+            StringBuilder copy = new StringBuilder(requestDetail ? n.title + "\n" : "9-LINE " + n.title + "\n");
+            for (String[] l : nineLineRows(n, requestDetail)) {
+                LinearLayout r = new LinearLayout(ctx);
+                TextView num = text(l[0], 13, true, Style.GREEN);
+                num.setTypeface(Typeface.MONOSPACE);
+                r.addView(num, new LinearLayout.LayoutParams(px(30), ViewGroup.LayoutParams.WRAP_CONTENT));
+                LinearLayout what = column();
+                if (!l[1].isEmpty()) what.addView(text(l[1], 12, false, Style.MUTED));
+                TextView v = text(l[2].isEmpty() ? "-" : l[2], 14, false, Style.TEXT);
+                if (!requestDetail) v.setTypeface(Typeface.MONOSPACE);
+                v.setTextIsSelectable(true);
+                what.addView(v);
+                r.addView(what, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1));
+                lines.addView(r, margins(0, 3, 0, 3));
+                copy.append(l[0]).append(l[0].isEmpty() ? "" : ": ").append(l[1].isEmpty() ? "" : l[1] + ": ")
+                        .append(l[2].replace("\n", "; ")).append('\n');
+            }
+            // ATAK writes MGRS with invisible left-to-right marks; they would go along into whatever it is pasted in.
+            shownText[0] = copy.toString().trim().replaceAll("[\u200E\u200F\u202A-\u202E]", "");
+            for (int k = 0; k < 2; k++) {
+                boolean on = (k == 1) == requestDetail;
+                viewBtn[k].setBackground(Style.pressable(on ? Style.BLUE : Style.CARD, on ? 0 : Style.GREY, px(8), on ? 0 : px(1)));
+                viewBtn[k].setTextColor(on ? Style.on(Style.BLUE) : Style.TEXT);
+            }
+        };
+        viewBtn[0].setOnClickListener(v -> { requestDetail = false; showLines.run(); });
+        viewBtn[1].setOnClickListener(v -> { requestDetail = true; showLines.run(); });
+        showLines.run();
         col.addView(body);
 
         LinearLayout linked = card(s(R.string.section_linked));

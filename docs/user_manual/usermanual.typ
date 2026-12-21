@@ -309,6 +309,19 @@ Select *Requests* to list every 9-line on the map, newest first, including those
   [The CasualtyKit button (a white cross) opens the request in CasualtyKit, whoever made it, and opens the pane first if it is closed. A request made with the built-in tool shows *ATAK*.],
 ), note: [*Details* still opens the built-in 9-line form; the other buttons are ATAK's own.])
 
+#ui([A request, 9-line view], "16c_request_1", (
+  [Who made the request: *CasualtyKit*, or *ATAK* for the built-in CASEVAC tool.],
+  [*9-Line*: each line as it is sent and read out, one row per line.],
+  [*Details*: each line with its name and its values spelled out, each value after the letter said for it on the radio.],
+  [*Copy* puts the lines on show on the clipboard, to paste into a message.],
+  [Line 1, the pickup site, as the MGRS grid of the marker.],
+))
+
+#ui([A request, details view], "16c_request_2", (
+  [The name of the line.],
+  [Each value, after the letter said for it on the radio: *A* for an urgent patient.],
+), note: [The view chosen stays until ATAK closes.])
+
 #tak-slide[
   = Overview
 

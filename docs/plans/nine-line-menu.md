@@ -145,6 +145,22 @@ it, as from ATAK's CASEVAC tool.
   from ATAK, instead of a message that it is not from this app.
 - The 9-line button uses the white cross, the same icon as the card button.
 
+## Request screen changes (user, 2026-12-21)
+
+Asked for while the menu was tested; built and checked on the phone the same day.
+
+- Line 1 shows the MGRS grid of where the marker is now. A request made with ATAK's CASEVAC
+  tool carries no grid, and a marker moved with ATAK's *Move* button keeps the grid it was sent
+  with, so `Repo.request` works it out from the marker each time.
+- One row per line instead of one block of text.
+- Two small buttons switch the lines between *9-Line* (as sent and read out, from
+  `Readout.nineLine`) and *Details* (each line's name, and each value spelled out after the
+  letter said for it on the radio, such as "P Possible enemy" on Line 6). The choice stays until
+  ATAK closes.
+- A small *Copy* button at the right of the card's title copies the lines of the view on show,
+  without the invisible direction marks ATAK puts in MGRS text.
+- Debug op `request` takes `--ez full true` to fill every line, for the test and the figures.
+
 ## Not part of this plan
 
 - Opening the linked casualty cards straight from the 9-line menu (a submenu per card): the
