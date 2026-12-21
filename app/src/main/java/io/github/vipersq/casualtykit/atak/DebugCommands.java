@@ -118,6 +118,21 @@ final class DebugCommands extends BroadcastReceiver {
                     n.nationality[Tccc.Nationality.NONUS_CIVILIAN.ordinal()] = 1;
                     n.terrainRough = true;
                 }
+                // "all" true sets every value each line can hold, to check how ATAK's Brief reads them.
+                if (i.getBooleanExtra("all", false)) {
+                    n.freq = "38.90"; n.callsign = "DUSTOFF 21";
+                    for (Tccc.Precedence p : Tccc.Precedence.values()) n.precedence[p.ordinal()] = p.ordinal() + 1;
+                    n.hoist = true; n.extraction = true; n.ventilator = true; n.equipmentOther = "Blood";
+                    n.litter = 2; n.ambulatory = 3;
+                    n.marking = Tccc.Marking.OTHER; n.markingOther = "VS-17 orange";
+                    for (Tccc.Nationality x : Tccc.Nationality.values()) n.nationality[x.ordinal()] = x.ordinal() + 1;
+                    n.nbc = "C"; n.terrainSlope = true; n.terrainSlopeDir = "SE"; n.terrainRough = true; n.terrainLoose = true;
+                    n.terrainOther = "Power lines"; n.remarks = "TEST remarks";
+                }
+                if (i.hasExtra("litter")) n.litter = i.getIntExtra("litter", 0);
+                if (i.hasExtra("ambulatory")) n.ambulatory = i.getIntExtra("ambulatory", 0);
+                if (i.hasExtra("security")) n.security = Tccc.Security.valueOf(i.getStringExtra("security"));
+                if (i.hasExtra("marking")) n.marking = Tccc.Marking.valueOf(i.getStringExtra("marking"));
                 String card = i.getStringExtra("card");
                 if (card != null) n.casualtyUids.add(card);
                 n.updated = System.currentTimeMillis();
