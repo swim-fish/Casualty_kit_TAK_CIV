@@ -6,6 +6,7 @@ import android.graphics.Paint;
 import android.graphics.Path;
 import android.graphics.RectF;
 import android.graphics.Typeface;
+import android.view.HapticFeedbackConstants;
 import android.view.MotionEvent;
 import android.view.View;
 import android.view.ViewConfiguration;
@@ -22,6 +23,7 @@ import io.github.vipersq.casualtykit.core.Treatment;
  * Front and back body diagrams side by side. Tapping a body region reports the region and the exact
  * spot; injuries already placed are drawn as numbered markers matching the list under the diagram.
  * Tourniquets are drawn as amber bands across the limb, on both views, from the site on the treatment.
+ * With a long-press listener set, holding a region reports it there instead of as a tap.
  */
 class BodyMapView extends View {
     interface Listener { void onTap(String view, BodyMap.Region region, float nx, float ny); }
@@ -44,6 +46,11 @@ class BodyMapView extends View {
     private List<Injury> injuries = new ArrayList<>();
     private List<Treatment> treatments = new ArrayList<>();
     private Listener listener;
+    /** Told about a region held down; null to treat a long press as a tap. */
+    private Listener longPress;
+    /** The press under way was reported as a long press, so lifting the finger is not a tap. */
+    private boolean longFired;
+    private final Runnable longPressRun = this::fireLongPress;
     /** Burn view: only burns are marked, each with its share of the body instead of a number. */
     private boolean burnMode;
     private String pressedView;
@@ -90,6 +97,8 @@ class BodyMapView extends View {
     }
 
     void setListener(Listener l) { listener = l; }
+
+    void setLongPressListener(Listener l) { longPress = l; }
 
     /** The list is kept by reference; call {@link #invalidate()} after changing it. */
     void setInjuries(List<Injury> list) { injuries = list; invalidate(); }
@@ -269,17 +278,25 @@ class BodyMapView extends View {
         switch (e.getActionMasked()) {
             case MotionEvent.ACTION_DOWN:
                 downX = e.getX(); downY = e.getY();
-                locate(downX, downY, false);
+                longFired = false;
+                locate(downX, downY, null);
+                removeCallbacks(longPressRun);
+                if (longPress != null && pressedRegion != null) postDelayed(longPressRun, ViewConfiguration.getLongPressTimeout());
                 invalidate();
                 return true;
             case MotionEvent.ACTION_MOVE:
-                if (Math.abs(e.getX() - downX) > touchSlop || Math.abs(e.getY() - downY) > touchSlop) clearPress();
+                if (Math.abs(e.getX() - downX) > touchSlop || Math.abs(e.getY() - downY) > touchSlop) {
+                    removeCallbacks(longPressRun);
+                    clearPress();
+                }
                 return true;
             case MotionEvent.ACTION_UP:
-                if (pressedRegion != null) { locate(downX, downY, true); performClick(); }
+                removeCallbacks(longPressRun);
+                if (pressedRegion != null && !longFired) { locate(downX, downY, listener); performClick(); }
                 clearPress();
                 return true;
             case MotionEvent.ACTION_CANCEL:
+                removeCallbacks(longPressRun);
                 clearPress();
                 return true;
             default:
@@ -290,9 +307,24 @@ class BodyMapView extends View {
     @Override
     public boolean performClick() { return super.performClick(); }
 
+    private void fireLongPress() {
+        if (pressedRegion == null || longPress == null) return;
+        longFired = true;
+        performHapticFeedback(HapticFeedbackConstants.LONG_PRESS);
+        locate(downX, downY, longPress);
+        clearPress();
+    }
+
+    @Override
+    protected void onDetachedFromWindow() {
+        removeCallbacks(longPressRun);
+        super.onDetachedFromWindow();
+    }
+
     private void clearPress() { pressedRegion = null; pressedView = null; invalidate(); }
 
-    private void locate(float px, float py, boolean fire) {
+    /** Marks the region under a point as pressed and, when {@code fire} is non-null, reports it there. */
+    private void locate(float px, float py, Listener fire) {
         float s = scale();
         if (s <= 0) return;
         for (int k = 0; k < 2; k++) {
@@ -301,7 +333,7 @@ class BodyMapView extends View {
             String view = k == 0 ? BodyMap.FRONT : BodyMap.BACK;
             BodyMap.Region r = BodyMap.regionAt(view, ux, uy);
             pressedRegion = r; pressedView = r == null ? null : view;
-            if (fire && r != null && listener != null) listener.onTap(view, r, ux / BodyMap.WIDTH, uy / BodyMap.HEIGHT);
+            if (fire != null && r != null) fire.onTap(view, r, ux / BodyMap.WIDTH, uy / BodyMap.HEIGHT);
             return;
         }
         pressedRegion = null; pressedView = null;

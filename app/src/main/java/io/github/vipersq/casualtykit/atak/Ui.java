@@ -44,6 +44,7 @@ import java.util.Locale;
 import java.util.Map;
 
 import io.github.vipersq.casualtykit.core.BodyMap;
+import io.github.vipersq.casualtykit.core.BurnBrush;
 import io.github.vipersq.casualtykit.core.Burns;
 import io.github.vipersq.casualtykit.core.Casualty;
 import io.github.vipersq.casualtykit.core.CotCodec;
@@ -136,6 +137,16 @@ class Ui {
     private Runnable cardChanged;
     /** Injury diagram shows burns only; kept while the pane is open so it survives redraws. */
     private boolean burnMode;
+    /** Burn view brush: a depth to mark with, the eraser, or null for the burn dialog. Reset when the pane opens. */
+    private BurnBrush.Brush burnBrush = DEFAULT_BRUSH;
+    private BurnBrush.Scope burnScope = BurnBrush.Scope.REGION;
+    private static final BurnBrush.Brush DEFAULT_BRUSH = BurnBrush.Brush.of(Tccc.BurnDepth.PARTIAL);
+    /** Brushes in the order of their buttons; labels in {@code burn_brush_labels}. */
+    private static final BurnBrush.Brush[] BRUSHES = { DEFAULT_BRUSH, BurnBrush.Brush.of(Tccc.BurnDepth.FULL),
+            BurnBrush.Brush.of(Tccc.BurnDepth.SUPERFICIAL), BurnBrush.Brush.of(null), BurnBrush.Brush.ERASE };
+
+    /** The pane was opened: the burn brush starts again on 2nd degree, one region at a time. */
+    void resetBurnBrush() { burnBrush = DEFAULT_BRUSH; burnScope = BurnBrush.Scope.REGION; }
     /** True while the 9-line request list is on screen, so it can follow changes on the map. */
     private boolean requestsVisible;
     /** Updaters for the elapsed-time labels on the detail screen; run every {@link #TICK_MS}. */
@@ -2190,6 +2201,18 @@ class Ui {
         }
     }
 
+    /** Opens the card of {@code uid}, asking first when the open card has changes not saved; false when there is none. */
+    boolean openCard(String uid) {
+        final Casualty c = repo.store.get(uid);
+        if (c == null) return false;
+        leaveDetail(() -> {
+            rememberListPlace();
+            showCard(copy(c), false);
+            if (split && listAdapter != null) listAdapter.notifyDataSetChanged();
+        });
+        return true;
+    }
+
     void showCard(final Casualty c, final boolean isNew) {
         // The card this screen opens on. A save replaces what it showed and keeps what arrived since.
         long start = SystemClock.uptimeMillis();
@@ -2360,8 +2383,60 @@ class Ui {
         modeRow.addView(modeBtn[0], new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1));
         modeRow.addView(modeBtn[1], new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1));
         inj.addView(modeRow);
+        // Burn view: depth brush and scope, so one tap marks a region or a whole limb.
+        final LinearLayout brushBar = column();
+        final Button[] brushBtn = new Button[BRUSHES.length];
+        final Button[] scopeBtn = new Button[2];
+        final Runnable[] styleBrush = new Runnable[1];
         final TextView tapHint = text(s(R.string.tap_body), 12, false, Style.MUTED);
-        if (!readOnly) inj.addView(tapHint);
+        if (!readOnly) {
+            String[] brushNames = arr(R.array.burn_brush_labels);
+            LinearLayout depthRow = new LinearLayout(ctx);
+            for (int k = 0; k < BRUSHES.length; k++) {
+                final BurnBrush.Brush b = BRUSHES[k];
+                brushBtn[k] = button(brushNames[k], Style.CARD, Style.GREY, Style.TEXT, () -> {
+                    burnBrush = b.equals(burnBrush) ? null : b;
+                    styleBrush[0].run();
+                });
+                brushBtn[k].setTextSize(13);
+                brushBtn[k].setPadding(px(2), px(6), px(2), px(6));
+                brushBtn[k].setMinHeight(px(48)); brushBtn[k].setMinimumHeight(px(48));
+                LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1);
+                lp.setMargins(px(2), px(4), px(2), 0);
+                depthRow.addView(brushBtn[k], lp);
+            }
+            brushBar.addView(depthRow);
+            LinearLayout scopeRow = new LinearLayout(ctx);
+            final BurnBrush.Scope[] scopes = { BurnBrush.Scope.REGION, BurnBrush.Scope.LIMB };
+            String[] scopeNames = { s(R.string.burn_scope_region), s(R.string.burn_scope_limb) };
+            for (int k = 0; k < 2; k++) {
+                final BurnBrush.Scope sc = scopes[k];
+                scopeBtn[k] = button(scopeNames[k], Style.CARD, Style.GREY, Style.TEXT, () -> { burnScope = sc; styleBrush[0].run(); });
+                scopeBtn[k].setMinHeight(px(48)); scopeBtn[k].setMinimumHeight(px(48));
+                LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1);
+                lp.setMargins(px(2), px(4), px(2), 0);
+                scopeRow.addView(scopeBtn[k], lp);
+            }
+            brushBar.addView(scopeRow);
+            inj.addView(brushBar);
+            inj.addView(tapHint);
+        }
+        styleBrush[0] = () -> {
+            if (readOnly) return;
+            for (int k = 0; k < BRUSHES.length; k++) {
+                boolean on = BRUSHES[k].equals(burnBrush);
+                int fill = !on ? Style.CARD : BRUSHES[k].erase ? Style.BLUE : BodyMapView.burnColour(BRUSHES[k].depth);
+                brushBtn[k].setBackground(Style.pressable(fill, on ? 0 : Style.GREY, px(8), on ? 0 : px(1)));
+                brushBtn[k].setTextColor(on ? Style.on(fill) : Style.TEXT);
+            }
+            for (int k = 0; k < 2; k++) {
+                boolean on = (k == 1) == (burnScope == BurnBrush.Scope.LIMB);
+                scopeBtn[k].setBackground(Style.pressable(on ? Style.BLUE : Style.CARD, on ? 0 : Style.GREY, px(8), on ? 0 : px(1)));
+                scopeBtn[k].setTextColor(on ? Style.on(Style.BLUE) : Style.TEXT);
+            }
+            brushBar.setVisibility(burnMode ? View.VISIBLE : View.GONE);
+            tapHint.setText(burnMode ? brushHint() : s(R.string.tap_body));
+        };
         final BodyMapView body = new BodyMapView(ctx);
         body.setInjuries(c.injuries);
         body.setTreatments(c.treatments);
@@ -2396,8 +2471,14 @@ class Ui {
         final String[] injuryChoices = new String[INJURY_TYPES.length];
         System.arraycopy(arr(R.array.injury_type_labels), 0, injuryChoices, 0, INJURY_TYPES.length - 1);
         injuryChoices[INJURY_TYPES.length - 1] = s(R.string.other_ellipsis);
-        body.setListener((view, region, nx, ny) -> {
-            if (burnMode) { burnDialog(c, region.name, view, nx, ny, drawInj[0]); return; }
+        final BodyMapView.Listener onBody = (view, region, nx, ny) -> {
+            if (burnMode) {
+                if (burnBrush == null) { burnDialog(c, region.name, view, nx, ny, drawInj[0]); return; }
+                BurnBrush.Result r = BurnBrush.tap(c, view, region, nx, ny, burnBrush, burnScope);
+                drawInj[0].run();
+                tapHint.setText(brushText(r, region.name));
+                return;
+            }
             choose(place(region.name), injuryChoices, k -> {
             if (Burns.TYPE.equals(INJURY_TYPES[k])) {
                 burnDialog(c, region.name, view, nx, ny, drawInj[0]);
@@ -2412,6 +2493,12 @@ class Ui {
                 });
             }
             });
+        };
+        body.setListener(onBody);
+        // A long press in the burn view opens the dialog whatever the brush; elsewhere it is a tap.
+        body.setLongPressListener((view, region, nx, ny) -> {
+            if (burnMode) burnDialog(c, region.name, view, nx, ny, drawInj[0]);
+            else onBody.onTap(view, region, nx, ny);
         });
         final Button tbsaBtn = secondary(s(R.string.tbsa_button), () -> tbsaDialog(c, drawInj[0]));
         inj.addView(tbsaBtn);
@@ -2427,7 +2514,7 @@ class Ui {
                 modeBtn[k].setBackground(Style.pressable(on ? Style.BLUE : Style.CARD, on ? 0 : Style.GREY, px(8), on ? 0 : px(1)));
                 modeBtn[k].setTextColor(on ? Style.on(Style.BLUE) : Style.TEXT);
             }
-            tapHint.setText(s(burnMode ? R.string.tap_body_burn : R.string.tap_body));
+            styleBrush[0].run();
             body.setBurnMode(burnMode);
             tbsaBtn.setVisibility(burnMode ? View.VISIBLE : View.GONE);
             addFree.setVisibility(burnMode ? View.GONE : View.VISIBLE);
@@ -3019,6 +3106,32 @@ class Ui {
         return sb.toString();
     }
 
+    /** What a tap in the burn view will do with the brush selected. */
+    private String brushHint() {
+        if (burnBrush == null) return s(R.string.tap_body_burn);
+        if (burnBrush.erase) return s(R.string.tap_body_erase);
+        String mark = arr(R.array.burn_brush_marks)[BurnBrush.severity(burnBrush.depth)];
+        return s(burnScope == BurnBrush.Scope.LIMB ? R.string.tap_body_brush_limb : R.string.tap_body_brush, mark);
+    }
+
+    /** What a brush tap did, for the line above the diagram. */
+    private String brushText(BurnBrush.Result r, String tapped) {
+        if (r.kept != null) return s(R.string.brush_kept, place(tapped), depthShort(r.kept.burnDepth));
+        if (!r.changed()) return s(R.string.brush_nothing, place(tapped));
+        BurnBrush.Change first = r.changes.get(0);
+        int more = r.changes.size() - 1;
+        if (first.burn == null)
+            return more > 0 ? s(R.string.brush_removed_more, place(first.region), more) : s(R.string.brush_removed, place(first.region));
+        String pct = first.burn.burnPct < 0 ? "?" : Burns.fmt(first.burn.burnPct);
+        String depth = depthShort(first.burn.burnDepth);
+        return more > 0 ? s(R.string.brush_marked_more, place(first.region), pct, depth, more)
+                : s(R.string.brush_marked, place(first.region), pct, depth);
+    }
+
+    private String depthShort(Tccc.BurnDepth d) {
+        return d == null ? s(R.string.depth_unknown_short) : label(R.array.burn_depth_short, d);
+    }
+
     /** Area and optional depth of the burn on one region; tapping a burned region again edits it. */
     private void burnDialog(final Casualty c, final String region, final String view, final float nx, final float ny, final Runnable redraw) {
         Context dc = dialogContext();
@@ -3049,19 +3162,45 @@ class Ui {
         depthLabel.setText(s(R.string.burn_depth));
         depthLabel.setPadding(0, px(8), 0, 0);
         l.addView(depthLabel);
-        final RadioGroup depth = new RadioGroup(dc);
-        String[] depthNames = arr(R.array.burn_depth_choices);
+        // Depth as buttons, the chosen one filled with its colour on the diagram; the full name is shown under them.
+        final String[] depthNames = arr(R.array.burn_depth_choices);
         final Tccc.BurnDepth[] depthValues = { null, Tccc.BurnDepth.SUPERFICIAL, Tccc.BurnDepth.PARTIAL, Tccc.BurnDepth.FULL };
-        final int[] ids = new int[depthValues.length];
+        // Short labels from the brush bar, whose order is 2nd, 3rd, 1st, no depth.
+        String[] brushNames = arr(R.array.burn_brush_labels);
+        final String[] shortNames = { brushNames[3], brushNames[2], brushNames[0], brushNames[1] };
+        final int[] chosen = { existing == null ? BurnBrush.severity(burnBrush == null || burnBrush.erase ? null : burnBrush.depth)
+                : BurnBrush.severity(existing.burnDepth) };
+        LinearLayout depthRow = new LinearLayout(dc);
+        final Button[] depthBtn = new Button[depthValues.length];
+        final TextView depthName = new TextView(dc);
+        depthName.setTextSize(13);
+        depthName.setPadding(0, px(4), 0, 0);
+        final Runnable styleDepth = () -> {
+            for (int k = 0; k < depthBtn.length; k++) {
+                boolean on = k == chosen[0];
+                int fill = on ? BodyMapView.burnColour(depthValues[k]) : Style.CARD;
+                depthBtn[k].setBackground(Style.pressable(fill, on ? 0 : Style.GREY, px(8), on ? 0 : px(1)));
+                depthBtn[k].setTextColor(on ? Style.on(fill) : Style.TEXT);
+                depthBtn[k].setTypeface(on ? Typeface.DEFAULT_BOLD : Typeface.DEFAULT);
+            }
+            depthName.setText(depthNames[chosen[0]]);
+        };
         for (int i = 0; i < depthValues.length; i++) {
-            RadioButton rb = new RadioButton(dc);
-            ids[i] = View.generateViewId();
-            rb.setId(ids[i]);
-            rb.setText(depthNames[i]);
-            depth.addView(rb);
+            final int k = i;
+            depthBtn[i] = new Button(dc);
+            depthBtn[i].setText(shortNames[i]);
+            depthBtn[i].setAllCaps(false);
+            depthBtn[i].setTextSize(14);
+            depthBtn[i].setMinHeight(px(48)); depthBtn[i].setMinimumHeight(px(48));
+            depthBtn[i].setPadding(px(2), px(6), px(2), px(6));
+            depthBtn[i].setOnClickListener(v -> { chosen[0] = k; styleDepth.run(); });
+            LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1);
+            lp.setMargins(px(2), px(4), px(2), 0);
+            depthRow.addView(depthBtn[i], lp);
         }
-        depth.check(ids[existing == null || existing.burnDepth == null ? 0 : existing.burnDepth.ordinal() + 1]);
-        l.addView(depth);
+        styleDepth.run();
+        l.addView(depthRow);
+        l.addView(depthName);
         ScrollView sv = new ScrollView(dc);
         sv.addView(l);
         AlertDialog.Builder b = new AlertDialog.Builder(dc)
@@ -3074,8 +3213,7 @@ class Ui {
                     Injury i = existing;
                     if (i == null) { i = new Injury(region, Burns.TYPE).at(view, nx, ny); c.injuries.add(i); }
                     i.burnPct = v < 0 ? -1 : Burns.clamp(region, v);
-                    i.burnDepth = null;
-                    for (int k = 0; k < ids.length; k++) if (ids[k] == depth.getCheckedRadioButtonId()) i.burnDepth = depthValues[k];
+                    i.burnDepth = depthValues[chosen[0]];
                     redraw.run();
                 });
         if (existing != null) b.setNeutralButton(s(R.string.remove), (d, w) -> { c.injuries.remove(existing); redraw.run(); });

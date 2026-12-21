@@ -258,6 +258,10 @@ MAP_SOURCE = "en"
 MAP_CROP = (130, 30, 870, 650)
 MAP_MARKS = [(600, 500, 1), (410, 222, 2), (250, 548, 3), (770, 85, 4), (740, 320, 5)]
 
+# 03b_marker_menu, the radial menu of a casualty marker, has no capture here: it was taken on a
+# phone from a test card placed in Taipei, cut to the ring and saved to both img folders by hand,
+# with its callouts written into marks.json. This script leaves the image and its entry alone.
+
 # Images are JPEG: the PDF keeps a JPEG as it is, while a PNG is stored decoded (several
 # times larger), and the manuals ship inside the APK.
 UI_WIDTH = 760    # px of a UI-page image

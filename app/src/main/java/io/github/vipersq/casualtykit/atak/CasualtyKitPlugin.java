@@ -10,6 +10,8 @@ import android.widget.FrameLayout;
 
 import com.atak.plugins.impl.PluginContextProvider;
 import com.atakmap.android.maps.MapView;
+import com.atakmap.android.ipc.AtakBroadcast;
+import com.atakmap.android.maps.MapItem;
 import com.atakmap.app.preferences.ToolsPreferenceFragment;
 
 import gov.tak.api.plugin.IPlugin;
@@ -28,6 +30,17 @@ public class CasualtyKitPlugin implements IPlugin {
 
     private final Context pluginContext;
     private final IHostUIService uiService;
+    /** Opens the card of a casualty marker from its radial menu; see {@link CasualtyMenu}. */
+    private final android.content.BroadcastReceiver openFromMenu = new android.content.BroadcastReceiver() {
+        @Override
+        public void onReceive(Context context, android.content.Intent intent) {
+            final String uid = intent.getStringExtra("uid");
+            if (uid == null || uiService == null) return;
+            MapView.getMapView().post(() -> {
+                if (!showPane(uid)) android.util.Log.w("CasualtyKit", "no card " + uid + " to open from the map");
+            });
+        }
+    };
     private final ToolbarItem toolbarItem;
     /**
      * Tool icon. ATAK tints only layer 0 (the cross) with the user's icon colour. Layers 1 and 2,
@@ -103,6 +116,10 @@ public class CasualtyKitPlugin implements IPlugin {
         applyDefaultNationality();
         PreferenceManager.getDefaultSharedPreferences(MapView.getMapView().getContext())
                 .registerOnSharedPreferenceChangeListener(nationalityListener);
+        // Before the markers are put back, so they get the radial menu with "open card".
+        CasualtyMenu.build(pluginContext);
+        AtakBroadcast.getInstance().registerReceiver(openFromMenu,
+                new AtakBroadcast.DocumentedIntentFilter(CasualtyMenu.OPEN, "Open a casualty card from its marker's radial menu"));
         repo.start();
         if (uiService != null)
             uiService.addToolbarItem(toolbarItem);
@@ -118,6 +135,14 @@ public class CasualtyKitPlugin implements IPlugin {
     public void onStop() {
         PreferenceManager.getDefaultSharedPreferences(MapView.getMapView().getContext())
                 .unregisterOnSharedPreferenceChangeListener(nationalityListener);
+        AtakBroadcast.getInstance().unregisterReceiver(openFromMenu);
+        // Markers left on the map go back to ATAK's own menu, whose buttons still work.
+        String menu = CasualtyMenu.xml();
+        CasualtyMenu.clear();
+        if (menu != null) {
+            for (MapItem mi : MapView.getMapView().getRootGroup().deepFindItems("type", io.github.vipersq.casualtykit.core.CotCodec.TYPE_CASUALTY))
+                if (menu.equals(mi.getMetaString("menu", null))) mi.removeMetaData("menu");
+        }
         repo.stop();
         if (ui != null) ui.dispose();
         // Close the pane so its views and the Ui behind them are not left on screen by an unloaded plugin.
@@ -140,7 +165,10 @@ public class CasualtyKitPlugin implements IPlugin {
                 Lang.resources(pluginContext).getString(R.string.nationality_default_key)));
     }
 
-    private void showPane() {
+    private void showPane() { showPane(null); }
+
+    /** Shows the pane with the list, or with the card of {@code uid} when given. False when there is no such card. */
+    private boolean showPane(String uid) {
         if (root == null) {
             root = new FrameLayout(pluginContext);
             ui = new Ui(pluginContext, root, repo);
@@ -149,10 +177,21 @@ public class CasualtyKitPlugin implements IPlugin {
                 @Override public void set(boolean on) { setFullScreen(on); }
             };
         }
-        if (pane == null || !uiService.isPaneVisible(pane)) pane = paneFor(fullScreen());
-        ui.showList();
+        boolean opening = pane == null || !uiService.isPaneVisible(pane);
+        if (opening) {
+            pane = paneFor(fullScreen());
+            ui.resetBurnBrush();
+        }
+        boolean found = true;
+        if (uid == null) ui.showList();
+        else {
+            // A pane just opened starts on the list, so Back from the card leads there.
+            if (opening) ui.showList();
+            found = ui.openCard(uid);
+        }
         if (!uiService.isPaneVisible(pane))
             uiService.showPane(pane, null);
+        return found;
     }
 
     private static SharedPreferences prefs() {

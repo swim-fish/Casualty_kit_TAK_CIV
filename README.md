@@ -31,12 +31,14 @@ Everything is shared with the team as standard Cursor-on-Target (CoT).
   Package.
 - **Body diagram**: tap the front or back figure to record where the casualty is injured.
 - **Burns**: a Burns view of the body diagram shades burned regions by depth; each has an area
-  (whole, half, quarter or a percent) and optional depth; the card shows
+  (whole, half, quarter or a percent) and optional depth. A depth brush marks a region, or a
+  whole arm or leg, with one tap, and a region takes the most severe depth marked; the card shows
   the burned area as % TBSA from adult Lund and Browder values, or a total entered directly.
 - **Tourniquet clock**: time-on for every tourniquet, shown on the list and the card.
 - **Map markers**: each card is a marker with the MIST report in its remarks. With the plugin the
   marker is a status icon (below); any other TAK client sees a coloured dot. The map can show all
-  cards, the cards the list shows, or only the open card.
+  cards, the cards the list shows, or only the open card. The marker's radial menu has a button
+  that opens its card.
 - **Statuses**: active, evacuation requested, evacuated, returned to duty, KIA (military) and
   deceased (civilian). The dead are left out of 9-line requests.
 - **Team sync**: cards merge across devices (CRDT): records added on different devices are all

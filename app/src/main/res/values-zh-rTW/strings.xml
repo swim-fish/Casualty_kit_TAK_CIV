@@ -490,6 +490,31 @@
     <string name="mode_all_injuries">全部傷勢</string>
     <string name="mode_burns">燒燙傷</string>
     <string name="tap_body_burn">點選部位以標記或編輯燒燙傷，各部位會顯示占全身的百分比。</string>
+    <!-- burn brush: marks burns with one tap, see docs/plans/burn-brush.md -->
+    <string-array name="burn_brush_labels">
+        <item>二度</item>
+        <item>三度</item>
+        <item>一度</item>
+        <item>未記錄</item>
+        <item>擦除</item>
+    </string-array>
+    <string name="burn_scope_region">單區</string>
+    <string name="burn_scope_limb">整肢</string>
+    <string-array name="burn_brush_marks">
+        <item>深度未記錄</item>
+        <item>表淺（一度）</item>
+        <item>部分皮層（二度）</item>
+        <item>全層（三度）</item>
+    </string-array>
+    <string name="tap_body_brush">點部位即標為%1$s；再點同一部位依序改為 1/2、1/4、移除。長按部位開啟燒燙傷對話框。</string>
+    <string name="tap_body_brush_limb">點手臂或腿，整肢（該側該面）標為%1$s；再點依序改為 1/2、1/4、移除。長按部位開啟燒燙傷對話框。</string>
+    <string name="tap_body_erase">點已標記的部位即移除其燒燙傷。</string>
+    <string name="brush_marked">%1$s：%2$s%% %3$s</string>
+    <string name="brush_marked_more">%1$s（另 %4$d 處）：%2$s%% %3$s</string>
+    <string name="brush_removed">%1$s：已移除燒燙傷</string>
+    <string name="brush_removed_more">%1$s（另 %2$d 處）：已移除燒燙傷</string>
+    <string name="brush_kept">%1$s 已是%2$s；要調低深度請長按該部位。</string>
+    <string name="brush_nothing">%1$s 沒有燒燙傷。</string>
     <string name="no_burns">尚未標記燒燙傷。</string>
     <string-array name="burn_depth_short">
         <item>表淺</item>

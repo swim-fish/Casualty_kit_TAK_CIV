@@ -520,6 +520,31 @@
     <string name="mode_all_injuries">All injuries</string>
     <string name="mode_burns">Burns</string>
     <string name="tap_body_burn">Tap a region to mark or edit a burn. Each burn shows its share of the whole body.</string>
+    <!-- burn brush: marks burns with one tap, see docs/plans/burn-brush.md -->
+    <string-array name="burn_brush_labels">
+        <item>2nd PT</item>
+        <item>3rd FT</item>
+        <item>1st SF</item>
+        <item>No depth</item>
+        <item>Erase</item>
+    </string-array>
+    <string name="burn_scope_region">Region</string>
+    <string name="burn_scope_limb">Whole limb</string>
+    <string-array name="burn_brush_marks">
+        <item>with depth not recorded</item>
+        <item>superficial (1st degree)</item>
+        <item>partial thickness (2nd degree)</item>
+        <item>full thickness (3rd degree)</item>
+    </string-array>
+    <string name="tap_body_brush">Tap a region to mark it %1$s; tap it again for 1/2, 1/4, then to remove it. Hold a region for the burn dialog.</string>
+    <string name="tap_body_brush_limb">Tap an arm or a leg to mark the whole limb on that side %1$s; tap it again for 1/2, 1/4, then to remove it. Hold a region for the burn dialog.</string>
+    <string name="tap_body_erase">Tap a burned region to remove its burn.</string>
+    <string name="brush_marked">%1$s: %2$s%% %3$s</string>
+    <string name="brush_marked_more">%1$s and %4$d more: %2$s%% %3$s</string>
+    <string name="brush_removed">%1$s: burn removed</string>
+    <string name="brush_removed_more">%1$s and %2$d more: burns removed</string>
+    <string name="brush_kept">%1$s is already %2$s; hold it to lower the depth.</string>
+    <string name="brush_nothing">No burn on %1$s.</string>
     <string name="no_burns">No burns marked.</string>
     <string-array name="burn_depth_short">
         <item>SF</item>

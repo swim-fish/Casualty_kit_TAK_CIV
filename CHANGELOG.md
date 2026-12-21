@@ -2,7 +2,30 @@
 
 ## 0.7.2 (2026-12-21)
 
-Stability and safety fixes for 0.7.1. Works with 0.7.1 on the network; stored cards are unchanged.
+Faster burn marking, a map button to open a card, and stability and safety fixes for 0.7.1. Works
+with 0.7.1 on the network; stored cards are unchanged.
+
+### Burns
+
+- In the *Burns* view a bar above the figures picks a depth (2nd, 3rd, 1st, no depth, erase) and a
+  scope (*Region* or *Whole limb*). A tap marks the whole region at that depth without a dialog;
+  tapping it again with the same depth makes it 1/2, then 1/4, then removes it. *2nd PT* is
+  selected each time the pane opens.
+- *Whole limb* marks the upper arm, forearm and hand (or thigh, lower leg and foot) of the tapped
+  side and view, so a whole arm takes two taps, front and back.
+- A deeper depth raises a burned region and keeps its area; a shallower one leaves it, so a region
+  takes the most severe depth whatever the order of marking.
+- Holding a region opens the burn dialog for a custom area, a lower depth or removal. The line above
+  the figures says what each tap did.
+- The burn dialog picks the depth with buttons instead of a list; the selected one is filled with the
+  colour of that depth on the figures.
+- Burns are stored and sent as before: one per region.
+
+### Map
+
+- The radial menu of a casualty marker has a CasualtyKit button (a white cross) that opens the card,
+  opening the pane first if it is closed. A card open with changes not saved asks first. The rest of
+  the menu is ATAK's own for that marker type, read from ATAK when the plugin starts.
 
 ### Fixes
 

@@ -742,7 +742,7 @@ class Repo implements CotServiceRemote.CotEventListener {
     }
 
     /** Casualty markers carry our UID prefix; 9-line markers keep the stock CASEVAC icon. */
-    private static boolean isCasualtyUid(String uid) {
+    static boolean isCasualtyUid(String uid) {
         return uid != null && uid.startsWith("CASKIT-") && !uid.startsWith("CASKIT-9L-");
     }
 
@@ -750,6 +750,9 @@ class Repo implements CotServiceRemote.CotEventListener {
         if (!(item instanceof Marker) || !isCasualtyUid(item.getUID())) return;
         Casualty c = store.get(item.getUID());
         if (c == null) return;
+        // The radial menu with "open card"; ATAK's own when the plugin could not build it.
+        String menu = CasualtyMenu.xml();
+        if (menu != null && !menu.equals(item.getMetaString("menu", null))) item.setMetaString("menu", menu);
         String key = MarkerIcons.key(c);
         if (!force && key.equals(item.getMetaString(META_ICON, ""))) return;
         Marker m = (Marker) item;
