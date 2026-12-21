@@ -24,7 +24,13 @@ the maintainer does them, or gives explicit approval for each one.
    python scripts/build-tpp-source-zip.py
    ```
 
-   `build-tpp-source-zip.py` must report `0 FAIL`. It writes
+   `build-tpp-source-zip.py` must report `0 FAIL`. Among its checks, `XML parsers
+   locked down` fails on an XML factory (`DocumentBuilderFactory`,
+   `TransformerFactory`, `SAXParserFactory` and the like) outside the files in
+   `XML_PARSER_SITES`, or in one of them without the settings that lock it down:
+   TPP's Fortify scan reports such a factory as XML External Entity Injection
+   (High). Parse and write XML through `CotCodec.parseXml`, `newDocument` and
+   `writeXml`, or edit the text without a parser as `RadialMenuXml` does. It writes
    `build/tpp/casualtykit-source-tpp-v<VERSION>-atak<ATAK>.zip` with a single
    root folder `casualtykit`. In the archive, `docs/TAKGOV_README.md` becomes
    `README.md` and `--atak-version` is written into `ext.ATAK_VERSION`; the
@@ -86,7 +92,11 @@ The script writes `dist/release-v<VERSION>/`:
 | source zip from step 1 | `source-archive-v<VERSION>.zip` |
 
 It also writes `provenance-v<VERSION>.json` (source commit, archive and APK
-SHA-256, signer fingerprint). It refuses an unexpected signer: a new signer
+SHA-256, signer fingerprint). It reads the Fortify results (`scan_results.fpr`)
+and refuses a bundle with any issue: fix it, raise `takStaticVersion` and upload
+again (0.7.2 build 1015 was replaced by build 1016 this way). Only with
+`--accept-findings` does it stage such a bundle, and the release notes must then
+explain each issue. It refuses an unexpected signer: a new signer
 forces every user to uninstall before updating. It also refuses an APK without
 both manuals, and a source archive from a commit that is neither `HEAD` nor the
 one tag `v<VERSION>` names.

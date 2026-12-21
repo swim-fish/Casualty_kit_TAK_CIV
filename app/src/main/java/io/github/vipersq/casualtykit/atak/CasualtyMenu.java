@@ -7,19 +7,12 @@ import com.atakmap.android.maps.MapView;
 import com.atakmap.android.menu.MapMenuReceiver;
 import com.atakmap.android.menu.PluginMenuParser;
 
-import org.w3c.dom.Document;
-import org.w3c.dom.Element;
-
+import java.io.ByteArrayOutputStream;
 import java.io.InputStream;
-import java.io.StringWriter;
-
-import javax.xml.parsers.DocumentBuilderFactory;
-import javax.xml.transform.Transformer;
-import javax.xml.transform.TransformerFactory;
-import javax.xml.transform.dom.DOMSource;
-import javax.xml.transform.stream.StreamResult;
+import java.nio.charset.StandardCharsets;
 
 import io.github.vipersq.casualtykit.core.CotCodec;
+import io.github.vipersq.casualtykit.core.RadialMenuXml;
 
 /**
  * The radial menu of a casualty marker: ATAK's own menu for the marker type, read from ATAK at
@@ -51,32 +44,30 @@ final class CasualtyMenu {
         } catch (Exception ignored) { }
         if (path == null || path.trim().startsWith("<")) path = STOCK;
         try (InputStream in = MapView.getMapView().getContext().getAssets().open(path)) {
-            DocumentBuilderFactory f = DocumentBuilderFactory.newInstance();
-            f.setExpandEntityReferences(false);
-            Document doc = f.newDocumentBuilder().parse(in);
-            Element menu = doc.getDocumentElement();
+            // Edited as text (RadialMenuXml), not parsed: no XML parser, nothing resolved or expanded.
+            String stock = read(in, RadialMenuXml.MAX_LENGTH);
             String icon = PluginMenuParser.getItem(pluginContext, ICON);
             String action = PluginMenuParser.getItem(pluginContext, ACTION);
-            if (!"menu".equals(menu.getNodeName()) || icon.isEmpty() || action.isEmpty()) {
+            String menu = stock == null ? null : RadialMenuXml.withButton(stock, icon, action);
+            if (menu == null) {
                 Log.w(TAG, "casualty marker menu left as ATAK's: " + path + " not as expected");
                 return;
             }
-            Element open = doc.createElement("button");
-            open.setAttribute("icon", icon);
-            open.setAttribute("onClick", action);
-            menu.appendChild(open);
-            // Each button spans buttonSpan degrees; with one more they would no longer fit the ring.
-            int buttons = menu.getElementsByTagName("button").getLength();
-            float span = 40f;
-            try { span = Float.parseFloat(menu.getAttribute("buttonSpan")); } catch (NumberFormatException ignored) { }
-            if (buttons * span > 360f) menu.setAttribute("buttonSpan", String.valueOf(360f / buttons));
-            StringWriter out = new StringWriter();
-            Transformer t = TransformerFactory.newInstance().newTransformer();
-            t.transform(new DOMSource(doc), new StreamResult(out));
-            xml = out.toString();
+            xml = menu;
         } catch (Exception e) {
             Log.w(TAG, "casualty marker menu left as ATAK's", e);
         }
+    }
+
+    /** The stream as UTF-8 text, or null if it is longer than {@code max} bytes. */
+    private static String read(InputStream in, int max) throws java.io.IOException {
+        ByteArrayOutputStream out = new ByteArrayOutputStream();
+        byte[] buf = new byte[8192];
+        for (int n; (n = in.read(buf)) > 0; ) {
+            out.write(buf, 0, n);
+            if (out.size() > max) return null;
+        }
+        return new String(out.toByteArray(), StandardCharsets.UTF_8);
     }
 
     static void clear() { xml = null; }

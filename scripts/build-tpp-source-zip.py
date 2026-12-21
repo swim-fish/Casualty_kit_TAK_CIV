@@ -421,6 +421,65 @@ def check_no_build_wiring_into_excluded(root: Path) -> Check:
                  f"no active gradle file ({', '.join(actives)}) wires an excluded path in")
 
 
+# (C) XML parsers. TPP's Fortify scan reports every XML factory it cannot see locked down as
+# XML External Entity Injection (High) and XML Entity Expansion Injection (Low): the 0.7.2
+# build 1015 shipped two of each from a menu built with an unhardened DocumentBuilderFactory
+# and TransformerFactory. Only the files listed here may create XML factories, and each must
+# keep the settings that lock its factories down. New code parses and writes XML through
+# CotCodec.parseXml / newDocument / writeXml, or edits text without a parser (RadialMenuXml).
+XML_SOURCE_DIRS = ("app/src/main/java", "core/src/main/java")
+XML_FACTORY_RE = re.compile(
+    r"\b(DocumentBuilderFactory|SAXParserFactory|XMLInputFactory|TransformerFactory|"
+    r"SchemaFactory|XPathFactory)\s*\.\s*newInstance\s*\(|\b(XMLReaderFactory)\s*\.\s*createXMLReader\s*\(")
+# The text each kind of factory needs in its file: the feature or property that locks it down.
+XML_HARDENING = {
+    "DocumentBuilderFactory": ("disallow-doctype-decl", "external-general-entities"),
+    "SAXParserFactory": ("disallow-doctype-decl", "external-general-entities"),
+    "XMLReaderFactory": ("disallow-doctype-decl", "external-general-entities"),
+    "XMLInputFactory": ("SUPPORT_DTD",),
+    "TransformerFactory": ("FEATURE_SECURE_PROCESSING", "accessExternalDTD"),
+    "SchemaFactory": ("FEATURE_SECURE_PROCESSING",),
+    "XPathFactory": ("FEATURE_SECURE_PROCESSING",),
+}
+XML_PARSER_SITES = {
+    "core/src/main/java/io/github/vipersq/casualtykit/core/CotCodec.java":
+        "CoT from the network; the parser and writer the other codecs share",
+    "core/src/main/java/io/github/vipersq/casualtykit/core/SettingsFile.java":
+        ".pref files from anyone",
+}
+
+
+def check_xml_parsers_hardened(root: Path) -> Check:
+    """(C) Fail on an XML factory outside XML_PARSER_SITES, or one whose file has lost the
+    settings that lock it down (Fortify: XML External Entity / Entity Expansion Injection)."""
+    problems: list[str] = []
+    sites = 0
+    for d in XML_SOURCE_DIRS:
+        for f in sorted((root / d).rglob("*.java")):
+            rel = f.relative_to(root).as_posix()
+            text = f.read_text(encoding="utf-8", errors="replace")
+            kinds: dict[str, int] = {}
+            for m in XML_FACTORY_RE.finditer(text):
+                kinds.setdefault(m.group(1) or m.group(2), text.count("\n", 0, m.start()) + 1)
+            if not kinds:
+                continue
+            sites += 1
+            if rel not in XML_PARSER_SITES:
+                kind, line = next(iter(kinds.items()))
+                problems.append(f"{rel}:{line} creates a {kind} — use CotCodec.parseXml/newDocument/"
+                                "writeXml, or lock it down and add the file to XML_PARSER_SITES")
+                continue
+            for kind, line in kinds.items():
+                lost = [k for k in XML_HARDENING[kind] if k not in text]
+                if lost:
+                    problems.append(f"{rel}:{line} {kind} without {', '.join(lost)}")
+    if problems:
+        return Check("XML parsers locked down", Check.FAIL,
+                     "; ".join(problems[:3]) + ("…" if len(problems) > 3 else ""))
+    return Check("XML parsers locked down", Check.PASS,
+                 f"{sites} file(s) create XML factories, all listed and locked down")
+
+
 STATIC_CHECKS = [
     check_git_clean,
     check_manifest_activity,
@@ -431,6 +490,7 @@ STATIC_CHECKS = [
     check_ndk_version,
     check_exclusions_keep_required_inputs,
     check_no_build_wiring_into_excluded,
+    check_xml_parsers_hardened,
 ]
 
 

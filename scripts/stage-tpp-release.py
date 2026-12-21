@@ -37,6 +37,7 @@ from __future__ import annotations
 
 import argparse
 import hashlib
+import io
 import json
 import re
 import shutil
@@ -217,6 +218,29 @@ def verify_signer(apk: Path) -> Optional[str]:
     return None
 
 
+def fortify_findings(bundle: Path) -> Optional[list[str]]:
+    """The issues of the Fortify scan in the bundle (reports/scan_results.fpr, a zip holding
+    audit.fvdl), one "<type> at <file>:<line>" each; None if the bundle has no readable .fpr.
+    The FVDL is read as text: it comes from TPP, and only its Vulnerability records are needed."""
+    with zipfile.ZipFile(bundle, "r") as archive:
+        fpr = next((n for n in archive.namelist() if n.lower().endswith(".fpr")), None)
+        if fpr is None:
+            return None
+        try:
+            with zipfile.ZipFile(io.BytesIO(archive.read(fpr)), "r") as inner:
+                fvdl = inner.read("audit.fvdl").decode("utf-8", errors="replace")
+        except (KeyError, zipfile.BadZipFile):
+            return None
+    found = []
+    for v in re.findall(r"<Vulnerability>(.*?)</Vulnerability>", fvdl, re.S):
+        kind = re.search(r"<Type>([^<]*)</Type>", v)
+        file = re.search(r'<Def key="PrimaryLocation.file" value="([^"]*)"', v)
+        line = re.search(r'<Def key="PrimaryLocation.line" value="([^"]*)"', v)
+        found.append(f"{kind.group(1) if kind else '?'} at "
+                     f"{file.group(1) if file else '?'}:{line.group(1) if line else '?'}")
+    return found
+
+
 def main() -> int:
     root = repo_root()
     ap = argparse.ArgumentParser(
@@ -238,6 +262,9 @@ def main() -> int:
                          "build/tpp/<repo>-source-tpp-v<VERSION>.zip if it exists).")
     ap.add_argument("--out", type=Path, default=None,
                     help="Staging directory (default: dist/release-v<VERSION>/).")
+    ap.add_argument("--accept-findings", action="store_true",
+                    help="Stage even though the Fortify scan reports issues (or cannot be "
+                         "read). Each one must then be explained in the release notes.")
     args = ap.parse_args()
 
     if not args.bundle.is_file():
@@ -358,6 +385,24 @@ def main() -> int:
         print(f"  manuals: ✗ missing from the APK: {', '.join(absent)}")
         return 1
     print(f"  manuals: ✓ {', '.join(sorted(Path(m).name for m in manuals))}")
+    # A release ships its Fortify report: a new finding is fixed and uploaded again (with a
+    # higher takStaticVersion), not published, unless --accept-findings says otherwise.
+    findings = fortify_findings(args.bundle)
+    if findings is None:
+        print("  fortify: ✗ no readable .fpr in the bundle")
+        if not args.accept_findings:
+            print("           pass --accept-findings to stage without checking the scan")
+            return 1
+    elif findings:
+        print(f"  fortify: ✗ {len(findings)} issue(s):")
+        for f in findings:
+            print(f"           - {f}")
+        if not args.accept_findings:
+            print("           fix them and upload again with a higher takStaticVersion, or pass")
+            print("           --accept-findings and explain each one in the release notes")
+            return 1
+    else:
+        print("  fortify: ✓ 0 issues")
     print()
 
     # --- extract + rename the essentials, drop the rest ---

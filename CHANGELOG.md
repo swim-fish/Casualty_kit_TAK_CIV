@@ -25,7 +25,8 @@ with 0.7.1 on the network; stored cards are unchanged.
 
 - The radial menu of a casualty marker has a CasualtyKit button (a white cross) that opens the card,
   opening the pane first if it is closed. A card open with changes not saved asks first. The rest of
-  the menu is ATAK's own for that marker type, read from ATAK when the plugin starts.
+  the menu is ATAK's own for that marker type, read from ATAK when the plugin starts. The menu is
+  built by adding the button to ATAK's menu text, without an XML parser.
 
 ### Settings and language
 
