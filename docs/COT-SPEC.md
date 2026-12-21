@@ -188,6 +188,9 @@ the plugin ignore it; it is never kept on the map.
 - Event type `b-r-f-h-c` with the stock `_medevac_` detail, attribute names identical to the ATAK
   CASEVAC tool (checked against ATAK-CIV 4.6.0.5 `MedicalDetailHandler`). Stock ATAK and WinTAK open
   it in their own 9-line form.
+- `<contact callsign>` is the Line 2 callsign, as the stock tool writes it: stock ATAK reads Line 2
+  from it and labels the marker with the `_medevac_` title. When no callsign is set it is the title.
+  Plugin 0.7.3 and earlier always wrote the title here, so stock ATAK showed the title on Line 2.
 - `security` and `hlz_marking` are list indexes, as in the stock tool.
 - Line 3 writes one count per category, as ATAK 5 does: `urgent` (A), `urgent_surgical` (B),
   `priority` (C), `routine` (D) and `convenience` (E). A zero count is left out. Plugin 0.4 and

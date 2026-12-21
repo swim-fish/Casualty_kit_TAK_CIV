@@ -215,7 +215,9 @@ public final class CotCodec {
         try {
             Document d = newDoc();
             Element detail = event(d, n.uid, TYPE_NINE_LINE, now, staleMs, n.lat, n.lon, Double.NaN);
-            child(d, detail, "contact").setAttribute("callsign", n.title);
+            // Stock ATAK reads Line 2's callsign from the contact, as its CASEVAC tool writes it, and
+            // labels the marker with the _medevac_ title. The title stands in when no callsign is set.
+            child(d, detail, "contact").setAttribute("callsign", n.callsign.isEmpty() ? n.title : n.callsign);
             child(d, detail, "remarks").setTextContent(Readout.nineLine(n));
 
             // Standard detail, attribute names as written by the stock ATAK CASEVAC tool.

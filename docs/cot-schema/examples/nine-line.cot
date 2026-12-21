@@ -1,4 +1,4 @@
-<event how="h-g-i-g-o" stale="2026-12-14T11:33:24.949Z" start="2026-12-13T11:33:24.949Z" time="2026-12-13T11:33:24.949Z" type="b-r-f-h-c" uid="CASKIT-9L-EXAMPLE-0001" version="2.0"><point ce="9999999.0" hae="9999999.0" lat="25.0341200" le="9999999.0" lon="121.5650100"/><detail><contact callsign="MED.13.113000"/><remarks>9-LINE MED.13.113000
+<event how="h-g-i-g-o" stale="2026-12-14T11:33:24.949Z" start="2026-12-13T11:33:24.949Z" time="2026-12-13T11:33:24.949Z" type="b-r-f-h-c" uid="CASKIT-9L-EXAMPLE-0001" version="2.0"><point ce="9999999.0" hae="9999999.0" lat="25.0341200" le="9999999.0" lon="121.5650100"/><detail><contact callsign="MEDIC-1"/><remarks>9-LINE MED.13.113000
 1: 51R TG 63647 72575
 2: 38.90 / MEDIC-1
 3: 1A

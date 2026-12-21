@@ -17,7 +17,7 @@
         <xs:annotation><xs:documentation>One higher each time the request is edited and sent again with the same uid.</xs:documentation></xs:annotation>
       </xs:attribute>
       <xs:attribute name="updated" type="ck_epochMillis" use="required"/>
-      <xs:attribute name="callsign" type="xs:string" use="required"><xs:annotation><xs:documentation>Line 2 callsign.</xs:documentation></xs:annotation></xs:attribute>
+      <xs:attribute name="callsign" type="xs:string" use="required"><xs:annotation><xs:documentation>Line 2 callsign, empty when none is set.</xs:documentation></xs:annotation></xs:attribute>
       <xs:attribute name="grid" type="xs:string" use="required"><xs:annotation><xs:documentation>Line 1 location as typed, for example an MGRS grid.</xs:documentation></xs:annotation></xs:attribute>
       <xs:attribute name="nbc" type="xs:string" use="required"><xs:annotation><xs:documentation>Line 9 (wartime) NBC contamination.</xs:documentation></xs:annotation></xs:attribute>
       <xs:attribute name="precedence" use="required">

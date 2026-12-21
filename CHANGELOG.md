@@ -1,5 +1,14 @@
 # Changelog
 
+## Unreleased
+
+### Requests
+
+- ATAK's own 9-line form and its *Brief* show the Line 2 callsign of a request made with
+  CasualtyKit. They showed the request title instead, because the title was sent where ATAK reads
+  the callsign. The map label is still the title; a request with no callsign still shows the title
+  on Line 2 in ATAK.
+
 ## 0.7.3 (2026-12-21)
 
 ### Map

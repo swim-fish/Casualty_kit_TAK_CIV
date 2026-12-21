@@ -7,7 +7,7 @@
   <xs:element name="contact">
     <xs:complexType>
       <xs:attribute name="callsign" type="xs:string" use="required">
-        <xs:annotation><xs:documentation>Casualty card: the battle roster number, or "CAS-" and the last four characters of the uid in upper case when none is set. 9-line: the request title.</xs:documentation></xs:annotation>
+        <xs:annotation><xs:documentation>Casualty card: the battle roster number, or "CAS-" and the last four characters of the uid in upper case when none is set. 9-line: the Line 2 callsign, which stock ATAK shows on Line 2, or the request title when no callsign is set.</xs:documentation></xs:annotation>
       </xs:attribute>
       <xs:anyAttribute processContents="skip"/>
     </xs:complexType>

@@ -154,6 +154,25 @@ class CoreTest {
         assertEquals(n.casualtyUids, m.casualtyUids); assertEquals("JS1234", m.zmist.get(0)[0]);
     }
 
+    @Test void nineLineContactIsTheLineTwoCallsign() {
+        NineLine n = NineLine.fromCasualties("MED.21.233452", Arrays.asList(sample()), 25.03, 121.56);
+        n.callsign = "DUSTOFF 21";
+        String xml = CotCodec.toCot(n, T0, 3_600_000);
+        // stock ATAK shows the contact callsign on Line 2 and the _medevac_ title as the marker label
+        assertTrue(xml.contains("<contact callsign=\"DUSTOFF 21\"/>"), xml);
+        assertTrue(xml.contains("title=\"MED.21.233452\""), xml);
+        NineLine m = CotCodec.nineLineFromCot(xml);
+        assertEquals("DUSTOFF 21", m.callsign); assertEquals("MED.21.233452", m.title);
+        // read as a stock request (no CasualtyKit detail), Line 2 is still the callsign
+        NineLine stock = CotCodec.nineLineFromCot(xml.replaceAll("<__casualtykit9.*</__casualtykit9>", ""));
+        assertFalse(stock.fromKit); assertEquals("DUSTOFF 21", stock.callsign);
+
+        n.callsign = "";
+        String none = CotCodec.toCot(n, T0, 3_600_000);
+        assertTrue(none.contains("<contact callsign=\"MED.21.233452\"/>"), "no callsign: the title stands in");
+        assertEquals("", CotCodec.nineLineFromCot(none).callsign);
+    }
+
     @Test void nineLineWritesEveryPrecedenceCategory() {
         Tccc.Precedence[] all = Tccc.Precedence.values();
         java.util.List<Casualty> cards = new java.util.ArrayList<>();
