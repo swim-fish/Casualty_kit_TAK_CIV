@@ -1,7 +1,9 @@
 # Photo attachments on casualty cards: requirements and plan
 
-Status: planned (2026-12-20). Nothing built yet. Target: 0.8, on a new branch
-`feature/attachments` from `main` (0.7.1, `195eff1`). 0.7.1 is not changed.
+Status: planned (2026-12-20; rebased and checked against 0.7.3 on
+2026-12-21). Nothing built yet. Target: 0.8, on branch `feature/attachments`
+from `main` (0.7.3, `1382fff`, build 1017). The 0.7.x releases are not
+changed.
 
 Research behind this plan (zh-TW, with source references):
 `atak_docs/docs/casualtykit-attachments/README.zh-TW.md` (commit `34efc0f`).
@@ -89,6 +91,19 @@ Facts from the research note; paths in ATAK are in ATAK-CIV 5.5.1.10
 - ATAK's own camera flow writes GPS into EXIF
   (`A/android/image/ExifHelper.java:762`-`939`) and keeps EXIF when it resizes
   for sending.
+- Since 0.7.2 the plugin's storage work runs on one background thread,
+  `ioExecutor` (`casualtykit-io`, `atak/Repo.java:179`, `236`): removing many
+  cards and full removal are queued there, and a card saved again before its
+  delete runs is kept. Full removal writes a `wipe_pending` marker first
+  (`Repo.java:184`-`185`, `1259`-`1292`) so `finishPendingWipe` completes an
+  interrupted wipe on the next start; the files go in `wipeStorageFiles`
+  (`Repo.java:1315`). Markers are restored on a second queue,
+  `casualtykit-markers` (`Repo.java:235`).
+- Checked against 0.7.3: the 0.7.2 changes to `Card`, `Entry` and
+  `FieldValue` only cache ids and compare fields directly; unknown record
+  kinds are still kept, and 0.7.2's input bounds (`.pref` files up to 256 KB,
+  PDF inflation up to 16 MB, no external entities in CoT) put no limit on the
+  number or size of records.
 
 ## Design
 
@@ -115,9 +130,9 @@ Facts from the research note; paths in ATAK are in ATAK-CIV 5.5.1.10
 - Removing a photo: `void target="<att id>" reason="removed"`.
 - A card shows the live `att` records (not voided, not replaced), oldest
   first. Two live records with the same `sha` show once.
-- The schema version stays `v="2"`. 0.7.1 keeps and forwards `att` (to be
-  confirmed by step 0, AT1). Bumping `v` would make 0.7.1 drop the whole card
-  from merging and forwarding.
+- The schema version stays `v="2"`. 0.7.1 to 0.7.3 keep and forward `att`
+  (to be confirmed by step 0, AT1). Bumping `v` would make the 0.7.x releases
+  drop the whole card from merging and forwarding.
 - About 250 bytes per record: ten photos add about 2.5 KB to every send.
 
 ### Files on the device
@@ -129,7 +144,13 @@ Facts from the research note; paths in ATAK are in ATAK-CIV 5.5.1.10
   `sha`; unclaimed ones are deleted after 24 hours.
 - A file is deleted when no live `att` on a stored, not withdrawn card names
   it: on `void`, on withdraw (local or received), on local delete, and on a
-  sweep at start. Full removal deletes the whole folder.
+  sweep at start.
+- Deletions are queued on `ioExecutor` with the card deletes, and the check
+  "does any live `att` still name this `sha`" runs on that thread when the
+  task runs, not when it is queued. So a card saved again before its delete
+  runs keeps its photos, as it keeps the card.
+- Full removal deletes the whole folder inside `wipeStorageFiles`, so an
+  interrupted wipe also finishes deleting photos on the next start.
 - Nothing goes to the Android gallery, shared storage or `atak/attachments`.
 
 ### Taking a photo
@@ -143,7 +164,9 @@ Facts from the research note; paths in ATAK are in ATAK-CIV 5.5.1.10
 3. Shrink: read the EXIF orientation, decode with `inSampleSize` to the
    nearest power of two above 1600 px, scale to 1600 px on the long edge,
    rotate the pixels, `Bitmap.compress(JPEG, 80)`. The output has no EXIF.
-   Off the UI thread; one photo at a time.
+   On a thread of its own (`casualtykit-photo`), one photo at a time, not on
+   `ioExecutor`: shrinking can take a second or more and must not hold up
+   card saves.
 4. Hash, move to `<sha>.jpg`, delete the temporary file, write the `att`
    record and save the card (the usual commit and send of the card).
 5. Errors: camera permission denied for ATAK, no camera app, cancelled,
@@ -184,8 +207,8 @@ One commit per step, after the user's review.
 | Step | Content | Done when |
 |---|---|---|
 | 0 Check | Debug ops only, no shipped behaviour: AT1, AT2, AT13 and the size measurement (see Tests) | results recorded in this file; the user has answered D1-D6 |
-| 1 Core | `Entry.ATT`, `Card` add and live-attachments lookup, caption replace rule, `CardBridge` projection; COT-SPEC, XSD and example `.cot` | core tests pass, including the round trip of a card with `att` through the 0.7.1 codec rules |
-| 2 Store | `AttachmentStore`: shrink, strip, hash, file layout, deletion rules and start sweep | debug op `att` adds a test photo to a card on the emulator; files appear and go as the rules say |
+| 1 Core | `Entry.ATT`, `Card` add and live-attachments lookup, caption replace rule, `CardBridge` projection; COT-SPEC, XSD and example `.cot` | core tests pass, including the round trip of a card with `att` through the 0.7.x codec rules |
+| 2 Store | `AttachmentStore`: shrink, strip, hash, file layout, deletion rules on `ioExecutor`, photos in the full-removal wipe, and start sweep | debug op `att` adds a test photo to a card on the emulator; files appear and go as the rules say |
 | 3 UI | Photos section, capture and pick, full-screen view, remove, reminder (D5), strings en + zh-TW | used end to end on the phone R5CX12QZWLR, in pane, full screen and split view |
 | 4 Send | Send photos, `ACTION_RECEIVED` handler, incoming folder | AT5 and AT6 pass on two emulators, mesh and TAK Server |
 | 5 Large data | 2,000 cards with photos on some; list and card stay responsive; digest unaffected | numbers recorded here |
@@ -197,7 +220,7 @@ Numbers follow the research note.
 
 | # | Setup | Check |
 |---|---|---|
-| AT1 | core test, then a 0.7.1 emulator between two 0.8 emulators | `att` survives decode, merge, encode and forwarding by 0.7.1; digests agree |
+| AT1 | core test, then a 0.7.3 emulator between two 0.8 emulators | `att` survives decode, merge, encode and forwarding by 0.7.3; digests agree |
 | AT2 | emulator | camera via ATAK's activity and `ACTIVITY_FINISHED`; ATAK camera permission denied in system settings; no camera app |
 | AT3 | emulator | output JPEG has no EXIF (checked with exiftool); orientation right for all eight EXIF orientations |
 | AT5 | two emulators, same LAN | package received without Import Manager touching the JPEGs; zip deleted; where ATAK extracted the files; whether it stays in the data package list or notifications |
@@ -205,7 +228,7 @@ Numbers follow the research note.
 | AT10 | phone R5CX12QZWLR | real camera app: does it also save to the gallery; size and time to shrink a 12 MP photo |
 | AT13 | emulator | `CreateTempManifest(name, false, true, action)` behaviour on the receiver (part of step 0) |
 | AT14 | three emulators | remove a photo on A: B and C delete the file; withdraw on B: A and C delete all files of the card |
-| AT15 | emulator | full removal deletes the attachments folder; start sweep removes unreferenced files |
+| AT15 | emulator | full removal deletes the attachments folder; force-stop ATAK during a full removal: the next start finishes it, photos included; start sweep removes unreferenced files; a card saved again before its queued delete runs keeps its photos |
 
 After every TAK Server test, delete the test rows and files it left on the
 server.
