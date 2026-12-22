@@ -33,6 +33,16 @@ for drafts when this version first opens it.
   fields themselves have an amber frame in the form.
 - Values to confirm show the labels of the screen for sex, transport and mechanism of injury.
 
+### Memory and stability
+
+- The DD1380 form images, about 30 MB, are given back once the export dialog is closed and the file is
+  written. Before, they stayed in memory until the plugin stopped. Previews are given back as soon as
+  another takes their place.
+- A card database made by 0.7.1 or earlier changes to giving space back in small steps the first time
+  much of it is unused, so that later clean-ups do not hold up the plugin.
+- Work still running in the background when ATAK closes its map no longer risks an error, and a
+  failure to keep a draft no longer stops the rest of the plugin from shutting down.
+
 ## 0.7.5 (2026-12-22)
 
 Works with 0.7.1 to 0.7.4 on the network; stored cards are unchanged.

@@ -200,8 +200,10 @@ final class DebugCommands extends BroadcastReceiver {
                 final boolean plain = i.getBooleanExtra("plain", true), keep = i.getBooleanExtra("keep", true);
                 final int part = i.getIntExtra("part", 0);
                 new Thread(() -> {
+                    Dd1380Export.hold();
                     try { Dd1380Measure.run(cards, fmt, "a4".equals(page), lang, plain, part, keep); }
                     catch (Throwable e) { Log.e(TAG, "dd1380measure failed", e); }
+                    finally { Dd1380Export.release(); }
                 }, "casualtykit-dd1380-b0").start();
                 return;
             }

@@ -40,7 +40,9 @@ public class CasualtyKitPlugin implements IPlugin {
             final String uid = intent.getStringExtra("uid");
             if (uid == null || uiService == null) return;
             final boolean request = CasualtyMenu.OPEN_REQUEST.equals(intent.getAction());
-            MapView.getMapView().post(() -> {
+            MapView mv = MapView.getMapView();
+            if (mv == null) return;
+            mv.post(() -> {
                 if (!showPane(uid, request))
                     android.util.Log.w("CasualtyKit", "no " + (request ? "request " : "card ") + uid + " to open from the map");
             });
@@ -149,7 +151,12 @@ public class CasualtyKitPlugin implements IPlugin {
                 if (menu.getValue().equals(mi.getMetaString("menu", null))) mi.removeMetaData("menu");
         }
         // Edits not saved yet, while the storage is still open.
-        if (ui != null) ui.keepEdits();
+        // Whatever goes wrong there, the rest still has to be stopped.
+        try {
+            if (ui != null) ui.keepEdits();
+        } catch (RuntimeException e) {
+            android.util.Log.e("CasualtyKit", "could not keep the open card's edits", e);
+        }
         repo.stop();
         if (ui != null) ui.dispose();
         // Close the pane so its views and the Ui behind them are not left on screen by an unloaded plugin.

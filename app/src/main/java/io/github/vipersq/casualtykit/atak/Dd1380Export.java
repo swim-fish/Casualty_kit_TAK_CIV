@@ -113,19 +113,35 @@ final class Dd1380Export {
     // ------------------------------------------------------------------ drawing
 
     private static final Map<String, Bitmap> BACKGROUNDS = new HashMap<>();
+    /** How many dialogs, previews and exports may still draw the form; see {@link #hold}. */
+    private static int users;
 
-    /** Drops cached form backgrounds (~30 MB decoded) when the plugin stops so GC can reclaim them safely. */
-    static synchronized void clearCache() {
+    /**
+     * Keeps the decoded form backgrounds, about 15 MB a side, until {@link #release}, so that a
+     * dialog, its previews in either language and the export it starts decode each one once. With
+     * the last release they go at once: nothing draws them any more, and waiting for the garbage
+     * collector let a phone gather over 100 MB. Whatever draws the form has to hold.
+     */
+    static synchronized void hold() { users++; }
+
+    static synchronized void release() {
+        if (users > 0) users--;
+        if (users == 0) recycleAll();
+    }
+
+    private static void recycleAll() {
+        for (Bitmap b : BACKGROUNDS.values()) b.recycle();
         BACKGROUNDS.clear();
+    }
+
+    /** When the plugin stops; an export still being written gives them back itself. */
+    static synchronized void clearCache() {
+        if (users == 0) recycleAll();
     }
 
     private static synchronized Bitmap background(Context plugin, String side) {
         Bitmap b = BACKGROUNDS.get(side);
         if (b != null) return b;
-        // About 15 MB a side once decoded: keep one language only.
-        String lang = side.contains("/") ? side.substring(0, side.indexOf('/')) : "";
-        for (String k : new java.util.ArrayList<>(BACKGROUNDS.keySet()))
-            if (!(k.contains("/") ? k.substring(0, k.indexOf('/')) : "").equals(lang)) BACKGROUNDS.remove(k);
         try (InputStream in = plugin.getAssets().open("dd1380/" + side + ".png")) {
             b = BitmapFactory.decodeStream(in);
         } catch (Exception e) {
@@ -236,6 +252,11 @@ final class Dd1380Export {
 
     /** Writes the files into {@code dir}; a PDF is one file, images one per page. */
     static List<File> write(Context plugin, Casualty c, Dd1380.Form f, Format fmt, boolean a4, File dir) throws Exception {
+        hold();
+        try { return writeHeld(plugin, c, f, fmt, a4, dir); } finally { release(); }
+    }
+
+    private static List<File> writeHeld(Context plugin, Casualty c, Dd1380.Form f, Format fmt, boolean a4, File dir) throws Exception {
         Dd1380Sheet sheet = sheet(plugin, f);
         String base = freeName(dir, baseName(c, System.currentTimeMillis()));
         List<File> out = new ArrayList<>();

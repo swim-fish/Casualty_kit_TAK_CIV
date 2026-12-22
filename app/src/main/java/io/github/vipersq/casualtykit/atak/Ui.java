@@ -1543,22 +1543,32 @@ class Ui {
         final boolean newer = repo.isNewer(c.uid);
         // Drawn again when the language changes; only the latest drawing is shown.
         final int[] shown = { 0 };
+        // The one on screen; given back when another takes its place or the dialog closes.
+        final android.graphics.Bitmap[] current = new android.graphics.Bitmap[1];
         final AlertDialog[] dlgRef = new AlertDialog[1];
         final Runnable drawPreview = () -> {
             final int n = ++shown[0];
             final String lg = checked(lang) == 1 ? Dd1380Text.ZH_TW : Dd1380Text.EN;
+            Dd1380Export.hold();
             new Thread(() -> {
                 try {
                     final android.graphics.Bitmap b = Dd1380Export.bitmap(ctx, Dd1380Export.sheet(ctx, Dd1380Export.form(c, "", newer, lg)), 0, 110f);
                     root.post(() -> {
                         AlertDialog d = dlgRef[0];
                         if (n == shown[0] && d != null && d.isShowing() && root.isAttachedToWindow()) {
+                            android.graphics.Bitmap was = current[0];
+                            current[0] = b;
                             preview.setImageBitmap(b);
+                            if (was != null) was.recycle();
                         } else {
                             b.recycle();
                         }
                     });
-                } catch (Throwable e) { Log.e("CasualtyKit", "DD1380 preview failed", e); }
+                } catch (Throwable e) {
+                    Log.e("CasualtyKit", "DD1380 preview failed", e);
+                } finally {
+                    Dd1380Export.release();
+                }
             }, "casualtykit-dd1380-preview").start();
         };
 
@@ -1577,6 +1587,8 @@ class Ui {
                     Dd1380Export.setLang(lg);
                     final Dd1380Export.Format f = Dd1380Export.Format.values()[fi];
                     toast(s(R.string.dd1380_working));
+                    // Before the dialog closes, so that the backgrounds are still there.
+                    Dd1380Export.hold();
                     new Thread(() -> {
                         try {
                             final List<File> files = Dd1380Export.write(ctx, c, Dd1380Export.form(c, l4v, newer, lg), f, a4, Dd1380Export.folder());
@@ -1584,15 +1596,23 @@ class Ui {
                         } catch (Throwable e) {
                             Log.e("CasualtyKit", "DD1380 export failed", e);
                             root.post(() -> { if (root.isAttachedToWindow()) toast(s(R.string.dd1380_failed, String.valueOf(e.getMessage()))); });
+                        } finally {
+                            Dd1380Export.release();
                         }
                     }, "casualtykit-dd1380").start();
                 }).create();
         dlgRef[0] = dlg;
+        dlg.setOnDismissListener(d -> {
+            preview.setImageDrawable(null);
+            if (current[0] != null) { current[0].recycle(); current[0] = null; }
+            Dd1380Export.release();
+        });
         lang.setOnCheckedChangeListener((g, id) -> drawPreview.run());
         // Done only closes the keyboard here: the format and action are still to be checked.
         last4.setImeOptions(android.view.inputmethod.EditorInfo.IME_ACTION_DONE | android.view.inputmethod.EditorInfo.IME_FLAG_NO_EXTRACT_UI);
         last4.setSingleLine(true);
         dlg.show();
+        Dd1380Export.hold();
         drawPreview.run();
     }
 

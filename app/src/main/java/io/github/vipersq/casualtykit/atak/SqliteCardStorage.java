@@ -72,8 +72,8 @@ final class SqliteCardStorage implements CardStorage {
      * Gives the space of deleted rows back to the device when most of the file is unused, which
      * happens only after thousands of cards were removed: SQLite keeps that space for new rows
      * otherwise. On databases with incremental auto-vacuum this reclaims a few hundred pages at a
-     * time, releasing the lock between slices so the UI is not blocked; older databases fall back
-     * to a single VACUUM when {@code keepGoing} is still true.
+     * time, releasing the lock between slices so the UI is not blocked; an older database gets
+     * a single VACUUM, when {@code keepGoing} is still true, which also turns that mode on.
      * Returns {bytes before, bytes after}, or null when it was not worth it or stopped early.
      */
     long[] compactIfWorth(java.util.concurrent.atomic.AtomicBoolean keepGoing) {
@@ -86,6 +86,9 @@ final class SqliteCardStorage implements CardStorage {
             if (free < COMPACT_MIN_FREE || free * 2 < total) return null;
             mode = pragma("auto_vacuum");
             if (mode != 2) {
+                // A database from 0.7.1 or earlier: VACUUM writes it anew, and the new one takes the
+                // mode set here, so this happens once and later runs go in slices.
+                open().execute("PRAGMA auto_vacuum = INCREMENTAL", null);
                 open().execute("VACUUM", null);
                 return new long[] { total, pragma("page_count") * page };
             }

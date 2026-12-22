@@ -270,9 +270,9 @@ class Repo implements CotServiceRemote.CotEventListener {
                     try { r.run(); } catch (Exception e) { Log.e(TAG, "could not handle a held event", e); }
                 }
                 if (!held.isEmpty()) Log.i(TAG, "handled the held events in " + (SystemClock.uptimeMillis() - replay) + " ms");
-                MapView.getMapView().post(new Runnable() {
+                postToMap(new Runnable() {
                     @Override public void run() { finishStart(); }
-                });
+                }, 0);
             }
         }, "casualtykit-load");
         loader.start();
@@ -720,8 +720,14 @@ class Repo implements CotServiceRemote.CotEventListener {
     private void changed() {
         mapRuleChanged();
         final Runnable r = onAnyChange, l = onCardsChange;
-        if (r != null) MapView.getMapView().post(r);
-        if (l != null) MapView.getMapView().post(l);
+        if (r != null) postToMap(r, 0);
+        if (l != null) postToMap(l, 0);
+    }
+
+    /** Runs {@code r} on the UI thread; for other threads, which can still be at work when ATAK has closed its map. */
+    private static void postToMap(Runnable r, long delay) {
+        MapView mv = MapView.getMapView();
+        if (mv != null) mv.postDelayed(r, delay);
     }
 
     void stop() {
@@ -1208,6 +1214,7 @@ class Repo implements CotServiceRemote.CotEventListener {
     /** Take a card's marker off the map once ATAK is done with it; see {@link #REMOVE_SETTLE_MS}. */
     private void removeMarker(final String uid) {
         final MapView mv = MapView.getMapView();
+        if (mv == null) return;
         Runnable r = new Runnable() {
             @Override public void run() {
                 synchronized (pendingRemovals) { if (pendingRemovals.get(uid) == this) pendingRemovals.remove(uid); else return; }
@@ -1688,15 +1695,17 @@ class Repo implements CotServiceRemote.CotEventListener {
 
     private void restoreMarkersNow() {
         if (!started) return;
+        final MapView mv = MapView.getMapView();
+        if (mv == null) return;
         // An earlier pass's guard ends with this one, not while it runs.
-        MapView.getMapView().removeCallbacks(clearRestored);
+        mv.removeCallbacks(clearRestored);
         long begin = SystemClock.uptimeMillis();
         final java.util.Set<String> onMap = new java.util.HashSet<>();
         final java.util.concurrent.CountDownLatch read = new java.util.concurrent.CountDownLatch(1);
-        MapView.getMapView().post(new Runnable() {
+        mv.post(new Runnable() {
             @Override public void run() {
                 try {
-                    for (MapItem mi : MapView.getMapView().getRootGroup().deepFindItems("type", CotCodec.TYPE_CASUALTY)) onMap.add(mi.getUID());
+                    for (MapItem mi : mv.getRootGroup().deepFindItems("type", CotCodec.TYPE_CASUALTY)) onMap.add(mi.getUID());
                 } finally {
                     read.countDown();
                 }
@@ -1749,7 +1758,6 @@ class Repo implements CotServiceRemote.CotEventListener {
         Log.i(TAG, "put back " + put + " markers of " + stored + " stored cards (" + onMap.size() + " already on the map, "
                 + failed + " could not be read) in " + (SystemClock.uptimeMillis() - begin) + " ms");
         // The markers are added shortly after dispatch; after that, every marker event is read as usual.
-        final MapView mv = MapView.getMapView();
         mv.removeCallbacks(clearRestored);
         mv.postDelayed(clearRestored, 60_000);
     }
@@ -2017,6 +2025,7 @@ class Repo implements CotServiceRemote.CotEventListener {
         changed();
         final List<String> fresh = card.isVoided() ? new ArrayList<String>() : alerts.newAlerts(old == null ? null : old.latestVitals(), c.latestVitals());
         final MapView mv = MapView.getMapView();
+        if (mv == null) return;
         mv.post(new Runnable() {
             @Override public void run() {
                 if (!fresh.isEmpty())
@@ -2034,6 +2043,7 @@ class Repo implements CotServiceRemote.CotEventListener {
      */
     private void resend(final String uid) {
         final MapView mv = MapView.getMapView();
+        if (mv == null) return;
         synchronized (resends) {
             if (resends.containsKey(uid)) return;
             Runnable r = new Runnable() {
@@ -2230,7 +2240,7 @@ class Repo implements CotServiceRemote.CotEventListener {
             if (pacing || answers.isEmpty()) return;
             pacing = true;
         }
-        MapView.getMapView().postDelayed(answerPacer, delay);
+        postToMap(answerPacer, delay);
     }
 
     /** Sends the queued answers one at a time, {@link #ANSWER_PACE_MS} apart. */
