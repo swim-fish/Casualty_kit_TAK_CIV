@@ -3,7 +3,7 @@
 
 #show: userguide.with(
    plugin-name: "CasualtyKit",
-   plugin-version: "0.7.4",
+   plugin-version: "0.7.5",
    platform: "ATAK",
    platform-version: "5.8.0",
 )
@@ -90,7 +90,7 @@ Markers of stored cards are put back on the map a few seconds after ATAK restart
 The card holds identity and sex (M, F or not known, beside the roster number), evacuation precedence, mechanism and time of injury, injuries, vital signs, treatments grouped by MARCH, handover and notes. A muted line under the header shows who last edited the card and when. A card without a nationality shows the default nationality from the settings.
 
 - *Injuries*: tap the front or back body figure where the casualty is injured, then choose the type. Each injury gets a numbered marker.
-- *Burns*: switch the injury card from *All injuries* to *Burns*. Burned regions are shaded by depth and labelled with their share of the body. Above the figures, pick a depth (*2nd PT* is selected when the pane opens, then *3rd FT*, *1st SF*, *No depth* or *Erase*) and a scope (*Region* or *Whole limb*). A tap marks the whole region at that depth; tapping it again with the same depth makes it 1/2, then 1/4, then removes it. A burn on 1/2 or 1/4 of a region shades a band across the region of that share of it, at the spot tapped. With *Whole limb*, a tap on an arm or a leg marks the upper arm, forearm and hand (or thigh, lower leg and foot) of that side in that view, so a whole arm is one tap on the front and one on the back. A deeper depth raises a burned region and keeps its area; a shallower one leaves it as it is, so a region burned to more than one depth takes the most severe, whatever the order of marking. Hold a region, or tap a burn in the list, for the burn dialog: the area (whole, 1/2, 1/4 or a percent of the whole body), the depth, or *Remove*. Tapping the selected depth again clears it, and a tap then opens the dialog. The card shows the burned area as % TBSA using adult values; superficial burns are not counted, burns without a depth are. *Burned area (TBSA)* takes a total estimated directly, for example by the palm method, and *Use sum* goes back to the marked burns.
+- *Burns*: switch the injury card from *All injuries* to *Burns*. Burned regions are shaded by depth and labelled with their share of the body. The *Marking tools* above the figures set what a tap does: a *Depth* (*2nd PT* is selected when the pane opens, then *3rd FT*, *1st SF* or *No depth*) and an *Area* (*Region* or *Whole limb*), or *Menu*. With a depth, a tap marks the whole region at that depth; tapping it again with the same depth makes it 1/2, then removes it. A burn on part of a region shades a band across the region of that share of it, at the spot tapped. With *Whole limb*, a tap on an arm or a leg marks the upper arm, forearm and hand (or thigh, lower leg and foot) of that side in that view, so a whole arm is one tap on the front and one on the back. A deeper depth raises a burned region and keeps its area; a shallower one leaves it as it is, so a region burned to more than one depth takes the most severe, whatever the order of marking. With *Menu*, a tap opens the burn menu of the region: the area (whole, 1/2 or a percent of the whole body), the depth, or *Remove*. With a depth selected, hold a region, or tap a burn in the list, for the same menu. *Marking burns* in the settings chooses whether the view starts with a depth or with *Menu*. The card shows the burned area as % TBSA using adult values; superficial burns are not counted, burns without a depth are. *Burned area (TBSA)* takes a total estimated directly, for example by the palm method, and *Use sum* goes back to the marked burns.
 - *Vitals*: each field shows its abbreviation and unit: HR and RR per minute, SBP and DBP in mmHg, SpO2 in %.
 - *Treatments*: the quick-add buttons record a common treatment at the time shown above them. A tourniquet shows how long it has been on.
 
@@ -112,10 +112,16 @@ Each wound, burn, set of vitals and treatment ends with the callsign of whoever 
   [Name.],
   [Unit.],
   [Allergies.],
-  [Blood type.],
+  [Blood type. Type it, or tap ▼ to pick one.],
   [The incident of the card.],
   [*Precedence*: A urgent to E convenience; it sets the colour on the list and the map.],
   [*Type*: ambulatory or litter.],
+))
+
+#ui([Card: blood type], "04b_blood_menu", (
+  [A tap sets the type and closes the menu. The one on the card is highlighted.],
+  [Anything else, such as low titer O, is typed in the field.],
+  [*Clear* empties the field.],
 ))
 
 #ui([Card: injuries], "05_card_injuries_1", (
@@ -126,19 +132,28 @@ Each wound, burn, set of vitals and treatment ends with the callsign of whoever 
   [Back of the body.],
 ), note: [Below the figures each injury is listed with who recorded it; *X* removes it, and *+ Injury without diagram* adds one without a place on the body.])
 
-#ui([Card: burn brush], "06_card_burns_1", (
+#ui([Card: burn marking tools], "06_card_burns_1", (
   [*Burns* shows the burned regions instead of the wounds.],
-  [The depth a tap marks: *2nd PT* is selected when the pane opens. *Erase* removes the burn of the region tapped.],
-  [*Region* marks the region tapped; *Whole limb* marks the arm or leg of that side and view.],
-  [What a tap does, and after a tap what it did. Hold a region for the burn dialog.],
+  [*Depth*: what a tap marks. *2nd PT* is selected when the pane opens.],
+  [*Menu*: a tap opens the burn menu instead of marking.],
+  [*Area*: *Region* marks the region tapped; *Whole limb* marks the arm or leg of that side and view.],
+  [What a tap does, and after a tap what it did. Hold a region for the burn menu.],
 ))
 
 #ui([Card: burns], "06_card_burns_2", (
   [A partial thickness burn: the chest and the abdomen, one tap each.],
   [A full thickness burn: the left arm, marked with one tap of *Whole limb*.],
   [Half of the upper back: two taps. Only a band of half the region is shaded, at the spot tapped.],
-  [A quarter of the lower back: three taps.],
+  [2% of the whole body on the lower back, typed in the burn menu.],
 ), note: [Each burn shows its share of the whole body. Under the figures the card shows the burned area in % TBSA (adult), with the colours of the depths, and lists each burn.])
+
+#ui([Card: burn menu], "06b_burn_menu", (
+  [The region, and the most it can count for.],
+  [*Whole* or *1/2* of the region.],
+  [Or a percent of the whole body. Left empty, the whole region is saved.],
+  [The depth, if known.],
+  [*Remove* takes the burn off the region.],
+))
 
 #ui([Card: signs and symptoms], "07_vitals_treatments_1", (
   [The time the vitals were taken. Tap it to correct the time.],
@@ -382,6 +397,7 @@ The *Current incident* (a disaster, an exercise or a mission) is shown beside *F
 
 - *Handover teams* and *Handover places*: the lists offered by *Choose* when handing over. *Edit list* adds, removes and reorders them.
 - *Default nationality*: new cards start with it.
+- *Marking burns*: *Tap marks the region* or *Tap opens a menu*, for how the Burns view starts each time the pane opens. It stays on this device.
 - *Time display*: *Local time* or *Zulu time*.
 - *DD1380 page size* (Letter or A4) and *DD1380 form language*: the defaults for the export. *My LAST 4 (first responder)* fills FIRST RESPONDER; it stays on this device and is never in a settings file.
 - *Missed cards*: *Catch up* sets how often the device catches up with the online devices: *Fast (every 5 min)*, *Default (every 15 min)*, *Slow (every 60 min)* or *Off (only when the link comes back)*. *Catch up with online devices* does it now.
@@ -393,7 +409,7 @@ The *Current incident* (a disaster, an exercise or a mission) is shown beside *F
   [*Language* of the plugin screens.],
   [What the setting changes.],
   [*Time display*: local time or Zulu time.],
-), note: [Scroll down for the current incident, handover teams and places, default nationality, DD1380, missed cards, sharing and the data on the device.])
+), note: [Scroll down for the current incident, handover teams and places, default nationality, marking burns, DD1380, missed cards, sharing and the data on the device.])
 
 #tak-slide[
   = Sharing settings

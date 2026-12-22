@@ -92,6 +92,11 @@ UI = {
         ("m", 8, r"Precedence: .*|後送優先等級：.*", "TL"),
         ("m", 9, r"Type: .*|運送方式：.*", "TL"),
     ],
+    "04b_blood_menu": [
+        ("m", 1, r"O\+", "TL"),
+        ("m", 2, r"For anything else.*|其他內容.*", "L"),
+        ("m", 3, r"Clear|清除", "TL"),
+    ],
     "05_card_injuries_1": [
         ("m", 1, r"All injuries|全部傷勢", "TL"),
         ("m", 2, r"Burns|燒燙傷", "TL"),
@@ -101,9 +106,26 @@ UI = {
     ],
     "06_card_burns_1": [
         ("m", 1, r"Burns|燒燙傷", "TL"),
-        ("m", 2, r"2nd PT|二度", "TL"),
-        ("m", 3, r"Region|單區", "TL"),
-        ("m", 4, r"Tap a region .*|點部位.*", "L"),
+        ("m", 2, r"Depth|深度", "L"),
+        ("m", 3, r"Menu|選單", "TL"),
+        ("m", 4, r"Area|範圍", "L"),
+        ("m", 5, r"Tap a region .*|點部位.*", "L"),
+    ],
+    # The figures are drawn, not text: placed by eye, for a capture scrolled so that FRONT and BACK
+    # are centred at y = 258. Partial thickness chest, abdomen, upper back (1/2) and lower back
+    # (2%), full thickness left arm.
+    "06_card_burns_2": [
+        ("m", 1, ("px", 1450, 604), "C"),
+        ("m", 2, ("px", 1668, 604), "C"),
+        ("m", 3, ("px", 1976, 572), "C"),
+        ("m", 4, ("px", 1976, 668), "C"),
+    ],
+    "06b_burn_menu": [
+        ("m", 1, r"Burn: .*|燒燙傷：.*", "L"),
+        ("m", 2, r"Whole|整區", "TL"),
+        ("m", 3, r"2", "L"),
+        ("m", 4, r"Depth \(optional\)|深度（可不填）", "L"),
+        ("m", 5, r"Remove|移除", "TL"),
     ],
     "07_vitals_treatments_1": [
         ("m", 1, r"Dec 19, 19:41|12月19日 19:41", "L"),
@@ -268,10 +290,7 @@ MAP_MARKS = [(600, 500, 1), (410, 222, 2), (250, 548, 3), (770, 85, 4), (740, 32
 # 16b_request_menu, the radial menu of a 9-line marker, was made the same way from a test request
 # placed on the phone's map only (debug op "request"), and is left alone too.
 #
-# 06_card_burns_1 and 06_card_burns_2 were last taken on that phone (2340x1080, the same screen as
-# the emulator), cut to the pane below the toolbar, (1238, 225, 1102, 810). 06_card_burns_2 (the
-# figures with a partial thickness trunk and a full thickness left arm) has no entry here and is
-# left alone. The version callout of 18_settings_1 was moved by hand in marks.json to just after
+# The version callout of 18_settings_1 was moved by hand in marks.json to just after
 # its text; do that again after a new capture.
 #
 # tab3_full_card and tab4_discard (zh) are from the phone emulator set to a tablet screen
@@ -290,7 +309,7 @@ def crops(shots):
     with open(os.path.join(shots, "index.md"), encoding="utf-8") as f:
         for line in f:
             cells = [c.strip() for c in line.split("|")]
-            if len(cells) < 6 or not re.match(r"^(\d\d_|flow|tab\d)", cells[1]):
+            if len(cells) < 6 or not re.match(r"^(\d\d[a-z]?_|flow|tab\d)", cells[1]):
                 continue
             name, crop = cells[1], cells[4]
             per = {}

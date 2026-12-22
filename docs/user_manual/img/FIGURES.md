@@ -12,10 +12,12 @@ valid for later versions as long as `python scripts/manual-figure-versions.py` d
 | `03_map` | 0.7 (1011), `69a5146`, 2026-12-20, emulator | 0.7 (1011), `69a5146`, 2026-12-20, emulator |
 | `03b_marker_menu` | 0.7.2 (1015), `e029b6b`, 2026-12-21, phone | 0.7.2 (1015), `e029b6b`, 2026-12-21, phone |
 | `04_card_top_1` | 0.7 (1011), `69a5146`, 2026-12-20, emulator | 0.7 (1011), `69a5146`, 2026-12-20, emulator |
-| `04_card_top_2` | 0.7 (1011), `69a5146`, 2026-12-20, emulator | 0.7 (1011), `69a5146`, 2026-12-20, emulator |
+| `04_card_top_2` | 0.7.5 (1019), `39cb670`, 2026-12-22, emulator | 0.7.5 (1019), `39cb670`, 2026-12-22, emulator |
+| `04b_blood_menu` | 0.7.5 (1019), `39cb670`, 2026-12-22, emulator | 0.7.5 (1019), `39cb670`, 2026-12-22, emulator |
 | `05_card_injuries_1` | 0.7 (1011), `69a5146`, 2026-12-20, emulator | 0.7 (1011), `69a5146`, 2026-12-20, emulator |
-| `06_card_burns_1` | 0.7.2 (1015), `a3bea06`, 2026-12-21, phone | 0.7.2 (1015), `a3bea06`, 2026-12-21, phone |
-| `06_card_burns_2` | 0.7.2 (1016), `bf08811`, 2026-12-21, phone | 0.7.2 (1016), `bf08811`, 2026-12-21, phone |
+| `06_card_burns_1` | 0.7.5 (1019), `39cb670`, 2026-12-22, emulator | 0.7.5 (1019), `39cb670`, 2026-12-22, emulator |
+| `06_card_burns_2` | 0.7.5 (1019), `39cb670`, 2026-12-22, emulator | 0.7.5 (1019), `39cb670`, 2026-12-22, emulator |
+| `06b_burn_menu` | 0.7.5 (1019), `39cb670`, 2026-12-22, emulator | 0.7.5 (1019), `39cb670`, 2026-12-22, emulator |
 | `07_vitals_treatments_1` | 0.7 (1011), `69a5146`, 2026-12-20, emulator | 0.7.4 (1018), `f57f823`, 2026-12-22, emulator |
 | `07_vitals_treatments_2` | 0.7 (1011), `69a5146`, 2026-12-20, emulator | 0.7 (1011), `69a5146`, 2026-12-20, emulator |
 | `08_card_buttons` | 0.7 (1011), `69a5146`, 2026-12-20, emulator | 0.7 (1011), `69a5146`, 2026-12-20, emulator |
@@ -29,7 +31,7 @@ valid for later versions as long as `python scripts/manual-figure-versions.py` d
 | `16c_request_1` | 0.7.2 (1016), `45686cc`, 2026-12-21, phone | 0.7.2 (1016), `45686cc`, 2026-12-21, phone |
 | `16c_request_2` | 0.7.2 (1016), `45686cc`, 2026-12-21, phone | 0.7.2 (1016), `45686cc`, 2026-12-21, phone |
 | `17_overview_1` | 0.7 (1011), `69a5146`, 2026-12-20, emulator | 0.7 (1011), `69a5146`, 2026-12-20, emulator |
-| `18_settings_1` | 0.7.4 (1018), `f57f823`, 2026-12-22, emulator | 0.7.4 (1018), `f57f823`, 2026-12-22, emulator |
+| `18_settings_1` | 0.7.5 (1019), `39cb670`, 2026-12-22, emulator | 0.7.5 (1019), `39cb670`, 2026-12-22, emulator |
 | `21_settings_data_1` | 0.7 (1011), `5d0f040`, 2026-12-20, emulator | 0.7 (1011), `5d0f040`, 2026-12-20, emulator |
 | `flow1-10_vitals_dialog_filled` | 0.7 (1011), `69a5146`, 2026-12-20, emulator | 0.7 (1011), `69a5146`, 2026-12-20, emulator |
 | `flow1-11_vitals_added` | 0.7 (1011), `69a5146`, 2026-12-20, emulator | 0.7.4 (1018), `f57f823`, 2026-12-22, emulator |
@@ -40,7 +42,7 @@ valid for later versions as long as `python scripts/manual-figure-versions.py` d
 | `flow1-17_list_new_row` | 0.7 (1011), `69a5146`, 2026-12-20, emulator | 0.7 (1011), `69a5146`, 2026-12-20, emulator |
 | `flow1-1_list` | 0.7 (1011), `69a5146`, 2026-12-20, emulator | 0.7 (1011), `69a5146`, 2026-12-20, emulator |
 | `flow1-2_new_card_empty` | 0.7 (1011), `69a5146`, 2026-12-20, emulator | 0.7 (1011), `69a5146`, 2026-12-20, emulator |
-| `flow1-4_roster_name_filled` | 0.7 (1011), `69a5146`, 2026-12-20, emulator | 0.7 (1011), `10537f0`, 2026-12-20, emulator |
+| `flow1-4_roster_name_filled` | 0.7.5 (1019), `39cb670`, 2026-12-22, emulator | 0.7.5 (1019), `39cb670`, 2026-12-22, emulator |
 | `flow1-5_precedence_picker` | 0.7 (1011), `69a5146`, 2026-12-20, emulator | 0.7 (1011), `10537f0`, 2026-12-20, emulator |
 | `flow1-7_injury_type_chooser` | 0.7 (1011), `69a5146`, 2026-12-20, emulator | 0.7 (1011), `69a5146`, 2026-12-20, emulator |
 | `flow1-8_injury_marked` | 0.7 (1011), `69a5146`, 2026-12-20, emulator | 0.7 (1011), `69a5146`, 2026-12-20, emulator |

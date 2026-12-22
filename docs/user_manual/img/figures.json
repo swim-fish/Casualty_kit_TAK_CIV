@@ -73,23 +73,37 @@
    "version": "0.7"
   },
   "04_card_top_2": {
-   "build": 1011,
-   "commit": "69a5146",
-   "date": "2026-12-20",
+   "build": 1019,
+   "commit": "39cb670",
+   "date": "2026-12-22",
    "device": "emulator",
-   "image": "b293e14cad3c03b2",
+   "image": "64c7f4274a7573d3",
    "texts": {
-    "casualties": "CASUALTIES",
     "hint_allergies": "Allergies",
     "incident_line": "Incident: %1$s",
     "label_precedence": "Precedence",
     "label_sex": "Sex",
     "label_type": "Type",
     "patient_type_labels[1]": "AMBULATORY",
+    "section_casualty": "CASUALTY",
     "section_evacuation": "EVACUATION",
     "sex_labels[1]": "M (male)"
    },
-   "version": "0.7"
+   "version": "0.7.5"
+  },
+  "04b_blood_menu": {
+   "build": 1019,
+   "commit": "39cb670",
+   "date": "2026-12-22",
+   "device": "emulator",
+   "image": "4d661e86320ed0bf",
+   "texts": {
+    "blood_clear": "Clear",
+    "blood_note": "For anything else, type it in the field.",
+    "cancel": "Cancel",
+    "hint_blood": "Blood type"
+   },
+   "version": "0.7.5"
   },
   "05_card_injuries_1": {
    "build": 1011,
@@ -110,34 +124,60 @@
    "version": "0.7"
   },
   "06_card_burns_1": {
-   "build": 1015,
-   "commit": "a3bea06",
-   "date": "2026-12-21",
-   "device": "phone",
-   "image": "d0cbdc878b45df66",
+   "build": 1019,
+   "commit": "39cb670",
+   "date": "2026-12-22",
+   "device": "emulator",
+   "image": "9cf0e8fc4de77176",
    "texts": {
     "burn_brush_labels[0]": "2nd PT",
     "burn_brush_labels[1]": "3rd FT",
     "burn_brush_labels[2]": "1st SF",
-    "burn_brush_labels[4]": "Erase",
-    "burn_depth_choices[0]": "Not recorded",
+    "burn_brush_labels[3]": "No depth",
+    "burn_brush_labels[4]": "Menu",
     "burn_scope_limb": "Whole limb",
     "burn_scope_region": "Region",
-    "mode_burns": "Burns"
+    "burn_tools": "Marking tools: pick, then tap the figures",
+    "burn_tools_depth": "Depth",
+    "burn_tools_scope": "Area",
+    "mode_all_injuries": "All injuries",
+    "mode_burns": "Burns",
+    "section_injuries": "INJURIES",
+    "tap_body_brush": "Tap a region to mark it %1$s; tap it again for 1/2, then to remove it. Hold a region for the burn menu."
    },
-   "version": "0.7.2"
+   "version": "0.7.5"
   },
   "06_card_burns_2": {
-   "build": 1016,
-   "commit": "bf08811",
-   "date": "2026-12-21",
-   "device": "phone",
-   "image": "b3050c628af83821",
+   "build": 1019,
+   "commit": "39cb670",
+   "date": "2026-12-22",
+   "device": "emulator",
+   "image": "9c2e8d23aee7b9f8",
    "texts": {
-    "diagram_back": "BACK",
-    "diagram_front": "FRONT"
+    "tap_body_brush": "Tap a region to mark it %1$s; tap it again for 1/2, then to remove it. Hold a region for the burn menu."
    },
-   "version": "0.7.2"
+   "version": "0.7.5"
+  },
+  "06b_burn_menu": {
+   "build": 1019,
+   "commit": "39cb670",
+   "date": "2026-12-22",
+   "device": "emulator",
+   "image": "24f7362af38d565c",
+   "texts": {
+    "burn_brush_labels[0]": "2nd PT",
+    "burn_brush_labels[1]": "3rd FT",
+    "burn_brush_labels[2]": "1st SF",
+    "burn_brush_labels[3]": "No depth",
+    "burn_depth": "Depth (optional)",
+    "burn_depth_choices[2]": "Partial thickness (2nd degree)",
+    "burn_title_max": "Burn: %1$s (up to %2$s%%)",
+    "burn_whole": "Whole",
+    "cancel": "Cancel",
+    "list_remove": "Remove",
+    "save_short": "Save"
+   },
+   "version": "0.7.5"
   },
   "07_vitals_treatments_1": {
    "build": 1011,
@@ -344,23 +384,21 @@
    "version": "0.7"
   },
   "18_settings_1": {
-   "build": 1018,
-   "commit": "f57f823",
+   "build": 1019,
+   "commit": "39cb670",
    "date": "2026-12-22",
    "device": "emulator",
-   "image": "9d8aa811450e8956",
+   "image": "50d11ecd2b4f1f4b",
    "texts": {
-    "back": "‹  BACK",
     "language": "Language",
     "language_en": "English",
     "language_note": "Changes the screens of this plugin only. Map labels, MIST and 9-line reports stay in English.",
-    "settings": "SETTINGS",
     "settings_version": "Version %1$s · build %2$d",
     "time_display": "Time display",
     "time_local": "Local time",
     "time_note": "For times on these screens only. MIST and 9-line reports always use Zulu time."
    },
-   "version": "0.7.4"
+   "version": "0.7.5"
   },
   "21_settings_data_1": {
    "build": 1011,
@@ -542,25 +580,29 @@
    "version": "0.7"
   },
   "flow1-4_roster_name_filled": {
-   "build": 1011,
-   "commit": "69a5146",
-   "date": "2026-12-20",
+   "build": 1019,
+   "commit": "39cb670",
+   "date": "2026-12-22",
    "device": "emulator",
-   "image": "0f0b74673594c605",
+   "image": "2eeddb566e05e9b4",
    "texts": {
-    "casualties": "CASUALTIES",
     "hint_allergies": "Allergies",
     "hint_blood": "Blood type",
+    "hint_incident": "Incident (disaster, exercise or mission)",
     "hint_unit": "Unit",
-    "incident_line": "Incident: %1$s",
+    "label_nationality": "Nationality",
     "label_precedence": "Precedence",
     "label_sex": "Sex",
+    "label_status": "Status",
     "label_type": "Type",
+    "nationality_choice_labels[1]": "TAIWAN CIVILIAN",
     "patient_type_labels[1]": "AMBULATORY",
+    "section_casualty": "CASUALTY",
     "section_evacuation": "EVACUATION",
-    "sex_labels[0]": "Not known"
+    "sex_labels[0]": "Not known",
+    "status_labels[0]": "ACTIVE"
    },
-   "version": "0.7"
+   "version": "0.7.5"
   },
   "flow1-5_precedence_picker": {
    "build": 1011,
@@ -1189,23 +1231,37 @@
    "version": "0.7"
   },
   "04_card_top_2": {
-   "build": 1011,
-   "commit": "69a5146",
-   "date": "2026-12-20",
+   "build": 1019,
+   "commit": "39cb670",
+   "date": "2026-12-22",
    "device": "emulator",
-   "image": "a34592239096026f",
+   "image": "9ed187f6d5cccc18",
    "texts": {
     "casualties": "傷患",
     "hint_allergies": "過敏史",
     "incident_line": "事故：%1$s",
-    "label_precedence": "後送優先等級",
     "label_sex": "性別",
     "label_type": "運送方式",
     "patient_type_labels[1]": "可行走",
     "section_evacuation": "後送",
-    "sex_labels[1]": "男（M）"
+    "sex_labels[1]": "男（M）",
+    "timeline_precedence": "後送優先等級：%1$s"
    },
-   "version": "0.7"
+   "version": "0.7.5"
+  },
+  "04b_blood_menu": {
+   "build": 1019,
+   "commit": "39cb670",
+   "date": "2026-12-22",
+   "device": "emulator",
+   "image": "0048714ab635b049",
+   "texts": {
+    "blood_clear": "清除",
+    "blood_note": "其他內容請直接在欄位輸入。",
+    "cancel": "取消",
+    "hint_blood": "血型"
+   },
+   "version": "0.7.5"
   },
   "05_card_injuries_1": {
    "build": 1011,
@@ -1226,34 +1282,60 @@
    "version": "0.7"
   },
   "06_card_burns_1": {
-   "build": 1015,
-   "commit": "a3bea06",
-   "date": "2026-12-21",
-   "device": "phone",
-   "image": "1360305b238dc288",
+   "build": 1019,
+   "commit": "39cb670",
+   "date": "2026-12-22",
+   "device": "emulator",
+   "image": "45d6560585e8a2bd",
    "texts": {
     "burn_brush_labels[0]": "二度",
     "burn_brush_labels[1]": "三度",
     "burn_brush_labels[2]": "一度",
-    "burn_brush_labels[4]": "擦除",
+    "burn_brush_labels[4]": "選單",
     "burn_depth_choices[0]": "未記錄",
     "burn_scope_limb": "整肢",
     "burn_scope_region": "單區",
-    "mode_burns": "燒燙傷"
+    "burn_tools": "標記工具：先選擇，再點人形圖",
+    "burn_tools_depth": "深度",
+    "burn_tools_scope": "範圍",
+    "mode_all_injuries": "全部傷勢",
+    "mode_burns": "燒燙傷",
+    "section_injuries": "傷勢",
+    "tap_body_brush": "點部位即標為%1$s；再點同一部位改為 1/2，第三次則移除。長按部位開啟燒燙傷選單。"
    },
-   "version": "0.7.2"
+   "version": "0.7.5"
   },
   "06_card_burns_2": {
-   "build": 1016,
-   "commit": "bf08811",
-   "date": "2026-12-21",
-   "device": "phone",
-   "image": "25a7d936969035c7",
+   "build": 1019,
+   "commit": "39cb670",
+   "date": "2026-12-22",
+   "device": "emulator",
+   "image": "90390429ea7dead8",
    "texts": {
-    "diagram_back": "背面",
-    "diagram_front": "正面"
+    "tap_body_burn": "點部位開啟燒燙傷選單，可設定面積與深度，或移除燒燙傷。"
    },
-   "version": "0.7.2"
+   "version": "0.7.5"
+  },
+  "06b_burn_menu": {
+   "build": 1019,
+   "commit": "39cb670",
+   "date": "2026-12-22",
+   "device": "emulator",
+   "image": "843953e125f52d7f",
+   "texts": {
+    "burn_brush_labels[0]": "二度",
+    "burn_brush_labels[1]": "三度",
+    "burn_brush_labels[2]": "一度",
+    "burn_depth": "深度（可不填）",
+    "burn_depth_choices[0]": "未記錄",
+    "burn_depth_choices[2]": "部分皮層（二度）",
+    "burn_title_max": "燒燙傷：%1$s（最多 %2$s%%）",
+    "burn_whole": "整區",
+    "cancel": "取消",
+    "list_remove": "移除",
+    "save_short": "儲存"
+   },
+   "version": "0.7.5"
   },
   "07_vitals_treatments_1": {
    "build": 1018,
@@ -1460,22 +1542,21 @@
    "version": "0.7"
   },
   "18_settings_1": {
-   "build": 1018,
-   "commit": "f57f823",
+   "build": 1019,
+   "commit": "39cb670",
    "date": "2026-12-22",
    "device": "emulator",
-   "image": "8cd33752c35ed3a2",
+   "image": "a38a5d9237ef7901",
    "texts": {
-    "back": "‹  返回",
     "language": "語言",
     "language_note": "只切換本外掛套件的畫面語言。地圖標籤、MIST 與 9-Line 報告固定為英文。",
     "language_zh_tw": "中文（臺灣正體）",
-    "settings": "設定",
     "settings_version": "版本 %1$s · 組建編號 %2$d",
     "time_display": "時間顯示",
-    "time_local": "當地時間"
+    "time_local": "當地時間",
+    "time_note": "只影響畫面上的時間。MIST 與 9-Line 報告固定使用 ZULU 時間。"
    },
-   "version": "0.7.4"
+   "version": "0.7.5"
   },
   "21_settings_data_1": {
    "build": 1011,
@@ -1660,17 +1741,17 @@
    "version": "0.7"
   },
   "flow1-4_roster_name_filled": {
-   "build": 1011,
-   "commit": "10537f0",
-   "date": "2026-12-20",
+   "build": 1019,
+   "commit": "39cb670",
+   "date": "2026-12-22",
    "device": "emulator",
-   "image": "5eec6281f633a14a",
+   "image": "ca542b82ffc1fb78",
    "texts": {
     "casualties": "傷患",
     "hint_allergies": "過敏史",
     "hint_blood": "血型",
+    "hint_incident": "事故（災害、演習或任務）",
     "hint_unit": "單位",
-    "incident_line": "事故：%1$s",
     "label_sex": "性別",
     "label_type": "運送方式",
     "patient_type_labels[1]": "可行走",
@@ -1678,7 +1759,7 @@
     "sex_labels[0]": "未填",
     "timeline_precedence": "後送優先等級：%1$s"
    },
-   "version": "0.7"
+   "version": "0.7.5"
   },
   "flow1-5_precedence_picker": {
    "build": 1011,
