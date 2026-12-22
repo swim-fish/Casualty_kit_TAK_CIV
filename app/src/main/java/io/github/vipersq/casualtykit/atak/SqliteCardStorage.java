@@ -100,7 +100,10 @@ final class SqliteCardStorage implements CardStorage {
                 if (db == null) return null;
                 before = pragma("freelist_count");
                 if (before <= 0) break;
-                open().execute("PRAGMA incremental_vacuum(" + INCREMENTAL_PAGES + ")", null);
+                // Read to the end: every step of it gives back one page, and execute() takes one step.
+                try (CursorIface c = open().query("PRAGMA incremental_vacuum(" + INCREMENTAL_PAGES + ")", null)) {
+                    while (c.moveToNext()) { /* no rows, only pages */ }
+                }
                 if (pragma("freelist_count") >= before) break;
             }
             Thread.yield();

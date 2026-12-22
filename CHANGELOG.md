@@ -40,6 +40,8 @@ for drafts when this version first opens it.
   another takes their place.
 - A card database made by 0.7.1 or earlier changes to giving space back in small steps the first time
   much of it is unused, so that later clean-ups do not hold up the plugin.
+- Each of those small steps gives back 256 pages, as meant since 0.7.2. It gave back one, so freeing 12 MB
+  took 53 seconds of writing in the background on an emulator; it now takes well under one.
 - Work still running in the background when ATAK closes its map no longer risks an error, and a
   failure to keep a draft no longer stops the rest of the plugin from shutting down.
 
