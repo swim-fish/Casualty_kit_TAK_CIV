@@ -3,7 +3,7 @@
 
 #show: userguide.with(
    plugin-name: "CasualtyKit",
-   plugin-version: "0.7.3",
+   plugin-version: "0.7.4",
    platform: "ATAK",
    platform-version: "5.8.0",
 )
@@ -293,7 +293,7 @@ Select *Requests* to list every 9-line on the map, newest first, including those
 
 - Select a request to see its 9-line and the casualty cards it lists.
 - *Edit and resend* opens the request with its values filled in. Cards added become evacuation requested; cards taken out go back to active unless another request lists them. If the request changed while you were editing, choose *Reload* or *Send anyway*.
-- *Open in ATAK* opens the request in the built-in 9-line form.
+- *Open in ATAK* opens the request in the built-in 9-line form. Line 2 of that form and of its *Brief* shows the callsign, or the title of the request if no callsign was entered.
 - On the map, the CasualtyKit button in a 9-line marker's radial menu opens that request.
 - Saving a card that has left the scene reminds you of requests that still list it.
 ]

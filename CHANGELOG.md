@@ -1,13 +1,19 @@
 # Changelog
 
-## Unreleased
+## 0.7.4 (2026-12-22)
+
+Works with 0.7.1 to 0.7.3 on the network; stored cards are unchanged.
 
 ### Requests
 
 - ATAK's own 9-line form and its *Brief* show the Line 2 callsign of a request made with
   CasualtyKit. They showed the request title instead, because the title was sent where ATAK reads
   the callsign. The map label is still the title; a request with no callsign still shows the title
-  on Line 2 in ATAK.
+  on Line 2 in ATAK. A request sent by an earlier version shows its callsign once it is sent again.
+
+### Manual
+
+- The Chinese figures that showed old wording, and the *Settings* figure in both languages, are new.
 
 ## 0.7.3 (2026-12-21)
 

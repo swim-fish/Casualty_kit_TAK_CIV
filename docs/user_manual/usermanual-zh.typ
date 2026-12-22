@@ -3,7 +3,7 @@
 
 #show: userguide.with(
    plugin-name: "CasualtyKit",
-   plugin-version: "0.7.3",
+   plugin-version: "0.7.4",
    platform: "ATAK",
    platform-version: "5.8.0",
    lang: "zh",
@@ -295,7 +295,7 @@ TAK 伺服器不會重播裝置離線期間錯過的內容，因此裝置之間�
 
 - 點選一份請求，可以檢視它的 9-Line 與列在其中的傷患卡。
 - *編輯並重送* 會以原有的值開啟請求。新加入的傷患卡變成已請求後送；移出的卡回到現場狀態，除非另一份請求仍列著它。編輯期間請求若有變動，請選擇 *重新載入* 或 *仍要送出*。
-- *在 ATAK 開啟* 以 ATAK 內建的 9-Line 表單開啟請求。
+- *在 ATAK 開啟* 以 ATAK 內建的 9-Line 表單開啟請求。表單與 *Brief* 的第 2 行會顯示呼號；沒有填呼號時，顯示請求的標題。
 - 在地圖上，9-Line 標記環形選單中的 CasualtyKit 按鈕會直接開啟該請求。
 - 儲存一張已離開現場的傷患卡時，會提醒你仍列著它的請求。
 ]
