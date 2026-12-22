@@ -41,7 +41,7 @@
     <string name="draft_kept_memory">已暫存到 ATAK 結束為止：%1$s</string>
     <string name="draft_from">%1$s 的暫存，尚未儲存</string>
     <string name="draft_memory_note">傷患卡資料庫無法開啟，ATAK 結束後這份暫存就會消失。</string>
-    <string name="draft_withdrawn_note">編輯期間，%1$s 已撤回這張卡。這份暫存只能查看或放棄。</string>
+    <string name="draft_withdrawn_note">編輯期間，%1$s 已撤回這張卡。這份暫存只能檢視或放棄。</string>
     <string name="draft_chip">編輯中</string>
     <string name="draft_chip_new">新卡，尚未儲存</string>
     <string name="draft_chip_withdrawn">已撤回，留有暫存</string>
