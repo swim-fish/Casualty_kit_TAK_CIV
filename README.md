@@ -6,7 +6,7 @@ Everything is shared with the team as standard Cursor-on-Target (CoT).
 
 <p align="center"><img src="docs/icons/icon_C.png" width="96" alt="CasualtyKit icon"></p>
 
-> **Status: early test build (v0.7.4).** The plugin targets ATAK 5.5.0 and loads in
+> **Status: early test build (v0.7.5).** The plugin targets ATAK 5.5.0 and loads in
 > ATAK 5.5 and later. Releases are built and signed by the tak.gov pipeline; 0.7.3 was tested on
 > a tablet with the release build of ATAK 5.8.0. The core logic is unit-tested. Device testing
 > so far is brief and informal. This software is unvalidated and is **not a medical device**.
@@ -31,8 +31,8 @@ Everything is shared with the team as standard Cursor-on-Target (CoT).
   Package.
 - **Body diagram**: tap the front or back figure to record where the casualty is injured.
 - **Burns**: a Burns view of the body diagram shades burned regions by depth; each has an area
-  (whole, half, quarter or a percent) and optional depth. A depth brush marks a region, or a
-  whole arm or leg, with one tap, and a region takes the most severe depth marked; the card shows
+  (whole, half or a percent) and optional depth. A depth brush marks a region, or a whole arm or
+  leg, with one tap; a setting can make a tap open a menu instead. A region takes the most severe depth marked; the card shows
   the burned area as % TBSA from adult Lund and Browder values, or a total entered directly.
 - **Tourniquet clock**: time-on for every tourniquet, shown on the list and the card.
 - **Map markers**: each card is a marker with the MIST report in its remarks. With the plugin the
@@ -81,7 +81,7 @@ These two pictures are design previews drawn from the plugin's geometry and colo
 
 | Platform | State |
 |---|---|
-| ATAK (Android) | v0.7.4, this repository |
+| ATAK (Android) | v0.7.5, this repository |
 | WinTAK (Windows) | Planned. Will share the CoT format in [`docs/COT-SPEC.md`](docs/COT-SPEC.md) |
 | iTAK (iOS) | No plugin planned; iTAK users see the markers and MIST text |
 

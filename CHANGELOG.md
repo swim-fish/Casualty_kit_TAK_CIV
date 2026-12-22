@@ -1,5 +1,24 @@
 # Changelog
 
+## 0.7.5 (2026-12-22)
+
+Works with 0.7.1 to 0.7.4 on the network; stored cards are unchanged.
+
+### Burns
+
+- *Marking burns* in the settings (also under ATAK Settings > Tool Preferences > CasualtyKit)
+  chooses how the Burns view starts: *Tap marks the region*, as before, or *Tap opens a menu*,
+  the older way. It stays on the device and is not in shared settings files.
+- *Erase* is now *Menu*: a tap opens the burn menu, where a burn is changed or removed.
+- 1/4 is gone from the taps and the menu: a region goes whole, 1/2, removed. A smaller burn is
+  entered as a percent of the body. A 1/4 burn on a card from an earlier version is still shown.
+- The buttons above the figures are framed as *Marking tools*, with *Depth* and *Area* in front of
+  the rows, and are smaller.
+
+### Card
+
+- ▼ beside the blood type opens a menu of A, B, AB and O, + or -. The field can still be typed in.
+
 ## 0.7.4 (2026-12-22)
 
 Works with 0.7.1 to 0.7.3 on the network; stored cards are unchanged.
