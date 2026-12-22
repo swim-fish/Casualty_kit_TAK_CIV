@@ -2337,8 +2337,8 @@ class Ui {
     private interface ValuePick { void on(String value); }
 
     /**
-     * One item with several values: its name and whether one was chosen, then a button per value
-     * over the whole width, blue for the one the form now holds by choice. {@code states} gets what
+     * One item with several values: its name and whether one was chosen, then a button per value,
+     * side by side where there is room ({@link ChoiceGrid}), blue for the one the form now holds by choice. {@code states} gets what
      * brings the block up to date after the form changed.
      */
     private void conflictBlock(LinearLayout box, String name, final List<String> labels, final List<String> values,
@@ -2350,11 +2350,13 @@ class Ui {
         line.addView(state, chipParams());
         box.addView(line, margins(0, 6, 0, 2));
         final Button[] buttons = new Button[values.size()];
+        ChoiceGrid choices = new ChoiceGrid(ctx, dialogContext(), px(4));
         for (int i = 0; i < buttons.length; i++) {
             final String v = values.get(i);
             buttons[i] = clashButton(labels.get(i), () -> pick.on(v));
-            box.addView(buttons[i], margins(0, 2, 0, 2));
+            choices.addView(buttons[i]);
         }
+        box.addView(choices, margins(0, 2, 0, 2));
         Runnable show = () -> {
             boolean asks = open.yes();
             int colour = asks ? Style.AMBER : Style.GREEN;

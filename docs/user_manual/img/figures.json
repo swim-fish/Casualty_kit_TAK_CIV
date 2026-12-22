@@ -316,14 +316,15 @@
   },
   "12_conflict_1": {
    "build": 1019,
-   "commit": "ab94b40",
+   "commit": "bb2198d",
    "date": "2026-12-22",
    "device": "emulator",
-   "image": "f74f7ac801c82c2a",
+   "image": "472f7c5c15b1e139",
    "texts": {
     "clash_open": "Not chosen",
     "hint_blood": "Blood type",
     "last_edited": "Last edited by %1$s · %2$s",
+    "section_casualty": "CASUALTY",
     "sync_conflict_hint": "Tap the value to keep, or change the field; saving settles it. A field you neither pick nor change stays to confirm.",
     "sync_conflict_title": "To confirm: these fields were changed at the same time",
     "tccc_card": "TCCC CARD  %1$s",
@@ -1046,14 +1047,15 @@
   },
   "flow7-1_conflict_buttons": {
    "build": 1019,
-   "commit": "ab94b40",
+   "commit": "bb2198d",
    "date": "2026-12-22",
    "device": "emulator",
-   "image": "a8448051ec8e7a58",
+   "image": "862378b3dca02575",
    "texts": {
     "clash_open": "Not chosen",
     "hint_blood": "Blood type",
     "last_edited": "Last edited by %1$s · %2$s",
+    "section_casualty": "CASUALTY",
     "sync_conflict_hint": "Tap the value to keep, or change the field; saving settles it. A field you neither pick nor change stays to confirm.",
     "sync_conflict_title": "To confirm: these fields were changed at the same time",
     "tccc_card": "TCCC CARD  %1$s",
@@ -1064,14 +1066,15 @@
   },
   "flow7-2_value_tapped": {
    "build": 1019,
-   "commit": "ab94b40",
+   "commit": "bb2198d",
    "date": "2026-12-22",
    "device": "emulator",
-   "image": "e7c1965d0a2e7aa0",
+   "image": "5b61b8175f54b0c1",
    "texts": {
     "clash_chosen": "Chosen",
     "hint_blood": "Blood type",
     "last_edited": "Last edited by %1$s · %2$s",
+    "section_casualty": "CASUALTY",
     "sync_conflict_hint": "Tap the value to keep, or change the field; saving settles it. A field you neither pick nor change stays to confirm.",
     "sync_conflict_title": "To confirm: these fields were changed at the same time",
     "tccc_card": "TCCC CARD  %1$s",
@@ -1641,10 +1644,10 @@
   },
   "12_conflict_1": {
    "build": 1019,
-   "commit": "ab94b40",
+   "commit": "bb2198d",
    "date": "2026-12-22",
    "device": "emulator",
-   "image": "07b97dee10ec14db",
+   "image": "10e72749ff9e3b8d",
    "texts": {
     "clash_open": "未選擇",
     "hint_blood": "血型",
@@ -2384,10 +2387,10 @@
   },
   "flow7-1_conflict_buttons": {
    "build": 1019,
-   "commit": "ab94b40",
+   "commit": "bb2198d",
    "date": "2026-12-22",
    "device": "emulator",
-   "image": "89cfa404fa7bf8a6",
+   "image": "53d5675342e1670f",
    "texts": {
     "clash_open": "未選擇",
     "hint_blood": "血型",
@@ -2402,10 +2405,10 @@
   },
   "flow7-2_value_tapped": {
    "build": 1019,
-   "commit": "ab94b40",
+   "commit": "bb2198d",
    "date": "2026-12-22",
    "device": "emulator",
-   "image": "45f1a0a740635db8",
+   "image": "93cd2102b3a74281",
    "texts": {
     "clash_chosen": "已選擇",
     "hint_blood": "血型",

@@ -28,8 +28,9 @@ for drafts when this version first opens it.
   marks the card *TO CONFIRM*, as a save without *Reload* does.
 - After *Reload* the card also names what others changed and you did not.
 - Both boxes of values to choose from look the same: a button for each value with who wrote it and when,
-  blue once tapped, and *Not chosen* or *Chosen* beside the field. The fields themselves have an amber
-  frame in the form.
+  blue once tapped, and *Not chosen* or *Chosen* beside the field. In landscape, and on a wide pane
+  in portrait, the buttons are side by side; texts too long for that stay one under another. The
+  fields themselves have an amber frame in the form.
 - Values to confirm show the labels of the screen for sex, transport and mechanism of injury.
 
 ## 0.7.5 (2026-12-22)

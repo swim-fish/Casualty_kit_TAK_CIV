@@ -26,7 +26,7 @@ valid for later versions as long as `python scripts/manual-figure-versions.py` d
 | `09_time_picker` | 0.7 (1011), `69a5146`, 2026-12-20, emulator | 0.7 (1011), `69a5146`, 2026-12-20, emulator |
 | `10_timeline_3` | 0.7 (1011), `69a5146`, 2026-12-20, emulator | 0.7 (1011), `10537f0`, 2026-12-20, emulator |
 | `11_handover_1` | 0.7 (1011), `5d0f040`, 2026-12-20, emulator | 0.7 (1011), `5d0f040`, 2026-12-20, emulator |
-| `12_conflict_1` | 0.7.5 (1019), `ab94b40`, 2026-12-22, emulator | 0.7.5 (1019), `ab94b40`, 2026-12-22, emulator |
+| `12_conflict_1` | 0.7.5 (1019), `bb2198d`, 2026-12-22, emulator | 0.7.5 (1019), `bb2198d`, 2026-12-22, emulator |
 | `13_card_updated_bar` | 0.7.5 (1019), `ab94b40`, 2026-12-22, emulator | 0.7.5 (1019), `ab94b40`, 2026-12-22, emulator |
 | `16_requests_1` | 0.7 (1011), `69a5146`, 2026-12-20, emulator | 0.7 (1011), `10537f0`, 2026-12-20, emulator |
 | `16b_request_menu` | 0.7.2 (1016), `2e29ae4`, 2026-12-21, phone | 0.7.2 (1016), `2e29ae4`, 2026-12-21, phone |
@@ -71,8 +71,8 @@ valid for later versions as long as `python scripts/manual-figure-versions.py` d
 | `flow5-6_corrected_row_after_save` | 0.7 (1011), `69a5146`, 2026-12-20, emulator | 0.7.4 (1018), `f57f823`, 2026-12-22, emulator |
 | `flow6-1_settings_share` | 0.7 (1011), `69a5146`, 2026-12-20, emulator | 0.7.4 (1018), `f57f823`, 2026-12-22, emulator |
 | `flow6-2_export_dialog` | 0.7 (1011), `69a5146`, 2026-12-20, emulator | 0.7 (1011), `10537f0`, 2026-12-20, emulator |
-| `flow7-1_conflict_buttons` | 0.7.5 (1019), `ab94b40`, 2026-12-22, emulator | 0.7.5 (1019), `ab94b40`, 2026-12-22, emulator |
-| `flow7-2_value_tapped` | 0.7.5 (1019), `ab94b40`, 2026-12-22, emulator | 0.7.5 (1019), `ab94b40`, 2026-12-22, emulator |
+| `flow7-1_conflict_buttons` | 0.7.5 (1019), `bb2198d`, 2026-12-22, emulator | 0.7.5 (1019), `bb2198d`, 2026-12-22, emulator |
+| `flow7-2_value_tapped` | 0.7.5 (1019), `bb2198d`, 2026-12-22, emulator | 0.7.5 (1019), `bb2198d`, 2026-12-22, emulator |
 | `flow7-4_list_resolved` | 0.7 (1011), `69a5146`, 2026-12-20, emulator | 0.7 (1011), `69a5146`, 2026-12-20, emulator |
 | `tab1_half_pane` | 0.7 (1012), `55e9128`, 2026-12-20, tablet | 0.7 (1012), `55e9128`, 2026-12-20, tablet |
 | `tab2_full_list` | 0.7 (1012), `55e9128`, 2026-12-20, tablet | 0.7 (1012), `55e9128`, 2026-12-20, tablet |

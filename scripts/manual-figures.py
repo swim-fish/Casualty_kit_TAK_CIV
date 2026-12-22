@@ -183,8 +183,8 @@ UI = {
     "12_conflict_1": [
         ("m", 1, r"To confirm: .*|待確認：.*", "L"),
         ("m", 2, r"Blood type|血型", "L", 0),
-        ("m", 3, r"MEDIC-2.*A-", "R"),
-        ("m", 4, r"MEDIC-3.*B-", "R"),
+        ("m", 3, r"MEDIC-3.*B-", "R"),
+        ("m", 4, r"MEDIC-2.*A-", "R"),
     ],
     "13_card_updated_bar": [
         ("m", 1, r"This card was updated\.|這張卡有新的更新。", "L"),
