@@ -18,6 +18,7 @@ import org.junit.runner.RunWith;
 import io.github.vipersq.casualtykit.core.Casualty;
 import io.github.vipersq.casualtykit.core.Tccc;
 import io.github.vipersq.casualtykit.core.crdt.Card;
+import io.github.vipersq.casualtykit.core.crdt.CardBridge;
 import io.github.vipersq.casualtykit.core.store.Draft;
 
 /** Edits not saved yet: kept without a tap on save, taken up again, saved, given up. */
@@ -108,6 +109,7 @@ public class DraftFlowTest {
             final String saved = uid;
             InAtak.waitFor("the card", 10, () -> Live.card(saved) != null);
             assertEquals("TEST NEW CARD", Live.casualty(uid).name);
+            assertTrue("says its nationality, which is a default here", Live.card(uid).has(CardBridge.NATIONALITY));
             assertNull(Live.draft(uid));
         } finally {
             Live.forget(uid);

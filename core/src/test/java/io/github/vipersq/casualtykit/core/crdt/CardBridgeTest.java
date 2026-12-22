@@ -88,6 +88,32 @@ class CardBridgeTest {
         }
     }
 
+    @Test void aNewCardCarriesTheDefaultNationalityItWasMadeWith() {
+        try {
+            for (int mine = 0; mine < Nationalities.CHOICES.size(); mine++) {
+                Nationalities.setMissing(mine);
+                Card empty = new Card("CASKIT-NAT-NEW"), card = empty.copy();
+                Casualty c = CardBridge.project(empty);
+                c.name = "NEW";
+                CardBridge.applyEdit(card, empty, c, A, "A", T);
+                assertTrue(card.has(CardBridge.NATIONALITY));
+                // Another device, with another default, shows what the maker of the card saw.
+                Nationalities.setMissing((mine + 1) % Nationalities.CHOICES.size());
+                Casualty there = CardBridge.project(CardCot.fromCot(CardCot.toCot(card, T, STALE)));
+                assertEquals(c.nationality, there.nationality);
+                assertEquals(c.country, there.country);
+                // Saving it there unchanged writes no nationality over it.
+                Card saved = card.copy();
+                CardBridge.applyEdit(saved, card, there, B, "B", T + 1000);
+                assertEquals(card.fieldValues(CardBridge.NATIONALITY), saved.fieldValues(CardBridge.NATIONALITY));
+                assertEquals(1, saved.written(CardBridge.NATIONALITY).size());
+                assertEquals(A, saved.written(CardBridge.NATIONALITY).get(0).dot.device);
+            }
+        } finally {
+            Nationalities.setMissing(Nationalities.plain(Tccc.Nationality.US_MILITARY));
+        }
+    }
+
     @Test void theLastEditIsTheNewestDeviceRecord() {
         Card card = new Card("CASKIT-EDIT");
         card.set(A, T, CardBridge.NAME, "X");

@@ -315,6 +315,9 @@ public final class CardBridge {
             }
         }
         Map<String, String> fb = fieldsOf(before), fa = fieldsOf(after);
+        // A new card says its nationality even when it is this device's default, which another
+        // device need not share. On a card that exists, showing the default writes nothing.
+        if (seen.equals(new Card(seen.uid))) fb.remove(NATIONALITY);
         List<String> unsettled = seen.conflictingFields();
         java.util.Set<String> written = new java.util.HashSet<>();
         for (Map.Entry<String, String> f : fa.entrySet())

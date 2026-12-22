@@ -33,6 +33,12 @@ for drafts when this version first opens it.
   fields themselves have an amber frame in the form.
 - Values to confirm show the labels of the screen for sex, transport and mechanism of injury.
 
+### Nationality of new cards
+
+- A new card saved with this device's default nationality now carries it. Before, it carried none, and
+  every device showed its own default instead, also on line 8 of a 9-line. Cards already saved without
+  one stay as they are until a nationality is chosen on them that differs from the one shown.
+
 ### Memory and stability
 
 - The DD1380 form images, about 30 MB, are given back once the export dialog is closed and the file is
