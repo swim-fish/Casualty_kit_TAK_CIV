@@ -3,6 +3,8 @@ group = 'io.github.vipersq.casualtykit'
 version = '0.1.0'
 java { sourceCompatibility = JavaVersion.VERSION_1_8; targetCompatibility = JavaVersion.VERSION_1_8 }
 repositories { mavenCentral() }
+// FullCard, which the tests that run in ATAK use too.
+sourceSets { test { java { srcDir '../app/src/androidTest/java'; exclude '**/casualtykit/atak/**' } } }
 dependencies {
     testImplementation platform('org.junit:junit-bom:5.10.2')
     testImplementation 'org.junit.jupiter:junit-jupiter'

@@ -57,20 +57,13 @@ public class Dd1380DialogTest {
 
     @Test public void pdfLetterEnglish() throws Exception { export(Format.PDF, false, "en"); }
     @Test public void pdfA4Chinese() throws Exception { export(Format.PDF, true, "zh-TW"); }
+    @Test public void pdfA4English() throws Exception { export(Format.PDF, true, "en"); }
+    @Test public void pdfLetterChinese() throws Exception { export(Format.PDF, false, "zh-TW"); }
     @Test public void png() throws Exception { export(Format.PNG, false, "zh-TW"); }
     @Test public void jpeg() throws Exception { export(Format.JPEG, false, "en"); }
 
     private void export(Format fmt, boolean onA4, String language) throws Exception {
-        Live.tap(R.string.dd1380_export);
-        InAtak.waitFor("the export dialog", 10, () -> {
-            if (Live.shows(Live.is(InAtak.texts(R.string.dd1380_notice)))) Live.tap(R.string.ok);
-            return Live.shows(Live.is(InAtak.texts(R.string.dd1380_do)));
-        });
-        radio(fmt == Format.PDF ? "PDF" : fmt == Format.PNG ? "PNG" : "JPEG");
-        radio(onA4 ? "A4" : "Letter");
-        radio(InAtak.texts(language.equals("en") ? R.string.dd1380_lang_en : R.string.dd1380_lang_zh));
-        radio(InAtak.texts(R.string.dd1380_save));
-        Live.type(R.string.dd1380_last4_hint, "1234");
+        fill(fmt, onA4, language, R.string.dd1380_save);
         // The form gives the minute it was made, and the files are compared with ones made right after.
         long intoMinute = System.currentTimeMillis() % 60000;
         if (intoMinute > 35000) Thread.sleep(60000 - intoMinute);
@@ -94,9 +87,27 @@ public class Dd1380DialogTest {
         assertEquals("the card is not changed", "OLD-UNIT", Live.casualty(UID).unit);
     }
 
+    /** Opens the export dialog of the card on screen and makes these choices in it. */
+    static void fill(Format fmt, boolean onA4, String language, int action) throws Exception {
+        open();
+        radio(fmt == Format.PDF ? "PDF" : fmt == Format.PNG ? "PNG" : "JPEG");
+        radio(onA4 ? "A4" : "Letter");
+        radio(InAtak.texts(language.equals("en") ? R.string.dd1380_lang_en : R.string.dd1380_lang_zh));
+        radio(InAtak.texts(action));
+        Live.type(R.string.dd1380_last4_hint, "1234");
+    }
+
+    static void open() throws Exception {
+        Live.tap(R.string.dd1380_export);
+        InAtak.waitFor("the export dialog", 10, () -> {
+            if (Live.shows(Live.is(InAtak.texts(R.string.dd1380_notice)))) Live.tap(R.string.ok);
+            return Live.shows(Live.is(InAtak.texts(R.string.dd1380_do)));
+        });
+    }
+
     private static void radio(String... label) throws Exception { Live.tap(RadioButton.class, Live.is(label), label[0]); }
 
-    private static List<Bitmap> pages(List<File> files, Format fmt, boolean onA4) throws Exception {
+    static List<Bitmap> pages(List<File> files, Format fmt, boolean onA4) throws Exception {
         List<Bitmap> out = new ArrayList<>();
         if (fmt != Format.PDF) {
             for (File f : files) {

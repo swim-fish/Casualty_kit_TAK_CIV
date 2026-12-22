@@ -7,11 +7,14 @@ import static org.junit.Assert.assertTrue;
 import android.content.Context;
 import android.content.Intent;
 import android.provider.Settings;
+import android.view.MotionEvent;
 import android.view.View;
 import android.view.ViewGroup;
+import android.view.accessibility.AccessibilityEvent;
 import android.widget.Button;
 import android.widget.EditText;
 import android.widget.ListView;
+import android.widget.NumberPicker;
 import android.widget.TextView;
 
 import com.atak.plugins.impl.AtakPluginRegistry;
@@ -26,9 +29,12 @@ import com.atakmap.coremap.cot.event.CotEvent;
 import java.lang.reflect.Field;
 import java.lang.reflect.Method;
 import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.Collections;
 import java.util.List;
 import java.util.Map;
 
+import io.github.vipersq.casualtykit.core.BodyMap;
 import io.github.vipersq.casualtykit.core.Casualty;
 import io.github.vipersq.casualtykit.core.CotCodec;
 import io.github.vipersq.casualtykit.core.NineLine;
@@ -55,6 +61,9 @@ final class Live {
 
     // ------------------------------------------------------------------ before and after a test
 
+    /** Of the card a test makes with the form of a new casualty. */
+    static final String NEW_ROSTER = "TSTNEW1", NEW_NAME = "TEST, NEW";
+
     static void begin() throws Exception {
         InAtak.start();
         Context atak = InAtak.instrumentation().getTargetContext();
@@ -64,6 +73,7 @@ final class Live {
                 Settings.Global.getInt(atak.getContentResolver(), Settings.Global.AIRPLANE_MODE_ON, 0));
         InAtak.waitFor("the stored cards", 60, () -> (Boolean) call(repo(), "loaded"));
         end();
+        listen();
     }
 
     /** Closes what is open and removes what the tests made; the other cards on the device stay. */
@@ -77,6 +87,9 @@ final class Live {
                 if (uid.startsWith(PREFIX)) call(repo, "dropDraft", uid);
             }
             call(repo, "deletePrefix", PREFIX);
+            // A card made on the screen has a uid of its own; one is left when a run is cut short.
+            for (Object c : new ArrayList<>((List<?>) call(get(repo, "store"), "sorted")))
+                if (NEW_ROSTER.equals(get(c, "rosterId")) && NEW_NAME.equals(get(c, "name"))) call(repo, "delete", get(c, "uid"));
             for (MapItem mi : requestMarkers()) if (mi.getTitle() != null && mi.getTitle().startsWith(TITLE)) mi.removeFromGroup();
             return null;
         });
@@ -178,6 +191,9 @@ final class Live {
         final Object repo = repo();
         InAtak.onUi(() -> { call(repo, "dropDraft", uid); call(repo, "delete", uid); return null; });
     }
+
+    /** The uid of the card on the form that is open, saved or not. */
+    static String openUid() throws Exception { return (String) get(get(get(get(plugin(), "ui"), "editing"), "c"), "uid"); }
 
     // ------------------------------------------------------------------ other devices
 
@@ -340,6 +356,14 @@ final class Live {
         InAtak.instrumentation().waitForIdleSync();
     }
 
+    /** Shows the last rows of the plugin's list. On the UI thread. */
+    static void toTheEnd() throws Exception {
+        for (View w : InAtak.windows()) {
+            ListView l = list(w);
+            if (l != null && l.getCount() > 0) l.setSelection(l.getCount() - 1);
+        }
+    }
+
     private static ListView list(View v) {
         if (v.getVisibility() != View.VISIBLE) return null;
         if (v instanceof ListView) return (ListView) v;
@@ -373,6 +397,18 @@ final class Live {
 
     /** Takes one of the texts of the list dialog on show. */
     static void pick(final String... item) throws Exception {
+        // A long list has only the rows that fit; the others are brought in first.
+        InAtak.waitFor("in a list: " + item[0], 15, () -> InAtak.onUi(() -> {
+            for (View w : InAtak.windows()) {
+                ListView l = list(w);
+                for (int i = 0; l != null && l.getAdapter() != null && i < l.getCount(); i++)
+                    if (Arrays.asList(item).contains(String.valueOf(l.getItemAtPosition(i)))) {
+                        if (i < l.getFirstVisiblePosition() || i > l.getLastVisiblePosition()) l.setSelection(i);
+                        return true;
+                    }
+            }
+            return false;
+        }));
         tap(TextView.class, v -> is(item).ok(v) && v.getParent() instanceof ListView, item[0]);
     }
 
@@ -402,4 +438,141 @@ final class Live {
 
     /** A button of the pane or of a dialog that holds {@code text}, such as a value of a conflict. */
     static void choose(String text) throws Exception { tap(Button.class, has(text), text); }
+
+    /** The form of a new casualty, from the list. Its uid does not have the prefix: give it to {@link #forget}. */
+    static String newForm() throws Exception {
+        closePane();
+        open("");
+        tap(R.string.add_at_map_centre);
+        waitText(InAtak.texts(R.string.new_casualty));
+        return openUid();
+    }
+
+    /** A picker's button shows this choice. */
+    static void waitPicked(int label, String[] item) throws Exception {
+        String[] l = InAtak.texts(label);
+        waitText(InAtak.texts(R.string.picker_value, l[0], item[0])[0], InAtak.texts(R.string.picker_value, l[1], item[1])[1]);
+    }
+
+    /** A text of the plugin whose values are texts of it too, each in its own language. */
+    static String[] both(int id, String[]... values) throws Exception {
+        Object[] en = new Object[values.length], zh = new Object[values.length];
+        for (int i = 0; i < values.length; i++) { en[i] = values[i][0]; zh[i] = values[i][1]; }
+        return new String[] { InAtak.texts(id, en)[0], InAtak.texts(id, zh)[1] };
+    }
+
+    static String[] same(Object value) { return new String[] { String.valueOf(value), String.valueOf(value) }; }
+
+    // ------------------------------------------------------------------ the body diagram
+
+    /** Shows only burns on the diagram. In Chinese a mechanism's check box has the same name as this button. */
+    static void burnsOnly() throws Exception {
+        final String[] t = InAtak.texts(R.string.mode_burns);
+        tap(Button.class, v -> is(t).ok(v) && !(v instanceof android.widget.CompoundButton), t[0]);
+    }
+
+    /**
+     * A tap on the middle of a region of the diagram, or a long press there. It goes in at the top
+     * of the window, as a finger's does: the screens keep the edits when a touch has passed through.
+     */
+    static void touch(final String view, final String region, boolean hold) throws Exception {
+        final View[] window = new View[1];
+        final float[] at = new float[2];
+        InAtak.onUi(() -> {
+            View body = null;
+            for (View w : InAtak.windows()) if (body == null) { body = named(w, BodyMapView.class.getName()); window[0] = w; }
+            assertNotNull("the body diagram is on screen", body);
+            BodyMap.Region r = null;
+            for (BodyMap.Region x : BodyMap.regions(view)) if (x.name.equals(region)) r = x;
+            assertNotNull(region, r);
+            float s = (Float) call(body, "scale");
+            assertTrue("the diagram is laid out", s > 0);
+            at[0] = (Float) call(body, "originX", BodyMap.BACK.equals(view) ? 1 : 0) + r.centre()[0] * s;
+            at[1] = (Float) call(body, "originY") + r.centre()[1] * s;
+            int x = Math.round(at[0]), y = Math.round(at[1]);
+            body.requestRectangleOnScreen(new android.graphics.Rect(x - 40, y - 80, x + 40, y + 80), true);
+            return null;
+        });
+        InAtak.instrumentation().waitForIdleSync();
+        final long now = InAtak.onUi(() -> {
+            View body = named(window[0], BodyMapView.class.getName());
+            int[] b = new int[2], w = new int[2];
+            body.getLocationOnScreen(b);
+            window[0].getLocationOnScreen(w);
+            at[0] += b[0] - w[0];
+            at[1] += b[1] - w[1];
+            long t = android.os.SystemClock.uptimeMillis();
+            window[0].dispatchTouchEvent(MotionEvent.obtain(t, t, MotionEvent.ACTION_DOWN, at[0], at[1], 0));
+            return t;
+        });
+        if (hold) Thread.sleep(android.view.ViewConfiguration.getLongPressTimeout() + 400);
+        InAtak.onUi(() -> window[0].dispatchTouchEvent(MotionEvent.obtain(now, android.os.SystemClock.uptimeMillis(), MotionEvent.ACTION_UP, at[0], at[1], 0)));
+        InAtak.instrumentation().waitForIdleSync();
+    }
+
+    private static View named(View v, String type) {
+        if (v.getVisibility() != View.VISIBLE) return null;
+        if (v.getClass().getName().equals(type)) return v;
+        for (int i = 0; v instanceof ViewGroup && i < ((ViewGroup) v).getChildCount(); i++) {
+            View found = named(((ViewGroup) v).getChildAt(i), type);
+            if (found != null) return found;
+        }
+        return null;
+    }
+
+    // ------------------------------------------------------------------ the time dialog
+
+    /** Steps the day (0), hour (1) or minute (2) wheel of the time dialog as its arrows do, and gives its new value. */
+    static int step(final int wheel, final boolean up) throws Exception {
+        final NumberPicker p = InAtak.onUi(() -> {
+            List<NumberPicker> all = new ArrayList<>();
+            wheels(InAtak.windows().get(0), all);
+            assertEquals("the wheels of the time dialog", 3, all.size());
+            return all.get(wheel);
+        });
+        final int was = InAtak.onUi(p::getValue);
+        // The ids NumberPicker gives its increment and decrement buttons.
+        InAtak.onUi(() -> p.getAccessibilityNodeProvider().performAction(up ? 1 : 3, android.view.accessibility.AccessibilityNodeInfo.ACTION_CLICK, null));
+        InAtak.waitFor("the wheel turned", 5, () -> InAtak.onUi(p::getValue) != was);
+        Thread.sleep(400);
+        return InAtak.onUi(p::getValue);
+    }
+
+    private static void wheels(View v, List<NumberPicker> out) {
+        if (v instanceof NumberPicker) { out.add((NumberPicker) v); return; }
+        for (int i = 0; v instanceof ViewGroup && i < ((ViewGroup) v).getChildCount(); i++) wheels(((ViewGroup) v).getChildAt(i), out);
+    }
+
+    /** The OK button of the dialog on top can be pressed. */
+    static boolean canConfirm() throws Exception {
+        return InAtak.onUi(() -> InAtak.windows().get(0).findViewById(android.R.id.button1).isEnabled());
+    }
+
+    // ------------------------------------------------------------------ short messages
+
+    /** Toasts are drawn by the system, so they are heard as an accessibility service hears them. */
+    private static final List<String> SAID = Collections.synchronizedList(new ArrayList<String>());
+
+    private static void listen() {
+        SAID.clear();
+        InAtak.instrumentation().getUiAutomation().setOnAccessibilityEventListener(e -> {
+            if (e.getEventType() == AccessibilityEvent.TYPE_NOTIFICATION_STATE_CHANGED)
+                for (CharSequence t : e.getText()) SAID.add(String.valueOf(t));
+        });
+    }
+
+    /** Waits for a toast with one of these texts; several wait for each other, so this can take a while. */
+    static void said(final String... texts) throws Exception {
+        try {
+            InAtak.waitFor("the message: " + texts[0], 25, () -> {
+                for (String s : new ArrayList<>(SAID)) for (String t : texts) if (s.contains(t)) return true;
+                return false;
+            });
+        } catch (AssertionError e) {
+            throw new AssertionError(e.getMessage() + "; heard " + SAID, e);
+        }
+        SAID.clear();
+    }
+
+    static void said(int id) throws Exception { said(InAtak.texts(id)); }
 }

@@ -2,7 +2,7 @@
 
 - **適用版本**：`v0.7.2` 以上（ATAK-CIV `5.5+`／`5.8` SDK）
 - **撰寫日期**：2026-12-22
-- **狀態**：Phase 1–3 已完成（2026-12-22），結果與差異見[第五節](#五執行結果2026-12-22)
+- **狀態**：Phase 1–4 已完成（2026-12-22），結果與差異見[第五節](#五執行結果2026-12-22)
 - **關聯文件**：
   - [comm-test-plan.md](comm-test-plan.md)（多裝置同步與離線補齊測試計畫）
   - [large-data-test-plan.md](large-data-test-plan.md)（大量卡片效能與記憶體測試計畫）
@@ -28,9 +28,9 @@
 
 | 層級 | 位置／工具 | 執行環境 | 執行時間 | 負責驗證項目 |
 | --- | --- | --- | --- | --- |
-| **Layer 1：純邏輯測試** | `core/src/test/`（JUnit 5） | 本機 JVM／GitHub Actions | < 10 秒 | CRDT 合併、草稿、Rebase、CardCache、Summary、Migration、DD1380 排版與 PdfText、SettingsFile、SendLog。 |
+| **Layer 1：純邏輯測試** | `core/src/test/`（JUnit 5） | 本機 JVM／GitHub Actions | < 10 秒 | CRDT 合併、草稿、Rebase、CardCache、Summary、Migration、DD1380 排版與 PdfText、SettingsFile、SendLog、臨床判定基準表（`ClinicalRulesTest`）。 |
 | **Layer 2a：App 本機單元測試** | `app/src/test/`（JUnit 4） | 本機 JVM（無須模擬器） | < 10 秒 | 多語系資源一致性（key／佔位符／陣列長度／plurals）、不依賴 `MapView` 的輔助方法（檔名產生、鍵值計算、邊界值）。 |
-| **Layer 2b：Android 儀器測試** | `app/src/androidTest/`（`gradle/instrumented-tests.gradle`） | 本機模擬器（`typesafe-atak-api36`、`supply-tablet`） | 3–5 分鐘 | `SqliteCardStorage`（建表、v1→v3 升級、`auto_vacuum = INCREMENTAL` + `VACUUM`）、`Dd1380Export`（`PdfDocument`／`Bitmap` 輸出與 `hold()`／`release()` 回收）、外掛套件 `onStart`／`onStop` 煙霧測試；暫存、衝突合併、DD1380 匯出與 9-Line 的完整流程。 |
+| **Layer 2b：Android 儀器測試** | `app/src/androidTest/`（`gradle/instrumented-tests.gradle`） | 本機模擬器（`typesafe-atak-api36`、`supply-tablet`） | 10–12 分鐘 | `SqliteCardStorage`（建表、v1→v3 升級、`auto_vacuum = INCREMENTAL` + `VACUUM`）、`Dd1380Export`（`PdfDocument`／`Bitmap` 輸出與 `hold()`／`release()` 回收）、外掛套件 `onStart`／`onStop` 煙霧測試；暫存、衝突合併、DD1380 匯出與 9-Line 的完整流程；所有表單欄位、燒燙傷、臨床判定、訊息與分享（Phase 4）。 |
 | **Layer 3：ADB／E2E 回歸** | `scripts/`、`tools/sync-e2e/` | 模擬器／實體機／本機 TAK Server | 1–10 分鐘 | 發版前單機煙霧測試（`scripts/smoke_test.py`）、DD1380 PDF 斷行檢查（`e2e_dd1380_notes.py`）、手冊截圖回歸（`ui_screenshots.py`）、雙機同步（`comm-test-plan.md`）、萬筆卡片壓測（`large-data-test-plan.md`）。 |
 
 ---
@@ -130,6 +130,43 @@
 
 ---
 
+### Phase 4：所有欄位、臨床判定、訊息與分享
+
+**目標**：表單上的每個欄位都經過輸入、儲存、讀回與輸出；臨床判定有一份可供改版比對的基準。
+
+1. **臨床判定基準（`core`，`ClinicalRulesTest.java`）**
+
+   規則寫成檔案開頭的表格。**修改臨床判定時，先改表格，再改程式**；沒有改表格卻測試失敗，代表有判定被意外改變。
+
+   | 項目 | 目前的判定 | 邊界與異常值 |
+   | --- | --- | --- |
+   | 心率 | 低於 50 或高於 120 警示 | 0–300 每個值；49／50、120／121 |
+   | 收縮壓 | 低於 90 警示 | 0–300 每個值；89／90 |
+   | 舒張壓、疼痛 | 不警示 | 0–250、0–10 每個值 |
+   | 呼吸 | 低於 10 或高於 30 警示 | 0–99 每個值；9／10、30／31 |
+   | SpO2 | 低於 90 警示 | 0–100 每個值；89／90 |
+   | AVPU | P、U 警示 | 四級與未評估 |
+   | 重複警示 | 恢復後再次異常才再警示 | 剛跨過門檻、回到門檻、該次未量測 |
+   | 後送優先順序 | A–E 的代號、DD1380 後送勾選、清單順序 | 五級全部 |
+   | 狀態 | 在現場、已離開、死亡 | 六種狀態 × 五級 × 傷患類型 × 國籍的 9-Line 計數 |
+   | 燒燙傷面積 | 淺層不計入；直接輸入值優先；上限 100% | 各部位上限 ±0.01、合計 100%；−0.01、0、99.99、100、100.01、150 |
+   | 燒燙傷深度 | 筆刷只會加深，不會變淺 | 四種深度 × 四種筆刷 |
+
+   異常值另外包含：未量測、負數、超出整數範圍、小數與非數字的文字。這些門檻是程式的現值，`VitalsAlerts` 註明使用前須由單位醫療主管確認；測試只確認判定沒有意外改變，不代表門檻在醫學上正確。
+2. **DD1380 所有欄位（`core`，`Dd1380EveryFieldTest.java`）**
+   - `FullCard` 是每個欄位都有值的卡片；新增欄位或處置代碼而沒有補上時，測試會失敗。
+   - 每個勾選都落在自己的格子內（英文、中文）。
+3. **畫面操作（`app/src/androidTest`，6 支）**
+   - **`CardFieldsTest`**：新卡填入所有欄位後儲存、比對資料庫、重新開啟比對畫面；所有處置；收到的完整卡片直接儲存不會改變內容；所有欄位可清空。
+   - **`BurnFlowTest`**：四種深度、1/2、移除、加深、整肢、選單、長按、直接輸入面積。
+   - **`ClinicalFlowTest`**：優先順序、狀態、AVPU、門檻上與超過一格的生命徵象、其他裝置傳來的警示、時間不可晚於現在、時間更正、交接。
+   - **`MessagesTest`**：欄位範圍外的值、LAST 4、未選傷患、未儲存的新卡、仍列在申請中、申請已不存在、未選定衝突、重複名稱、無效的設定檔。
+   - **`NineLineFieldsTest`**：所有欄位送出、讀回、再編輯、清空；所有第 6、7 行選項。
+   - **`Dd1380ShareTest`**：分享、送出、開啟與設定頁的預設值。攔截送往其他 App 的要求，不會真的送出。
+4. **DD1380 檔案內容**：`Dd1380ExportAndroidTest` 以完整卡片產生 Letter／A4 × 英文／中文的 PDF，讀回文字並檢查每個值與每個勾選；PNG、JPEG 檢查兩面的每個勾選。
+
+---
+
 ## 四、發版前檢查清單（Release Gate）
 
 每次準備發布新版本或 TPP source zip 前，依序執行以下檢查：
@@ -142,7 +179,7 @@
 | 4. TPP 排除檢查 | `python scripts/check-tpp-exclusions.py` | 通過 |
 | 5. 中文用語檢查 | `zhtw-mcp lint`（`usermanual-zh.typ`、`values-zh-rTW/strings.xml`） | 無實質錯譯或簡中用語 |
 | 6. 模擬器煙霧測試 | `python scripts/smoke_test.py` | 兩種尺寸皆通過（退出碼 `0`） |
-| 7. 儀器測試 | `:app:connectedCivDebugAndroidTest`（調整儲存、暫存、合併、匯出、9-Line 或啟停流程時，見 Phase 3） | 兩種尺寸皆通過 |
+| 7. 儀器測試 | `:app:connectedCivDebugAndroidTest`（調整儲存、暫存、合併、表單欄位、臨床判定、匯出、9-Line 或啟停流程時，見 Phase 3、4） | 兩種尺寸皆通過 |
 | 8. DD1380 PDF 斷行 | `python scripts/e2e_dd1380_notes.py`（調整排版或字型時） | 全部案例通過 |
 | 9. 雙機同步回歸 | 依 [comm-test-plan.md](comm-test-plan.md)（調整 CRDT／同步時） | `__casualtykit_crdt` 位元組一致 |
 
@@ -150,14 +187,14 @@
 
 ## 五、執行結果（2026-12-22）
 
-以 `6d4c288` 加上本次修改的 Debug 版執行，兩台模擬器皆為 Android 16、ATAK 5.8.0.12。未在實體手機或平板執行。
+Phase 1–3 以 `6d4c288`、Phase 4 以 `3d9dba2` 加上各次修改的 Debug 版執行，兩台模擬器皆為 Android 16、ATAK 5.8.0.12。未在實體手機或平板執行。
 
 | 項目 | 結果 |
 | --- | --- |
-| Core 單元測試 | 231 項通過 |
+| Core 單元測試 | 255 項通過 |
 | App 本機單元測試 | 15 項通過 |
-| 儀器測試，手機模擬器 | 29 項通過（底層模組 8、完整流程 21） |
-| 儀器測試，平板模擬器 | 29 項通過 |
+| 儀器測試，手機模擬器 | 71 項通過（69 項一次執行，之後新增的 2 項另外執行） |
+| 儀器測試，平板模擬器 | 71 項通過（一次執行） |
 | 煙霧測試，手機模擬器 | 通過；Bitmap 19.8 → 51.0（對話框開啟時）→ 20.2 MB；既有 21 張卡不變 |
 | 煙霧測試，平板模擬器 | 通過；無殘留測試卡 |
 | Android Lint | 0 Errors |
@@ -182,6 +219,20 @@
 
 其餘 7 項流程測試未逐一以改壞程式的方式確認。
 
+Phase 4 改壞 26 處，25 處被抓到：
+
+- **臨床判定 10 處全部抓到**：心率上下限、收縮壓、呼吸、SpO2 的門檻各差 1；AVPU 的 P；淺層燒燙傷計入面積；大腿的面積；後送勾選；9-Line 計入已離開現場的傷患。
+- **畫面與輸出 16 處抓到 15 處**：過敏、AVPU、處置細節、第 9 行 NBC 沒有記錄；警示、交接單位、LAST 4、重複名稱、無效生命徵象、待確認衝突沒有提示；可選未來時間；筆刷使深度變淺；A4 未置中；分享的檔案類型；送出時漏掉背面。
+- **沒有抓到的 1 處**：拿掉輸入畫面的 100% 面積上限。儲存與計算時還有同樣的上限，結果不變。
+
+Phase 4 其餘測試未逐一以改壞程式的方式確認。
+
+### 已知問題（尚未修正）
+
+- 收到的卡片若燒燙傷面積是 `NaN` 或無限大，計算會失敗，該卡不會被接收。CasualtyKit 自己不會寫出這種值。
+- 一組生命徵象中，超出範圍的值不會記錄，也沒有提示；只有全部無效時才提示。
+- 只輸入舒張壓時，會被當成沒有有效值。
+
 ### 測試找到的問題（已修正）
 
 **資料庫空間回收過慢。** `SqliteCardStorage.compactIfWorth()` 分段收回空間時，每次只收回 1 頁而不是 256 頁：`PRAGMA incremental_vacuum(N)` 每走一步只放一頁，而 `execute()` 只走一步。收回 12 MB 在模擬器上要 53 秒的背景寫入；改為查詢並讀到底後，整項測試不到 1 秒。0.7.2 與 0.7.3 都有這個問題；資料不受影響，只有大量刪除卡片後才會發生。
@@ -199,4 +250,7 @@
 ### 執行時的注意事項
 
 - 一次只跑一台模擬器。兩台同時執行又跑核心測試時，ATAK 曾因等待軟體繪圖而出現「沒有回應」，單獨重跑即通過。
+- 手機模擬器曾因 Android 的定位元件停止回應而重新啟動，與外掛套件無關；重跑即可。
+- 模擬器的 Gboard 記憶體不足時會反覆閃退。可在測試期間停用，但結束後除了重新啟用，還要用 `ime set` 選回，否則預設鍵盤會變成語音輸入。
+- 測試被中斷時，以畫面建立的新卡（`TSTNEW1`）會留在裝置上；下次執行任何流程測試時會自動移除。
 - ATAK 執行中更換或移除外掛套件，會把它記為停用。煙霧測試與儀器測試都會先停止 ATAK 再安裝。
