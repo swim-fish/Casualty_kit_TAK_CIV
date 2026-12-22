@@ -52,7 +52,29 @@ final class DebugCommands extends BroadcastReceiver {
     private final Map<String, Casualty> heldCopy = new HashMap<>();
     private final Map<String, Card> heldSeen = new HashMap<>();
 
-    DebugCommands(Repo repo) { this.repo = repo; }
+    /** Further debug ops kept in {@code app/build-types/debug}, so that no other build has them. */
+    interface Extra {
+        void register();
+        void unregister();
+        /** Handles the op, or returns false when it is not one of its own. */
+        boolean handle(String op, Intent i) throws Exception;
+    }
+
+    /** Null where the build has no extra ops. */
+    private final Extra extra;
+
+    DebugCommands(Repo repo) { this.repo = repo; this.extra = loadExtra(repo); }
+
+    /** Found by name: this source set also builds without the class. */
+    private static Extra loadExtra(Repo repo) {
+        try {
+            return (Extra) Class.forName(DebugCommands.class.getPackage().getName() + ".AttachmentProbe")
+                    .getDeclaredConstructor(Repo.class).newInstance(repo);
+        } catch (Exception e) {
+            Log.i(TAG, "no extra debug ops");
+            return null;
+        }
+    }
 
     /**
      * Only a sender holding this permission is heard. adb's shell holds it; ordinary apps cannot get
@@ -67,17 +89,20 @@ final class DebugCommands extends BroadcastReceiver {
         IntentFilter f = new IntentFilter(ACTION);
         if (Build.VERSION.SDK_INT >= 33) ctx.registerReceiver(this, f, SENDER_PERMISSION, null, Context.RECEIVER_EXPORTED);
         else ctx.registerReceiver(this, f, SENDER_PERMISSION, null);
+        if (extra != null) extra.register();
     }
 
     void unregister() {
         heldCopy.clear();
         heldSeen.clear();
+        if (extra != null) extra.unregister();
         try { MapView.getMapView().getContext().unregisterReceiver(this); } catch (Exception ignored) { }
     }
 
     @Override public void onReceive(Context context, Intent i) {
         try {
             String op = i.getStringExtra("op"), uid = i.getStringExtra("uid");
+            if (op != null && extra != null && extra.handle(op, i)) return;
             // "uid" here is a prefix: only casualties whose uid starts with it are converted.
             if ("convert".equals(op)) { Log.i(TAG, "old format before=" + repo.oldFormatCount() + " converted=" + repo.convertOldFormat(uid == null ? "" : uid)); return; }
             // The stored events: one line per card with the SHA-256 of its event, then a count.

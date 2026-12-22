@@ -1,0 +1,310 @@
+package io.github.vipersq.casualtykit.atak;
+
+import android.app.Activity;
+import android.content.ActivityNotFoundException;
+import android.content.BroadcastReceiver;
+import android.content.Context;
+import android.content.Intent;
+import android.graphics.Bitmap;
+import android.graphics.BitmapFactory;
+import android.graphics.Canvas;
+import android.graphics.Color;
+import android.graphics.Matrix;
+import android.graphics.Paint;
+import android.media.ExifInterface;
+import android.net.Uri;
+import android.os.Bundle;
+import android.os.SystemClock;
+import android.provider.MediaStore;
+import android.util.Log;
+
+import com.atakmap.android.ipc.AtakBroadcast;
+import com.atakmap.android.maps.MapView;
+import com.atakmap.android.missionpackage.api.MissionPackageApi;
+import com.atakmap.android.missionpackage.file.MissionPackageContent;
+import com.atakmap.android.missionpackage.file.MissionPackageManifest;
+import com.atakmap.android.util.FileProviderHelper;
+import com.atakmap.app.ATAKActivity;
+import com.atakmap.coremap.cot.event.CotEvent;
+import com.atakmap.coremap.filesystem.FileSystemUtils;
+
+import java.io.ByteArrayOutputStream;
+import java.io.File;
+import java.io.FileOutputStream;
+import java.io.InputStream;
+import java.io.OutputStream;
+import java.security.MessageDigest;
+import java.util.Locale;
+
+import io.github.vipersq.casualtykit.core.crdt.Card;
+import io.github.vipersq.casualtykit.core.crdt.CardCot;
+import io.github.vipersq.casualtykit.core.crdt.Digest;
+import io.github.vipersq.casualtykit.core.crdt.Entry;
+
+/**
+ * Debug builds only, from {@code app/build-types/debug}: step 0 of {@code docs/plans/photo-attachments.md}. Nothing here ships as a
+ * feature; it answers the questions the plan needs answered before step 1.
+ *
+ * <pre>
+ * op attinject --es uid U [--es cap TEXT]   a card with an att record from a "0.8 device" arrives (AT1)
+ * op attcheck  --es uid U                   att records, live count and digest state of a card (AT1)
+ * op camera    [--es shrink true]           ACTION_IMAGE_CAPTURE from ATAK's activity (AT2)
+ * op pick      [--es shrink true]           ACTION_GET_CONTENT image/* (AT2)
+ * op shrink    --es path FILE               1600 px, JPEG 80, no EXIF; logs size and time (AT10)
+ * op mpsend    --es to CONTACT_UID [--es path FILE]   CreateTempManifest(name, false, true, action) (AT13)
+ * op whoami                               this device's uid and callsign, and the contacts ATAK knows
+ * </pre>
+ *
+ * Results go to logcat under tag {@value #TAG}. Files go to {@code atak/tools/casualtykit/probe/}.
+ */
+final class AttachmentProbe implements DebugCommands.Extra {
+    static final String TAG = "CasualtyKitProbe";
+    static final String ACTION_RECEIVED = "io.github.vipersq.casualtykit.PROBE_ATTACHMENTS_RECEIVED";
+    private static final int REQ_CAMERA = 0x434b31, REQ_PICK = 0x434b32;
+    private static final String PROBE_DEVICE = "probe-0.8";
+    private static final int LONG_EDGE = 1600, QUALITY = 80;
+
+    private final Repo repo;
+    private boolean shrinkAfter;
+    private File cameraOut;
+
+    AttachmentProbe(Repo repo) { this.repo = repo; }
+
+    private final BroadcastReceiver activityFinished = new BroadcastReceiver() {
+        @Override public void onReceive(Context c, Intent i) {
+            int req = i.getIntExtra("requestCode", -1), res = i.getIntExtra("resultCode", 0);
+            if (req != REQ_CAMERA && req != REQ_PICK) return;
+            Intent data = i.getParcelableExtra("data");
+            Log.i(TAG, "ACTIVITY_FINISHED requestCode=" + (req == REQ_CAMERA ? "camera" : "pick")
+                    + " resultCode=" + res + " (ok=" + Activity.RESULT_OK + ") data=" + (data == null ? "null" : data.getData()));
+            if (res != Activity.RESULT_OK) return;
+            final File in;
+            if (req == REQ_CAMERA) {
+                in = cameraOut;
+                Log.i(TAG, "camera output " + in + " exists=" + (in != null && in.exists()) + " bytes=" + (in == null ? 0 : in.length()));
+            } else {
+                Uri u = data == null ? null : data.getData();
+                if (u == null) { Log.i(TAG, "pick returned no uri"); return; }
+                in = new File(dir(), "picked.jpg");
+                long t0 = SystemClock.elapsedRealtime();
+                try (InputStream is = c.getContentResolver().openInputStream(u); OutputStream os = new FileOutputStream(in)) {
+                    byte[] buf = new byte[64 * 1024];
+                    for (int n; (n = is.read(buf)) > 0; ) os.write(buf, 0, n);
+                    Log.i(TAG, "pick copied " + u + " " + in.length() + " bytes in " + (SystemClock.elapsedRealtime() - t0) + " ms");
+                } catch (Exception e) { Log.e(TAG, "pick read failed for " + u, e); return; }
+            }
+            if (shrinkAfter && in != null && in.exists()) new Thread(() -> shrink(in), "casualtykit-photo").start();
+        }
+    };
+
+    private final BroadcastReceiver received = new BroadcastReceiver() {
+        @Override public void onReceive(Context c, Intent i) {
+            String from = i.getStringExtra(MissionPackageApi.INTENT_EXTRA_SENDERCALLSIGN);
+            MissionPackageManifest m = i.getParcelableExtra(MissionPackageApi.INTENT_EXTRA_MISSIONPACKAGEMANIFEST);
+            Log.i(TAG, "received broadcast from=" + from + " manifest=" + (m == null ? "null" : m.getName())
+                    + " notificationId=" + i.getIntExtra(MissionPackageApi.INTENT_EXTRA_NOTIFICATION_ID, -1));
+            if (m == null) return;
+            String zip = m.getPath();
+            Log.i(TAG, "received zip " + zip + " exists=" + (zip != null && new File(zip).exists()));
+            for (MissionPackageContent f : m.getFiles()) {
+                com.atakmap.android.missionpackage.file.NameValuePair p = f.getParameter(MissionPackageContent.PARAMETER_LOCALPATH);
+                String path = p == null ? null : p.getValue();
+                File file = path == null ? null : new File(path);
+                Log.i(TAG, "received file zipEntry=" + f.getManifestUid() + " localpath=" + path
+                        + " exists=" + (file != null && file.exists()) + " bytes=" + (file == null ? 0 : file.length())
+                        + " sha=" + (file != null && file.exists() ? sha(file) : "-"));
+            }
+        }
+    };
+
+    @Override public void register() {
+        AtakBroadcast.DocumentedIntentFilter f = new AtakBroadcast.DocumentedIntentFilter();
+        f.addAction(ATAKActivity.ACTIVITY_FINISHED, "Debug: camera and pick results for the photo probe");
+        AtakBroadcast.getInstance().registerReceiver(activityFinished, f);
+        AtakBroadcast.DocumentedIntentFilter r = new AtakBroadcast.DocumentedIntentFilter();
+        r.addAction(ACTION_RECEIVED, "Debug: a photo probe package was received and extracted");
+        AtakBroadcast.getInstance().registerReceiver(received, r);
+    }
+
+    @Override public void unregister() {
+        try { AtakBroadcast.getInstance().unregisterReceiver(activityFinished); } catch (Exception ignored) { }
+        try { AtakBroadcast.getInstance().unregisterReceiver(received); } catch (Exception ignored) { }
+    }
+
+    /** Handles the op, or returns false when it is not one of the probe's. */
+    @Override public boolean handle(String op, Intent i) throws Exception {
+        String uid = i.getStringExtra("uid");
+        switch (op) {
+            case "attinject": attInject(uid, i.getStringExtra("cap")); return true;
+            case "attcheck": attCheck(uid); return true;
+            case "camera": shrinkAfter = "true".equals(i.getStringExtra("shrink")); camera(); return true;
+            case "pick": shrinkAfter = "true".equals(i.getStringExtra("shrink")); pick(); return true;
+            case "shrink": {
+                final File in = new File(i.getStringExtra("path"));
+                new Thread(() -> shrink(in), "casualtykit-photo").start();
+                return true;
+            }
+            case "whoami": {
+                Log.i(TAG, "whoami uid=" + MapView.getDeviceUid() + " callsign=" + MapView.getMapView().getDeviceCallsign());
+                for (com.atakmap.android.contact.Contact c : com.atakmap.android.contact.Contacts.getInstance().getAllContacts())
+                    Log.i(TAG, "contact uid=" + c.getUID() + " name=" + c.getName());
+                return true;
+            }
+            case "mpsend": mpSend(i.getStringExtra("to"), i.getStringExtra("path")); return true;
+            default: return false;
+        }
+    }
+
+    private static File dir() {
+        File d = FileSystemUtils.getItem("tools/casualtykit/probe");
+        if (!d.exists() && !d.mkdirs()) Log.w(TAG, "could not make " + d);
+        return d;
+    }
+
+    // AT1: a card that carries att arrives through the normal receive path, as from a 0.8 device.
+    private void attInject(String uid, String cap) throws Exception {
+        if (uid == null) { Log.i(TAG, "attinject needs uid"); return; }
+        Card card = repo.snapshot(uid);
+        byte[] fake = ("probe " + uid + " " + System.currentTimeMillis()).getBytes("UTF-8");
+        String sha = hex(MessageDigest.getInstance("SHA-256").digest(fake));
+        java.util.Map<String, String> a = Card.attrs("sha", sha, "size", "284113", "mime", "image/jpeg", "kind", "photo",
+                "w", "1600", "h", "1200");
+        if (cap != null) a.put("cap", cap);
+        card.callsign(PROBE_DEVICE, "PROBE-08");
+        Entry e = card.add(PROBE_DEVICE, System.currentTimeMillis(), "att", a);
+        String xml = CardCot.toCot(card, System.currentTimeMillis(), Repo.STALE_MS);
+        Log.i(TAG, "attinject " + uid + " record " + e.id() + " sha=" + sha + " event " + xml.length() + " chars");
+        repo.onCotEvent(CotEvent.parse(xml), new Bundle());
+    }
+
+    private void attCheck(String uid) {
+        if (uid == null) { Log.i(TAG, "attcheck needs uid"); return; }
+        Card card = repo.snapshot(uid);
+        int all = 0;
+        for (Entry e : card.entries()) if ("att".equals(e.kind)) { all++; Log.i(TAG, "attcheck " + uid + " record " + e.id() + " sha=" + e.get("sha") + " cap=" + e.get("cap")); }
+        Log.i(TAG, String.format(Locale.US, "attcheck %s att=%d live=%d state=%08x summary=%s", uid, all,
+                card.live("att").size(), Digest.state(card), repo.summaryState(uid) == null ? "-" : String.format("%08x", repo.summaryState(uid))));
+    }
+
+    // AT2: the camera app through ATAK's activity, the result through ACTIVITY_FINISHED.
+    private void camera() {
+        Context ctx = MapView.getMapView().getContext();
+        cameraOut = new File(dir(), "camera.jpg");
+        if (cameraOut.exists() && !cameraOut.delete()) Log.w(TAG, "could not delete " + cameraOut);
+        Uri uri = FileProviderHelper.fromFile(ctx, cameraOut);
+        Intent i = new Intent(MediaStore.ACTION_IMAGE_CAPTURE);
+        i.putExtra(MediaStore.EXTRA_OUTPUT, uri);
+        i.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION | Intent.FLAG_GRANT_WRITE_URI_PERMISSION);
+        Log.i(TAG, "camera uri " + uri + " resolves to " + i.resolveActivity(ctx.getPackageManager()));
+        try {
+            ((Activity) ctx).startActivityForResult(i, REQ_CAMERA);
+            Log.i(TAG, "camera started");
+        } catch (ActivityNotFoundException e) {
+            Log.i(TAG, "camera: no camera app (" + e.getMessage() + ")");
+        } catch (SecurityException e) {
+            Log.i(TAG, "camera: refused, ATAK's camera permission is not granted (" + e.getMessage() + ")");
+        }
+    }
+
+    private void pick() {
+        Context ctx = MapView.getMapView().getContext();
+        Intent i = new Intent(Intent.ACTION_GET_CONTENT).setType("image/*").addCategory(Intent.CATEGORY_OPENABLE);
+        try {
+            ((Activity) ctx).startActivityForResult(i, REQ_PICK);
+            Log.i(TAG, "pick started");
+        } catch (ActivityNotFoundException e) {
+            Log.i(TAG, "pick: no app (" + e.getMessage() + ")");
+        }
+    }
+
+    // AT10: the shrink pipeline of the plan, timed.
+    private void shrink(File in) {
+        try {
+            long t0 = SystemClock.elapsedRealtime();
+            BitmapFactory.Options o = new BitmapFactory.Options();
+            o.inJustDecodeBounds = true;
+            BitmapFactory.decodeFile(in.getAbsolutePath(), o);
+            int w0 = o.outWidth, h0 = o.outHeight;
+            int orient = new ExifInterface(in.getAbsolutePath()).getAttributeInt(ExifInterface.TAG_ORIENTATION, ExifInterface.ORIENTATION_NORMAL);
+            boolean hadGps = new ExifInterface(in.getAbsolutePath()).getLatLong(new float[2]);
+            int sample = 1;
+            while (Math.max(w0, h0) / (sample * 2) >= LONG_EDGE) sample *= 2;
+            o = new BitmapFactory.Options();
+            o.inSampleSize = sample;
+            Bitmap b = BitmapFactory.decodeFile(in.getAbsolutePath(), o);
+            long tDecode = SystemClock.elapsedRealtime();
+            float scale = Math.min(1f, LONG_EDGE / (float) Math.max(b.getWidth(), b.getHeight()));
+            Matrix m = new Matrix();
+            m.postScale(scale, scale);
+            switch (orient) {
+                case ExifInterface.ORIENTATION_FLIP_HORIZONTAL: m.postScale(-1, 1); break;
+                case ExifInterface.ORIENTATION_ROTATE_180: m.postRotate(180); break;
+                case ExifInterface.ORIENTATION_FLIP_VERTICAL: m.postScale(1, -1); break;
+                case ExifInterface.ORIENTATION_TRANSPOSE: m.postRotate(90); m.postScale(-1, 1); break;
+                case ExifInterface.ORIENTATION_ROTATE_90: m.postRotate(90); break;
+                case ExifInterface.ORIENTATION_TRANSVERSE: m.postRotate(-90); m.postScale(-1, 1); break;
+                case ExifInterface.ORIENTATION_ROTATE_270: m.postRotate(-90); break;
+                default: break;
+            }
+            Bitmap out = Bitmap.createBitmap(b, 0, 0, b.getWidth(), b.getHeight(), m, true);
+            if (out != b) b.recycle();
+            ByteArrayOutputStream bytes = new ByteArrayOutputStream();
+            out.compress(Bitmap.CompressFormat.JPEG, QUALITY, bytes);
+            int w1 = out.getWidth(), h1 = out.getHeight();
+            out.recycle();
+            byte[] jpeg = bytes.toByteArray();
+            String sha = hex(MessageDigest.getInstance("SHA-256").digest(jpeg));
+            File dest = new File(dir(), sha + ".jpg");
+            try (OutputStream os = new FileOutputStream(dest)) { os.write(jpeg); }
+            long t1 = SystemClock.elapsedRealtime();
+            ExifInterface ex = new ExifInterface(dest.getAbsolutePath());
+            Log.i(TAG, String.format(Locale.US,
+                    "shrink %s %dx%d %d bytes orient=%d gps=%b -> %s %dx%d %d bytes sample=%d decode=%d ms total=%d ms; output make=%s gps=%b datetime=%s",
+                    in.getName(), w0, h0, in.length(), orient, hadGps, dest.getName(), w1, h1, jpeg.length, sample,
+                    tDecode - t0, t1 - t0, ex.getAttribute(ExifInterface.TAG_MAKE), ex.getLatLong(new float[2]),
+                    ex.getAttribute(ExifInterface.TAG_DATETIME)));
+        } catch (Throwable e) {
+            Log.e(TAG, "shrink failed for " + in, e);
+        }
+    }
+
+    // AT13: a package with one JPEG to one contact, no Import Manager, zip deleted, our action after.
+    private void mpSend(String to, String path) throws Exception {
+        if (to == null) { Log.i(TAG, "mpsend needs to"); return; }
+        File f = path != null ? new File(path) : testJpeg();
+        MissionPackageManifest m = MissionPackageApi.CreateTempManifest("casualtykit-probe-" + System.currentTimeMillis(),
+                false, true, ACTION_RECEIVED);
+        m.addFile(f, null);
+        boolean ok = MissionPackageApi.SendUIDs(MapView.getMapView().getContext(), m, (String) null, new String[] { to }, false);
+        Log.i(TAG, "mpsend " + f.getName() + " " + f.length() + " bytes sha=" + sha(f) + " to " + to + " queued=" + ok);
+    }
+
+    private static File testJpeg() throws Exception {
+        File f = new File(dir(), "probe-test.jpg");
+        Bitmap b = Bitmap.createBitmap(1600, 1200, Bitmap.Config.ARGB_8888);
+        Canvas c = new Canvas(b);
+        c.drawColor(Color.rgb(40, 90, 60));
+        Paint p = new Paint();
+        p.setColor(Color.WHITE);
+        p.setTextSize(120);
+        c.drawText("CasualtyKit probe " + System.currentTimeMillis() % 100000, 80, 640, p);
+        try (OutputStream os = new FileOutputStream(f)) { b.compress(Bitmap.CompressFormat.JPEG, QUALITY, os); }
+        b.recycle();
+        return f;
+    }
+
+    private static String sha(File f) {
+        try (InputStream is = new java.io.FileInputStream(f)) {
+            MessageDigest md = MessageDigest.getInstance("SHA-256");
+            byte[] buf = new byte[64 * 1024];
+            for (int n; (n = is.read(buf)) > 0; ) md.update(buf, 0, n);
+            return hex(md.digest());
+        } catch (Exception e) { return "error " + e; }
+    }
+
+    private static String hex(byte[] d) {
+        StringBuilder s = new StringBuilder();
+        for (byte b : d) s.append(String.format("%02x", b));
+        return s.toString();
+    }
+}
