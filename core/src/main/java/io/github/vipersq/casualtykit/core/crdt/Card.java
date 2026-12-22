@@ -549,6 +549,32 @@ public final class Card {
         return out;
     }
 
+    /** The values written for a field that no other value replaced, latest first; with who wrote them in the dot. */
+    List<FieldValue> written(String field) {
+        List<FieldValue> out = new ArrayList<>();
+        for (FieldValue v : candidates(field)) if (v.dot != null) out.add(v);
+        return out;
+    }
+
+    /**
+     * This card with the fields and assessments in {@code items} as they are on {@code earlier}, an
+     * older state of it. Only to be given as the card a screen showed; it must not be stored as the card or merged,
+     * because it says it has seen edits that it no longer holds.
+     */
+    Card withItemsOf(Card earlier, Set<String> items) {
+        Card out = copy();
+        for (String f : items) {
+            TreeMap<Dot, FieldValue> was = earlier.fields.get(f);
+            if (was == null) out.fields.remove(f); else out.fields.put(f, new TreeMap<>(was));
+        }
+        for (Entry e : entries.values()) {
+            boolean of = e.kind.equals(Entry.FIELD_SEEN) ? items.contains(e.get("n"))
+                    : e.kind.equals(Entry.ASSESS) && items.contains(e.get("what"));
+            if (of && !earlier.entries.containsKey(e.id())) out.entries.remove(e.id());
+        }
+        return out;
+    }
+
     /** The value every device shows for a field: the latest, then the greater id. Empty when unset. */
     public String field(String field) {
         List<FieldValue> v = candidates(field);
@@ -622,7 +648,7 @@ public final class Card {
     private static final Comparator<Entry> BY_TIME = new Comparator<Entry>() {
         @Override public int compare(Entry a, Entry b) { return a.time != b.time ? (a.time < b.time ? -1 : 1) : a.id().compareTo(b.id()); }
     };
-    private static boolean isAuto(Entry e) { return "1".equals(e.get("auto")); }
+    static boolean isAuto(Entry e) { return "1".equals(e.get("auto")); }
     private static Tccc.Status statusOf(Entry e) { return en(Tccc.Status.class, e.get("v"), Tccc.Status.ACTIVE); }
     /** How far along a status is: on scene, evacuation requested, then every status that left the scene. */
     private static int rank(Tccc.Status s) { return s == Tccc.Status.ACTIVE ? 0 : s == Tccc.Status.EVAC_REQUESTED ? 1 : 2; }

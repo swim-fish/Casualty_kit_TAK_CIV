@@ -13,14 +13,15 @@ import android.os.SystemClock;
 import android.text.InputType;
 import android.util.Log;
 import android.view.Gravity;
+import android.view.MotionEvent;
 import android.view.View;
 import android.view.ViewGroup;
+import android.view.inputmethod.BaseInputConnection;
 import android.widget.BaseAdapter;
 import android.widget.Button;
 import android.widget.CheckBox;
 import android.widget.EditText;
 import android.widget.FrameLayout;
-import android.widget.HorizontalScrollView;
 import android.widget.LinearLayout;
 import android.widget.ListView;
 import android.widget.RadioButton;
@@ -47,6 +48,7 @@ import io.github.vipersq.casualtykit.core.BodyMap;
 import io.github.vipersq.casualtykit.core.BurnBrush;
 import io.github.vipersq.casualtykit.core.Burns;
 import io.github.vipersq.casualtykit.core.Casualty;
+import io.github.vipersq.casualtykit.core.CasualtyStore;
 import io.github.vipersq.casualtykit.core.CotCodec;
 import io.github.vipersq.casualtykit.core.Dd1380Text;
 import io.github.vipersq.casualtykit.core.Injury;
@@ -58,10 +60,14 @@ import io.github.vipersq.casualtykit.core.Readout;
 import io.github.vipersq.casualtykit.core.Tccc;
 import io.github.vipersq.casualtykit.core.Treatment;
 import io.github.vipersq.casualtykit.core.Vitals;
+import io.github.vipersq.casualtykit.core.Zhuyin;
 import io.github.vipersq.casualtykit.core.crdt.Card;
 import io.github.vipersq.casualtykit.core.crdt.CardBridge;
+import io.github.vipersq.casualtykit.core.crdt.CardCot;
 import io.github.vipersq.casualtykit.core.crdt.Entry;
 import io.github.vipersq.casualtykit.core.crdt.HandoverTeams;
+import io.github.vipersq.casualtykit.core.crdt.Rebase;
+import io.github.vipersq.casualtykit.core.store.Draft;
 
 /** All screens of the pane, built in code: triage board, TCCC card editor and 9-line form. */
 class Ui {
@@ -118,9 +124,13 @@ class Ui {
     FullScreen fullScreen;
     /** The saved card open in the detail column, or null. */
     private String detailUid;
-    /** Whether the open card has changes not saved yet; null when no card is open or it cannot change. */
-    interface Dirty { boolean dirty(); }
-    private Dirty cardDirty;
+    /** The open card's edits; null when no card is open or it cannot change. */
+    private Editing editing;
+    /** Set while the fields are read for a draft: symbols the keyboard is still composing are left out. */
+    private boolean leaveOutComposing;
+    /** How long after the last key the text is kept in the draft. */
+    private static final long TEXT_SETTLE_MS = 500;
+    private final Runnable checkEdits = this::keepEdits;
     /** Whether {@link #detailHost} holds a screen; in one column it is then the host on screen. */
     private boolean detailShown;
     private final Repo repo;
@@ -271,6 +281,8 @@ class Ui {
         // The search and the open card go with the pane; the map keeps only the list filter.
         repo.setMapNarrow(null);
         repo.setOpenCard(null);
+        editing = null;
+        root.removeCallbacks(checkEdits);
         root.removeCallbacks(redrawForCards);
         root.removeCallbacks(redrawForSettings);
         root.removeCallbacks(tick);
@@ -283,7 +295,7 @@ class Ui {
         this.root = root;
         this.repo = repo;
         this.dp = pluginContext.getResources().getDisplayMetrics().density;
-        frame = new LinearLayout(pluginContext);
+        frame = new Watched(pluginContext);
         frame.setOrientation(LinearLayout.HORIZONTAL);
         frame.setBackgroundColor(Style.BG);
         listHost = new FrameLayout(pluginContext);
@@ -314,6 +326,7 @@ class Ui {
         root.addOnAttachStateChangeListener(new View.OnAttachStateChangeListener() {
             @Override public void onViewAttachedToWindow(View v) { }
             @Override public void onViewDetachedFromWindow(View v) {
+                keepEdits();
                 repo.setMapNarrow(null);
                 repo.setOpenCard(null);
             }
@@ -331,6 +344,10 @@ class Ui {
     private Button listRequests;
     /** Holds the status lines below the rows; redrawn on every refresh. */
     private LinearLayout listFoot;
+    /** Holds the line that counts the cards being edited; redrawn on every refresh. */
+    private LinearLayout listDrafts;
+    /** The list shows only the cards being edited. */
+    private boolean draftsOnly;
     /** Where the list was scrolled to when a card was opened from it; the list opens there again. */
     private int[] listPlace;
 
@@ -393,23 +410,173 @@ class Ui {
     }
 
     /** "Back" in one column; in two, the list stays, so the other column is closed instead. */
-    private String backLabel(int back) {
-        if (!split) return s(back);
-        return s(back == R.string.back_discard ? R.string.close_discard : R.string.close_detail);
-    }
+    private String backLabel(int back) { return s(split ? R.string.close_detail : back); }
 
     /**
-     * Runs {@code then}, which replaces the open screen, after asking first when the open card has
-     * changes not saved. In one column the list is only on screen when no card is open.
+     * Runs {@code then}, which replaces the open screen. Edits of the open card that are not saved
+     * are kept as its draft, and a short message says so.
      */
     private void leaveDetail(final Runnable then) {
-        if (cardDirty == null || !cardDirty.dirty()) { then.run(); return; }
+        if (editing == null) { then.run(); return; }
+        Casualty c = editing.c;
+        keepEdits();
+        boolean kept = repo.draft(c.uid) != null;
+        then.run();
+        // Opening the same card again takes its draft up at once.
+        if (kept && (editing == null || !editing.c.uid.equals(c.uid)))
+            toast(s(repo.draftsStored() ? R.string.draft_kept : R.string.draft_kept_memory, c.label()));
+    }
+
+    // ------------------------------------------------------------------ edits not saved yet
+
+    /**
+     * The pane's content. It sees every touch and every dialog that closes over it, after which the
+     * open card is compared with its draft: the form is changed in dozens of places, and a call in
+     * each would be easy to forget in the next one.
+     */
+    private final class Watched extends LinearLayout {
+        Watched(Context c) { super(c); }
+        @Override public boolean dispatchTouchEvent(MotionEvent e) {
+            boolean taken = super.dispatchTouchEvent(e);
+            // Posted, so that it runs after the click this touch makes, which is posted too.
+            if (editing != null && e.getActionMasked() == MotionEvent.ACTION_UP) root.post(checkEdits);
+            return taken;
+        }
+        @Override public void onWindowFocusChanged(boolean has) {
+            super.onWindowFocusChanged(has);
+            // Got back: a dialog closed. Lost: a dialog opened, or ATAK went to the background.
+            if (editing != null) root.post(checkEdits);
+        }
+    }
+
+    /** Keeps the open card's edits as its draft when something changed since the last time. */
+    void keepEdits() { if (editing != null) editing.keep(true); }
+
+    /**
+     * The edits of the open card. They are kept as a {@link Draft} whenever they changed, and the
+     * draft goes when the form is as saved again. Only reads the fields: setting their text, moving
+     * the focus or drawing the card again would end what the keyboard is composing.
+     */
+    private final class Editing {
+        final Casualty c;
+        private final boolean isNew;
+        private final Card seen;
+        private final Map<String, String> picks;
+        private final Rebase moved;
+        /** The form of the card as saved; empty when it never was. */
+        final String saved;
+        /** Puts the text of the fields on {@link #c}. */
+        private final Runnable read;
+        /** Shows on the screen whether there are edits and which conflicts are settled. */
+        private final Runnable show;
+        private final long created;
+        private String last;
+        boolean dirty;
+        /** The card the edits started from, as text; made again when a clash is settled. */
+        private String base;
+        private java.util.Set<String> baseOpen;
+
+        /** {@code saved} is null when the form holds the card as saved. */
+        Editing(Casualty c, boolean isNew, Card seen, Map<String, String> picks, Rebase moved, String saved, Runnable read, Runnable show) {
+            this.c = c; this.isNew = isNew; this.seen = seen; this.picks = picks; this.moved = moved; this.read = read; this.show = show;
+            Draft kept = repo.draft(c.uid);
+            created = kept == null ? System.currentTimeMillis() : kept.created;
+            read.run();
+            String text = CardBridge.held(c);
+            this.saved = saved == null ? text : saved;
+            last = state(text);
+            dirty = dirty(text);
+        }
+
+        /** The card to save against, and the picks to save with. */
+        Card seen() { return moved == null ? seen : moved.seen(c); }
+        Map<String, String> picks() { return moved == null ? Rebase.picksOn(c, picks) : moved.picks(c, picks); }
+
+        private boolean dirty(String text) { return !text.equals(saved) || !picks.isEmpty() || moved != null && moved.answersConflict(c); }
+        private String state(String text) { return text + Draft.encode(picks()) + (moved == null ? "" : moved.openOn(c)); }
+
+        void readFields() {
+            leaveOutComposing = true;
+            try { read.run(); } finally { leaveOutComposing = false; }
+        }
+
+        /** {@code fields}: read the fields first; false when the form was changed and the fields do not show it yet. */
+        void keep(boolean fields) {
+            root.removeCallbacks(checkEdits);
+            long start = SystemClock.uptimeMillis();
+            if (fields) readFields();
+            String text = CardBridge.held(c), now = state(text);
+            if (!now.equals(last)) {
+                last = now;
+                dirty = dirty(text);
+                boolean had = repo.draft(c.uid) != null;
+                if (dirty) repo.keepDraft(new Draft(c.uid, base(), Draft.textOf(c), picks(), isNew, created, System.currentTimeMillis()));
+                else repo.dropDraft(c.uid);
+                show.run();
+                if (had != dirty && listVisible) refreshList();
+                if (BuildConfig.DEBUG) Log.d(TAG, "draft of " + c.uid + (dirty ? " kept" : " removed") + " in " + (SystemClock.uptimeMillis() - start) + " ms");
+            } else if (BuildConfig.DEBUG) Log.d(TAG, "draft check, nothing changed, " + (SystemClock.uptimeMillis() - start) + " ms");
+        }
+
+        private String base() {
+            if (isNew) return "";
+            java.util.Set<String> open = moved == null ? java.util.Collections.<String>emptySet() : moved.openOn(c);
+            if (base == null || !open.equals(baseOpen)) { base = CardCot.toCot(seen(), 0L, 0L); baseOpen = open; }
+            return base;
+        }
+
+        /** The edits were saved or given up: there is no draft any more, and leaving makes none. */
+        void end() {
+            if (editing == this) editing = null;
+            repo.dropDraft(c.uid);
+        }
+    }
+
+    /** Asks, then gives up every edit of the card since it was last saved, and goes back to the list. */
+    private void confirmDiscard(final Casualty c, boolean isNew) {
         new AlertDialog.Builder(dialogContext())
                 .setTitle(s(R.string.discard_title))
-                .setMessage(s(R.string.discard_message))
+                .setMessage(s(isNew ? R.string.discard_message_new : R.string.discard_message))
                 .setNegativeButton(s(R.string.keep_editing), null)
-                .setPositiveButton(s(R.string.discard), (d, w) -> then.run())
+                .setPositiveButton(s(R.string.discard), (d, w) -> {
+                    if (editing != null) editing.end(); else repo.dropDraft(c.uid);
+                    toast(s(R.string.discarded, c.label()));
+                    showList();
+                })
                 .show();
+    }
+
+    /** Opens a card with the edits kept for it, moved onto the card as it is now. */
+    private void openDraft(Draft d) {
+        try {
+            Casualty form = d.casualty();
+            if (d.isNew) { showCard(form, true, new Card(d.uid), new HashMap<>(d.picks), null, "", d); return; }
+            Card now = repo.snapshot(d.uid);
+            // Withdrawn meanwhile: what was edited can still be read.
+            if (repo.store.get(d.uid) == null) { showCard(form, false, now, new HashMap<>(d.picks), null, null, d); return; }
+            Card base = d.baseCard();
+            // The screens do not edit the position.
+            Casualty at = CardBridge.project(base);
+            form.lat = at.lat; form.lon = at.lon; form.hae = at.hae;
+            reopen(new Rebase(base, form, d.picks, now, System.currentTimeMillis()), d);
+        } catch (IllegalStateException e) {
+            Log.e(TAG, "could not open the draft of " + d.uid, e);
+            toast(s(R.string.card_unreadable, d.shown().label()));
+        }
+    }
+
+    /** The card screen for edits moved onto the card as it is now; {@code from} is the draft they came from, if any. */
+    private void reopen(Rebase r, Draft from) {
+        String saved = null;
+        if (r.edited) {
+            Casualty was = CardBridge.project(r.fresh);
+            // As the fields give them back.
+            was.rosterId = was.rosterId.trim(); was.name = was.name.trim(); was.unit = was.unit.trim();
+            was.allergies = was.allergies.trim(); was.bloodType = was.bloodType.trim(); was.notes = was.notes.trim();
+            was.mechanismOther = was.mechanismOther.trim(); was.firstResponder = was.firstResponder.trim();
+            saved = CardBridge.held(was);
+        }
+        showCard(r.form, false, r.fresh, r.keptPicks(), r, saved, r.edited ? from : null);
     }
 
     /** Changes between one column and two, keeping the screen on show and the list's place. */
@@ -439,7 +606,7 @@ class Ui {
         listWasLoading = !repo.loaded();
         // While the stored cards load, counts and rows would be partial: none are shown until then.
         List<Casualty> all = listWasLoading ? new ArrayList<Casualty>() : repo.store.sorted();
-        listWasEmpty = all.isEmpty();
+        listWasEmpty = nothingToList(all);
 
         LinearLayout head = column();
         head.setPadding(px(10), px(10), px(10), 0);
@@ -474,7 +641,7 @@ class Ui {
         if (listWasLoading) head.addView(text(s(R.string.loading_cards), 15, true, Style.TEXT), margins(2, 0, 0, 8));
         if (listWasLoading) {
             // Nothing to say yet: the list is built again once the cards are loaded.
-        } else if (all.isEmpty()) {
+        } else if (listWasEmpty) {
             LinearLayout empty = card();
             empty.addView(text(s(R.string.no_casualties), 15, true, Style.TEXT));
             empty.addView(text(s(R.string.no_casualties_hint), 13, false, Style.MUTED));
@@ -495,6 +662,8 @@ class Ui {
                 }
             });
         }
+        listDrafts = column();
+        head.addView(listDrafts);
         if (split) {
             // The board, the filter and the search stay at the top; only the rows scroll.
             listHost.removeView(listView);
@@ -578,11 +747,33 @@ class Ui {
         if (listView == null || !listVisible) return;
         if (listWasLoading) { if (repo.loaded()) buildList(); return; }
         List<Casualty> all = repo.store.sorted();
-        if (all.isEmpty() != listWasEmpty) { buildList(); return; }
+        if (nothingToList(all) != listWasEmpty) { buildList(); return; }
         long start = SystemClock.uptimeMillis();
         listRequests.setText(s(R.string.requests_button, repo.requestCount()));
         fillList(all);
         if (BuildConfig.DEBUG) Log.d(TAG, "list refreshed in " + (SystemClock.uptimeMillis() - start) + " ms for " + all.size() + " cards");
+    }
+
+    /** Drafts with no card on the list: cards never saved, and cards withdrawn since. */
+    private List<Draft> draftsAlone() {
+        List<Draft> out = new ArrayList<>();
+        if (repo.loaded()) for (Draft d : repo.drafts()) if (repo.store.get(d.uid) == null) out.add(d);
+        return out;
+    }
+
+    private boolean nothingToList(List<Casualty> all) { return all.isEmpty() && draftsAlone().isEmpty(); }
+
+    /** The line above the rows that counts the cards being edited, whatever the filter hides; a tap lists only those. */
+    private void drawDraftLine() {
+        listDrafts.removeAllViews();
+        int n = listWasLoading ? 0 : repo.drafts().size();
+        if (n == 0) { draftsOnly = false; return; }
+        Button b = button(q(R.plurals.drafts_editing, n) + "  \u00B7  " + s(draftsOnly ? R.string.drafts_show_all : R.string.drafts_show_only),
+                draftsOnly ? Style.DRAFT : Style.FIELD, draftsOnly ? 0 : Style.DRAFT, draftsOnly ? Style.on(Style.DRAFT) : Style.DRAFT,
+                () -> { draftsOnly = !draftsOnly; refreshList(); });
+        b.setTextSize(13);
+        b.setMinHeight(px(40)); b.setMinimumHeight(px(40));
+        listDrafts.addView(b, margins(0, 2, 0, 8));
     }
 
     /** One card as the list sees it: whether the filter and the search let it through. */
@@ -620,6 +811,16 @@ class Ui {
             facts.put(c, f);
             entries.add(new ListEntry(c, f.handed, f.mine, matches(f.hay, words)));
         }
+        drawDraftLine();
+        // Cards there is only a draft of are rows in their place, but in no count but that of the drafts.
+        List<ListEntry> rows = entries;
+        java.util.Set<Casualty> alone = Collections.newSetFromMap(new java.util.IdentityHashMap<Casualty, Boolean>());
+        for (Draft d : draftsAlone()) alone.add(d.shown());
+        if (!alone.isEmpty()) {
+            rows = new ArrayList<>(entries);
+            for (Casualty c : alone) rows.add(new ListEntry(c, false, false, matches(haystack(c, ""), words)));
+            Collections.sort(rows, (a, b) -> CasualtyStore.ORDER.compare(a.c, b.c));
+        }
         listFacts = facts;
         long scanned = SystemClock.uptimeMillis();
 
@@ -652,18 +853,22 @@ class Ui {
         boolean deadHeading = false;
         boolean searching = words.length > 0;
         // The store sorts the dead last; they get their own heading so they are not mistaken for open casualties.
-        for (ListEntry e : entries) {
+        for (ListEntry e : rows) {
             Casualty c = e.c;
-            if (!lf.shows(c, e.handed, e.mine)) continue;
-            if (!e.match) continue;
-            if (boardPick != null && (!isOpen(c) || c.precedence != boardPick)) continue;
+            if (draftsOnly) {
+                if (repo.draft(c.uid) == null) continue;
+            } else {
+                if (!lf.shows(c, e.handed, e.mine)) continue;
+                if (!e.match) continue;
+                if (boardPick != null && (!isOpen(c) || c.precedence != boardPick)) continue;
+            }
             found++;
             if (c.status.isDead() && !deadHeading) {
                 items.add(s(R.string.deceased_heading));
                 deadHeading = true;
             }
             items.add(c);
-            shown++;
+            if (!alone.contains(c)) shown++;
         }
         listAdapter.set(items);
         // The map, when it follows the list, also takes the search and the board pick.
@@ -677,7 +882,7 @@ class Ui {
         if (BuildConfig.DEBUG) Log.d(TAG, "list scan " + (scanned - start) + " ms, rows and board " + (SystemClock.uptimeMillis() - scanned) + " ms");
 
         listFoot.removeAllViews();
-        if (all.isEmpty()) return;
+        if (all.isEmpty() || draftsOnly) return;
         if (boardPick != null) listFoot.addView(text(s(R.string.board_pick_showing, shown, boardPick.letter + "  " + precedenceLabel(boardPick)),
                 13, false, Style.MUTED), margins(2, 0, 0, 6));
         else if (searching) listFoot.addView(text(found == 0 ? s(R.string.search_none, listQuery.trim()) : s(R.string.search_found, found),
@@ -1792,6 +1997,11 @@ class Ui {
         LinearLayout wipe = card(s(R.string.remove_data));
         int total = repo.store.sorted().size(), inCur = 0;
         for (Casualty c : repo.store.sorted()) if (!curInc.isEmpty() && curInc.equals(c.incident)) inCur++;
+        final int nDrafts = repo.drafts().size();
+        Button noDrafts = danger(s(R.string.remove_drafts, nDrafts), this::confirmRemoveDrafts);
+        noDrafts.setEnabled(nDrafts > 0);
+        wipe.addView(noDrafts);
+        wipe.addView(text(s(R.string.remove_drafts_note), 12, false, Style.MUTED), margins(0, 6, 0, 10));
         if (!curInc.isEmpty()) {
             final int n = inCur;
             Button b = danger(s(R.string.remove_incident, curInc, n), () -> confirmRemove(curInc, n));
@@ -1912,10 +2122,32 @@ class Ui {
         return b;
     }
 
+    private void confirmRemoveDrafts() {
+        List<Draft> all = repo.drafts();
+        int fresh = 0;
+        for (Draft d : all) if (d.isNew) fresh++;
+        new AlertDialog.Builder(dialogContext())
+                .setTitle(s(R.string.remove_drafts_title, all.size()))
+                .setMessage(s(R.string.remove_drafts_message) + (fresh == 0 ? "" : "\n\n" + q(R.plurals.remove_drafts_new, fresh)))
+                .setNegativeButton(s(R.string.cancel), null)
+                .setPositiveButton(s(R.string.remove), (d, w) -> {
+                    toast(s(R.string.removed_drafts, repo.dropDrafts()));
+                    if (listVisible) refreshList();
+                    showSettings();
+                })
+                .show();
+    }
+
+    /** What a question about removing cards adds when edits not saved go too. */
+    private String draftsGoToo(String incident) {
+        int n = repo.draftsIn(incident).size();
+        return n == 0 ? "" : "\n\n" + q(R.plurals.remove_with_drafts, n);
+    }
+
     private void confirmRemove(final String incident, int n) {
         new AlertDialog.Builder(dialogContext())
                 .setTitle(incident == null ? s(R.string.remove_all_title, n) : s(R.string.remove_incident_title, incident, n))
-                .setMessage(s(R.string.remove_message))
+                .setMessage(s(R.string.remove_message) + draftsGoToo(incident))
                 .setNegativeButton(s(R.string.cancel), null)
                 .setPositiveButton(s(R.string.remove), (d, w) -> {
                     toast(s(R.string.removed, repo.deleteIncident(incident)));
@@ -1928,7 +2160,7 @@ class Ui {
     private void confirmRemoveEverything() {
         new AlertDialog.Builder(dialogContext())
                 .setTitle(s(R.string.remove_everything_title))
-                .setMessage(s(R.string.remove_everything_message))
+                .setMessage(s(R.string.remove_everything_message) + draftsGoToo(null))
                 .setNegativeButton(s(R.string.cancel), null)
                 .setPositiveButton(s(R.string.remove_everything_next), (d, w) ->
                         new AlertDialog.Builder(dialogContext())
@@ -2016,11 +2248,15 @@ class Ui {
         row.setOrientation(LinearLayout.HORIZONTAL);
         row.setBaselineAligned(false);
         // In two columns the row of the card open beside the list is marked.
-        boolean open = split && c.uid.equals(detailUid);
-        row.setBackground(Style.pressable(Style.CARD, open ? Style.BLUE : Style.STROKE, px(10), px(open ? 3 : 1)));
+        boolean open = split && (c.uid.equals(detailUid) || editing != null && c.uid.equals(editing.c.uid));
+        final Draft draft = repo.draft(c.uid);
+        final boolean alone = draft != null && repo.store.get(c.uid) == null;
+        row.setBackground(Style.pressable(Style.CARD, open ? Style.BLUE : draft != null ? Style.DRAFT : Style.STROKE, px(10), px(open ? 3 : draft != null ? 2 : 1)));
         row.setOnClickListener(v -> leaveDetail(() -> {
             rememberListPlace();
-            showCard(copy(c), false);
+            Draft d = repo.draft(c.uid);
+            if (d != null && repo.store.get(c.uid) == null) openDraft(d);
+            else showCard(copy(c), false);
             if (split && listAdapter != null) listAdapter.notifyDataSetChanged();
         }));
 
@@ -2042,6 +2278,7 @@ class Ui {
 
         LinearLayout chips = new LinearLayout(ctx);
         chips.setOrientation(LinearLayout.HORIZONTAL);
+        if (draft != null) chips.addView(chip(s(!alone ? R.string.draft_chip : draft.isNew ? R.string.draft_chip_new : R.string.draft_chip_withdrawn), Style.DRAFT), chipParams());
         final TextView age = chip("", Style.GREY);
         chips.addView(age, chipParams());
         final Treatment tq = c.earliestTourniquet();
@@ -2095,70 +2332,92 @@ class Ui {
         if (!repo.conflicts(c.uid).isEmpty()) toast(s(R.string.sync_saved_conflict, c.label()));
     }
 
-    /** What people have to settle on a card, one line per field: its name and the values it holds. */
-    private List<String> conflictLines(Card seen) {
-        List<String> out = new ArrayList<>();
-        for (String f : seen.conflictingFields()) {
-            List<String> shown = new ArrayList<>();
-            for (String v : seen.fieldValues(f)) shown.add(conflictValue(f, v));
-            out.add(s(R.string.sync_conflict_line, conflictLabel(f), join(shown, "  /  ")));
+    /** Whether a conflict still has no answer. */
+    private interface Open { boolean yes(); }
+    private interface ValuePick { void on(String value); }
+
+    /**
+     * One item with several values: its name and whether one was chosen, then a button per value
+     * over the whole width, blue for the one the form now holds by choice. {@code states} gets what
+     * brings the block up to date after the form changed.
+     */
+    private void conflictBlock(LinearLayout box, String name, final List<String> labels, final List<String> values,
+                               final Open open, final Holder now, final ValuePick pick, List<Runnable> states) {
+        LinearLayout line = new LinearLayout(ctx);
+        line.setGravity(Gravity.CENTER_VERTICAL);
+        line.addView(text(name, 14, true, Style.AMBER), chipParams());
+        final TextView state = chip("", Style.AMBER);
+        line.addView(state, chipParams());
+        box.addView(line, margins(0, 6, 0, 2));
+        final Button[] buttons = new Button[values.size()];
+        for (int i = 0; i < buttons.length; i++) {
+            final String v = values.get(i);
+            buttons[i] = clashButton(labels.get(i), () -> pick.on(v));
+            box.addView(buttons[i], margins(0, 2, 0, 2));
         }
-        String[] statuses = arr(R.array.status_labels), precedences = arr(R.array.precedence_labels);
-        List<String> st = new ArrayList<>(), pr = new ArrayList<>();
-        for (String v : seen.conflicting(Card.WHAT_STATUS))
-            try { st.add(statuses[Tccc.Status.valueOf(v).ordinal()]); } catch (RuntimeException e) { st.add(v); }
-        for (String v : seen.conflicting(Card.WHAT_PRECEDENCE))
-            try { pr.add(precedences[Tccc.Precedence.valueOf(v).ordinal()]); } catch (RuntimeException e) { pr.add(v); }
-        if (!st.isEmpty()) out.add(s(R.string.sync_conflict_line, s(R.string.sync_f_status), join(st, "  /  ")));
-        if (!pr.isEmpty()) out.add(s(R.string.sync_conflict_line, s(R.string.sync_f_precedence), join(pr, "  /  ")));
-        List<Entry> taken = seen.handovers();
-        if (taken.size() > 1) {
-            List<String> teams = new ArrayList<>();
-            for (Entry e : taken) teams.add(e.get("to"));
-            out.add(s(R.string.sync_conflict_line, s(R.string.sync_f_handover), join(teams, "  /  ")));
-        }
-        return out;
+        Runnable show = () -> {
+            boolean asks = open.yes();
+            int colour = asks ? Style.AMBER : Style.GREEN;
+            state.setText(s(asks ? R.string.clash_open : R.string.clash_chosen));
+            state.setTextColor(Style.on(colour));
+            state.setBackground(Style.round(colour, 0, px(6), 0));
+            String held = now.value();
+            for (int i = 0; i < buttons.length; i++) {
+                boolean on = !asks && values.get(i).equals(held);
+                buttons[i].setBackground(Style.pressable(on ? Style.BLUE : Style.CARD, on ? 0 : Style.GREY, px(8), on ? 0 : px(1)));
+                buttons[i].setTextColor(on ? Style.on(Style.BLUE) : Style.TEXT);
+            }
+        };
+        show.run();
+        states.add(show);
+    }
+
+    private interface Holder { String value(); }
+
+    /** "MEDIC-2, 14:31: 2PLT"; only the value when nobody is named, as for one taken over from a marker. */
+    private String theirsLabel(String what, Rebase.Theirs t) {
+        String v = conflictValue(what, t.value);
+        return t.author.isEmpty() ? v : s(R.string.clash_theirs, t.author, shownTime(t.time), v);
     }
 
     /**
-     * One conflicting field: its name, then one button per value. Tapping a value picks it to settle
-     * the conflict on the next save, and puts it in the field when the field is a text field.
+     * What happened to the card while it was being edited: one block per item both sides changed,
+     * then what only the others changed. {@code chosen} draws the card again with the value picked
+     * for a clash. Null when there is nothing to say.
      */
-    private void addPickRow(LinearLayout box, String label, final String what, List<String> values, List<String> labels,
-                            final Map<String, String> picks, final Map<String, EditText> fieldEdits) {
-        box.addView(text(s(R.string.sync_conflict_line, label, join(labels, "  /  ")), 14, true, Style.AMBER), margins(0, 6, 0, 2));
-        final TextView chosen = text("", 12, false, Style.TEXT);
-        LinearLayout buttons = new LinearLayout(ctx);
-        buttons.setOrientation(LinearLayout.HORIZONTAL);
-        for (int i = 0; i < values.size(); i++) {
-            final String v = values.get(i), shown = labels.get(i);
-            LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-            lp.setMargins(0, 0, px(6), 0);
-            buttons.addView(smallButton(shown, () -> {
-                picks.put(what, v);
-                EditText e = fieldEdits.get(what);
-                if (e != null) e.setText(v);
-                chosen.setText(s(R.string.sync_conflict_picked, shown));
-            }), lp);
+    private View clashBox(final Rebase r, final Casualty form, final ClashPick chosen, List<Runnable> states) {
+        if (r.clashes.isEmpty() && r.updated.isEmpty() && r.otherTbsa.isEmpty()) return null;
+        LinearLayout box = r.clashes.isEmpty() ? card() : card(s(R.string.clash_title));
+        for (final Rebase.Clash k : r.clashes) {
+            List<String> labels = new ArrayList<>(), values = new ArrayList<>();
+            labels.add(s(R.string.clash_mine, conflictValue(k.what, k.mine)));
+            values.add(k.mine);
+            for (Rebase.Theirs t : k.theirs) { labels.add(theirsLabel(k.what, t)); values.add(t.value); }
+            if (k.what.equals(CardBridge.NOTES)) { labels.add(s(R.string.clash_both)); values.add(k.both()); }
+            conflictBlock(box, conflictLabel(k.what), labels, values, () -> r.open(k, form), () -> Rebase.valueOn(form, k.what), v -> chosen.on(k, v), states);
         }
-        HorizontalScrollView scroll = new HorizontalScrollView(ctx);
-        scroll.addView(buttons);
-        box.addView(scroll);
-        box.addView(chosen, margins(2, 2, 0, 4));
+        if (!r.clashes.isEmpty()) box.addView(text(s(R.string.clash_hint), 12, false, Style.MUTED), margins(2, 6, 0, 0));
+        for (Rebase.Theirs t : r.otherTbsa)
+            box.addView(text(s(R.string.clash_tbsa, t.author, t.value.isEmpty() ? "-" : t.value), 13, false, Style.TEXT), margins(2, 6, 0, 0));
+        if (!r.updated.isEmpty()) {
+            List<String> names = new ArrayList<>();
+            for (String what : r.updated) names.add(conflictLabel(what));
+            box.addView(text(s(R.string.clash_updated, join(names, s(R.string.list_sep))), 13, false, Style.TEXT), margins(2, 6, 0, 0));
+        }
+        return box;
     }
 
-    /** As {@link #addPickRow} for the status or the precedence, when the screen shows them in conflict. */
-    private void addAssessmentPicks(LinearLayout box, Card seen, String what, String label, String[] names, Map<String, String> picks) {
-        List<String> values = seen.conflicting(what), labels = new ArrayList<>();
-        if (values.isEmpty()) return;
-        for (String v : values) {
-            String shown = v;
-            try {
-                shown = names[what.equals(Card.WHAT_STATUS) ? Tccc.Status.valueOf(v).ordinal() : Tccc.Precedence.valueOf(v).ordinal()];
-            } catch (RuntimeException e) { /* shown as stored */ }
-            labels.add(shown);
-        }
-        addPickRow(box, label, what, values, labels, picks, java.util.Collections.<String, EditText>emptyMap());
+    interface ClashPick { void on(Rebase.Clash clash, String value); }
+
+    /** A value of a conflict, over the whole width so a long note can be read. */
+    private Button clashButton(String label, Runnable r) {
+        Button b = secondary(label, r);
+        b.setGravity(Gravity.START | Gravity.CENTER_VERTICAL);
+        b.setSingleLine(false);
+        b.setMaxLines(4);
+        b.setEllipsize(android.text.TextUtils.TruncateAt.END);
+        b.setTextSize(14);
+        return b;
     }
 
     private String conflictLabel(String field) {
@@ -2177,6 +2436,13 @@ class Ui {
             case CardBridge.RESPONDER: return s(R.string.sync_f_responder);
             case CardBridge.INCIDENT: return s(R.string.sync_f_incident);
             case Card.POS: return s(R.string.sync_f_pos);
+            case Card.WHAT_STATUS: return s(R.string.sync_f_status);
+            case Card.WHAT_PRECEDENCE: return s(R.string.sync_f_precedence);
+            case Card.WHAT_TBSA: return s(R.string.tbsa_title);
+            case Entry.VITALS: return s(R.string.timeline_vitals);
+            case Entry.TX: return s(R.string.timeline_tx);
+            case Entry.WOUND: return s(R.string.sync_f_wounds);
+            case Entry.BURN: return s(R.string.mode_burns);
             default: return field;
         }
     }
@@ -2186,6 +2452,17 @@ class Ui {
             if (field.equals(Card.POS)) { String[] p = v.split(","); return repo.mgrs(Double.parseDouble(p[0]), Double.parseDouble(p[1])); }
             if (field.equals(CardBridge.TIME_OF_INJURY))
                 return shownTime(Long.parseLong(v));
+            if (field.equals(Card.WHAT_STATUS)) return arr(R.array.status_labels)[Tccc.Status.valueOf(v).ordinal()];
+            if (field.equals(Card.WHAT_PRECEDENCE)) return arr(R.array.precedence_labels)[Tccc.Precedence.valueOf(v).ordinal()];
+            if (field.equals(CardBridge.PATIENT_TYPE)) return arr(R.array.patient_type_labels)[Tccc.PatientType.valueOf(v).ordinal()];
+            if (field.equals(CardBridge.SEX) && !v.isEmpty()) return arr(R.array.sex_labels)[java.util.Arrays.asList(SEX_VALUES).indexOf(v)];
+            if (field.equals(CardBridge.MECHANISM)) {
+                String[] moi = v.split("\\|", 2);
+                List<String> parts = new ArrayList<>();
+                for (String m : moi[0].split(",")) if (!m.isEmpty()) parts.add(label(R.array.mechanism_labels, Tccc.Mechanism.valueOf(m)));
+                if (moi.length > 1 && !moi[1].isEmpty()) parts.add(moi[1]);
+                return parts.isEmpty() ? "-" : join(parts, s(R.string.list_sep));
+            }
         } catch (RuntimeException e) { /* shown as stored */ }
         String t = v.replace('|', ' ').trim();
         return t.isEmpty() ? "-" : t;
@@ -2228,7 +2505,7 @@ class Ui {
         }
     }
 
-    /** Opens the card of {@code uid}, asking first when the open card has changes not saved; false when there is none. */
+    /** Opens the card of {@code uid}, keeping what was edited on the open one; false when there is none. */
     boolean openCard(String uid) {
         final Casualty c = repo.store.get(uid);
         if (c == null) return false;
@@ -2241,8 +2518,8 @@ class Ui {
     }
 
     /**
-     * Opens the 9-line request of {@code uid}, whoever made it, asking first when the open card has
-     * changes not saved; false when no such request is on the map.
+     * Opens the 9-line request of {@code uid}, whoever made it, keeping what was edited on the open
+     * card; false when no such request is on the map.
      */
     boolean openRequest(final String uid) {
         if (repo.request(uid) == null) return false;
@@ -2250,7 +2527,12 @@ class Ui {
         return true;
     }
 
+    /** Opens a card: with the edits kept for it when it has a draft, else as saved. */
     void showCard(final Casualty c, final boolean isNew) {
+        Draft d = isNew || repo.isReadOnly(c.uid) ? null : repo.draft(c.uid);
+        if (d != null && !d.isNew) { openDraft(d); return; }
+        // Saved since, just before ATAK was stopped.
+        if (d != null) repo.dropDraft(c.uid);
         // The card this screen opens on. A save replaces what it showed and keeps what arrived since.
         long start = SystemClock.uptimeMillis();
         Card shown;
@@ -2262,25 +2544,46 @@ class Ui {
             toast(s(R.string.card_unreadable, c.label()));
             return;
         }
-        showCard(c, isNew, shown, new HashMap<String, String>());
+        showCard(c, isNew, shown, new HashMap<String, String>(), null, null, null);
         if (BuildConfig.DEBUG) Log.d(TAG, "card " + c.uid + " built in " + (SystemClock.uptimeMillis() - start) + " ms");
     }
 
     /**
      * The card screen for {@code c} as the form, opened on {@code seen}. {@code picks} are conflict
-     * values already picked, kept when the screen is reloaded.
+     * values already picked, kept when the screen is reloaded. {@code moved} is how the edits were
+     * moved onto a card that had changed meanwhile, with what both sides changed; null when they were not.
+     * {@code saved} is the form of the card as saved ({@link CardBridge#held}), or null when {@code c}
+     * is that. {@code from} is the draft the edits were kept in, or null.
      */
-    private void showCard(final Casualty c, final boolean isNew, final Card seen, final Map<String, String> picks) {
+    private void showCard(final Casualty c, final boolean isNew, final Card seen, final Map<String, String> picks, final Rebase moved,
+                          final String saved, final Draft from) {
         final LinearLayout col = screen();
         // Where the sections sit in two columns, the buttons are no wider than one of them.
         ((ButtonColumn) col).capToSectionColumn(px(SECTIONS_TWO_COLUMNS_DP), px(SECTIONS_GAP_DP));
         if (!isNew) { repo.setOpenCard(c.uid); detailUid = c.uid; }
-        col.addView(backButton(R.string.back_discard), margins(0, 0, 0, 8));
+        // The draft's card was withdrawn meanwhile: what was edited can be read and given up.
+        final boolean gone = from != null && !isNew && repo.store.get(c.uid) == null;
+        // One button while nothing is edited, two once something is; both rows are as high, so nothing moves.
+        final Button back = backButton(R.string.back);
+        final boolean leftover = !isNew && (gone || repo.isReadOnly(c.uid)) && repo.draft(c.uid) != null;
+        final View editedRow = row(danger(s(R.string.discard_edits), () -> confirmDiscard(c, isNew)),
+                secondary(s(leftover ? R.string.back : R.string.keep_draft_back), () -> leaveDetail(this::showList)));
+        editedRow.setVisibility(leftover ? View.VISIBLE : View.GONE);
+        back.setVisibility(leftover ? View.GONE : View.VISIBLE);
+        LinearLayout top = column();
+        top.addView(back, margins(0, 3, 0, 3));
+        top.addView(editedRow);
+        col.addView(top, margins(0, 0, 0, 8));
         col.addView(header(isNew ? s(R.string.new_casualty) : s(R.string.tccc_card, c.label()), repo.mgrs(c.lat, c.lon)));
         // A 0.6.1 casualty or a newer version's card: shown as it came, never saved or sent from here.
-        final boolean readOnly = !isNew && repo.isReadOnly(c.uid);
+        final boolean readOnly = gone || !isNew && repo.isReadOnly(c.uid);
         formLocked = readOnly;
-        if (readOnly) col.addView(text(s(repo.isReceivedOld(c.uid) ? R.string.received_old_note : R.string.newer_note), 13, true, Style.AMBER),
+        // Hidden, but not taken out, once the form is as saved again: the draft is gone then.
+        final TextView draftLine = from == null ? null : text(s(R.string.draft_from, shownTime(from.updated)), 13, true, Style.DRAFT);
+        if (draftLine != null) col.addView(draftLine, margins(2, 0, 0, 4));
+        if (from != null && !repo.draftsStored()) col.addView(text(s(R.string.draft_memory_note), 12, false, Style.AMBER), margins(2, 0, 0, 4));
+        if (gone) col.addView(text(s(R.string.draft_withdrawn_note, seen.lastEditor()), 13, true, Style.AMBER), margins(2, 0, 0, 8));
+        else if (readOnly) col.addView(text(s(repo.isReceivedOld(c.uid) ? R.string.received_old_note : R.string.newer_note), 13, true, Style.AMBER),
                 margins(2, 0, 0, 8));
         if (!isNew) {
             // Who made the newest edit, from the card's records; an earlier version's card names its last saver.
@@ -2300,7 +2603,7 @@ class Ui {
         final Runnable[] reload = new Runnable[1];
         updated.addView(smallButton(s(R.string.card_reload), () -> reload[0].run()), margins(0, 4, 0, 0));
         col.addView(updated, margins(0, 0, 0, 8));
-        if (!isNew) {
+        if (!isNew && !gone) {
             final int seenState = Digest.state(seen);
             cardChanged = () -> {
                 Integer curState = repo.summaryState(c.uid);
@@ -2328,24 +2631,59 @@ class Ui {
         col.addView(timeline);
         final int cardFrom = col.getChildCount();
         // Values the user picked to settle a conflict (the picks map); a save settles only those and what was typed.
-        // The text fields by card field, so a pick also shows in the field.
-        final Map<String, EditText> fieldEdits = new HashMap<>();
-        if (!conflictLines(seen).isEmpty()) {
+        // The field or button of each item, outlined in amber while a conflict on it has no answer.
+        final Map<String, Mark> marks = new HashMap<>();
+        final Map<String, Open> open = new java.util.LinkedHashMap<>();
+        // Brings the conflict boxes and the outlines up to date with the form.
+        final List<Runnable> states = new ArrayList<>();
+        // Draws the card again after a value was picked, which may be for any control on it.
+        final Runnable redraw = () -> {
+            final int y = detailScrollY();
+            Editing e = editing;
+            // Kept from the form: the fields do not show the value picked yet.
+            e.keep(false);
+            editing = null;
+            showCard(c, isNew, seen, picks, moved, e.saved, from);
+            restoreDetailScroll(y);
+            if (cardChanged != null) cardChanged.run();
+        };
+        if (moved != null) {
+            for (final Rebase.Clash k : moved.clashes) open.put(k.what, () -> moved.open(k, c));
+            View box = clashBox(moved, c, (clash, value) -> {
+                editing.readFields();
+                moved.settle(clash, c, value);
+                redraw.run();
+            }, states);
+            if (box != null) col.addView(box);
+        }
+        // What the clash box asks about is not asked a second time.
+        final List<String> torn = seen.conflictingFields();
+        for (String what : new String[] { Card.WHAT_STATUS, Card.WHAT_PRECEDENCE }) if (seen.conflict(what)) torn.add(what);
+        torn.removeAll(open.keySet());
+        if (!torn.isEmpty() || seen.handovers().size() > 1) {
             LinearLayout warn = card(s(R.string.sync_conflict_title));
-            for (String f : seen.conflictingFields()) {
-                List<String> values = seen.fieldValues(f), labels = new ArrayList<>();
-                for (String v : values) labels.add(conflictValue(f, v));
-                addPickRow(warn, conflictLabel(f), f, values, labels, picks, fieldEdits);
+            // What the card shows while nobody has chosen; another value on the form is an answer too.
+            final Casualty shows = CardBridge.project(seen);
+            for (final String what : torn) {
+                List<String> values = new ArrayList<>(), labels = new ArrayList<>();
+                for (Rebase.Theirs t : Rebase.conflict(seen, what)) { values.add(t.value); labels.add(theirsLabel(what, t)); }
+                final Open asks = () -> !picks.containsKey(what) && Rebase.valueOn(c, what).equals(Rebase.valueOn(shows, what));
+                conflictBlock(warn, conflictLabel(what), labels, values, asks,
+                        () -> what.equals(Card.POS) ? picks.get(what) : Rebase.valueOn(c, what), v -> {
+                            editing.readFields();
+                            picks.put(what, v);
+                            Rebase.putOn(c, what, v);
+                            redraw.run();
+                        }, states);
+                open.put(what, asks);
             }
-            addAssessmentPicks(warn, seen, Card.WHAT_STATUS, s(R.string.sync_f_status), arr(R.array.status_labels), picks);
-            addAssessmentPicks(warn, seen, Card.WHAT_PRECEDENCE, s(R.string.sync_f_precedence), arr(R.array.precedence_labels), picks);
             List<Entry> taken = seen.handovers();
             if (taken.size() > 1) {
                 List<String> teams = new ArrayList<>();
                 for (Entry e : taken) teams.add(e.get("to"));
                 warn.addView(text(s(R.string.sync_conflict_line, s(R.string.sync_f_handover), join(teams, "  /  ")), 14, true, Style.AMBER));
             }
-            warn.addView(text(s(R.string.sync_conflict_hint), 12, false, Style.MUTED));
+            if (!torn.isEmpty()) warn.addView(text(s(R.string.sync_conflict_hint), 12, false, Style.MUTED), margins(2, 6, 0, 0));
             if (taken.size() > 1) warn.addView(text(s(R.string.handover_conflict_hint), 12, false, Style.MUTED));
             col.addView(warn);
         }
@@ -2361,22 +2699,28 @@ class Ui {
         final Button sex = picker(s(R.string.label_sex), arr(R.array.sex_labels),
                 Math.max(0, java.util.Arrays.asList(SEX_VALUES).indexOf(c.sex)), i -> c.sex = SEX_VALUES[i]);
         id.addView(row(roster, sex)); id.addView(row(name, unit)); id.addView(row(allergies, withBloodMenu(blood)));
-        fieldEdits.put(CardBridge.ROSTER, roster); fieldEdits.put(CardBridge.NAME, name); fieldEdits.put(CardBridge.UNIT, unit);
-        fieldEdits.put(CardBridge.ALLERGIES, allergies); fieldEdits.put(CardBridge.BLOOD, blood);
+        marks.put(CardBridge.ROSTER, fieldMark(roster)); marks.put(CardBridge.NAME, fieldMark(name)); marks.put(CardBridge.UNIT, fieldMark(unit));
+        marks.put(CardBridge.ALLERGIES, fieldMark(allergies)); marks.put(CardBridge.BLOOD, fieldMark(blood)); marks.put(CardBridge.SEX, buttonMark(sex));
         // The incident is chosen when the card is created and is fixed afterwards.
         final EditText incident = isNew ? edit(s(R.string.hint_incident), c.incident, TEXT) : null;
         if (incident != null) id.addView(incident);
-        else id.addView(text(s(R.string.incident_line, c.incident.isEmpty() ? s(R.string.incident_none) : c.incident), 13, false, Style.MUTED), margins(2, 6, 0, 0));
+        else {
+            TextView line = text(s(R.string.incident_line, c.incident.isEmpty() ? s(R.string.incident_none) : c.incident), 13, false, Style.MUTED);
+            id.addView(line, margins(2, 6, 0, 0));
+            marks.put(CardBridge.INCIDENT, boxMark(line));
+        }
         col.addView(id);
 
         // --- evacuation
         LinearLayout ev = card(s(R.string.section_evacuation));
-        ev.addView(row(
-                picker(s(R.string.label_precedence), precedenceOptions(), c.precedence.ordinal(), i -> c.precedence = Tccc.Precedence.values()[i]),
-                picker(s(R.string.label_type), arr(R.array.patient_type_labels), c.patientType.ordinal(), i -> c.patientType = Tccc.PatientType.values()[i])));
-        ev.addView(row(
-                picker(s(R.string.label_nationality), arr(R.array.nationality_choice_labels), Nationalities.indexOf(c), i -> Nationalities.apply(c, i)),
-                picker(s(R.string.label_status), arr(R.array.status_labels), c.status.ordinal(), i -> c.status = Tccc.Status.values()[i])));
+        Button precedence = picker(s(R.string.label_precedence), precedenceOptions(), c.precedence.ordinal(), i -> c.precedence = Tccc.Precedence.values()[i]);
+        Button type = picker(s(R.string.label_type), arr(R.array.patient_type_labels), c.patientType.ordinal(), i -> c.patientType = Tccc.PatientType.values()[i]);
+        Button nationality = picker(s(R.string.label_nationality), arr(R.array.nationality_choice_labels), Nationalities.indexOf(c), i -> Nationalities.apply(c, i));
+        Button status = picker(s(R.string.label_status), arr(R.array.status_labels), c.status.ordinal(), i -> c.status = Tccc.Status.values()[i]);
+        ev.addView(row(precedence, type));
+        ev.addView(row(nationality, status));
+        marks.put(Card.WHAT_PRECEDENCE, buttonMark(precedence)); marks.put(CardBridge.PATIENT_TYPE, buttonMark(type));
+        marks.put(CardBridge.NATIONALITY, buttonMark(nationality)); marks.put(Card.WHAT_STATUS, buttonMark(status));
         final List<NineLine> inRequests = isNew ? new ArrayList<NineLine>() : repo.requestsFor(c.uid);
         for (final NineLine n : inRequests)
             ev.addView(secondary(s(R.string.in_request, n.title), () -> showRequest(n.uid)), margins(0, 4, 0, 0));
@@ -2390,6 +2734,7 @@ class Ui {
         showToi.run();
         clocks.add(showToi);
         moi.addView(toi);
+        marks.put(CardBridge.TIME_OF_INJURY, boxMark(toi));
         moi.addView(row(
                 secondary(s(R.string.minus_5_min), () -> { c.timeOfInjury = (c.timeOfInjury > 0 ? c.timeOfInjury : System.currentTimeMillis()) - 5 * 60000L; showToi.run(); }),
                 secondary(s(R.string.now), () -> { c.timeOfInjury = System.currentTimeMillis(); showToi.run(); }),
@@ -2397,15 +2742,17 @@ class Ui {
                 secondary(s(R.string.time_button), () -> timeDialog(s(R.string.toi_time_title), c.timeOfInjury, t -> { c.timeOfInjury = t; showToi.run(); })),
                 // Not known: no time is better than a guess that the elapsed time and the reports would trust.
                 secondary(s(R.string.unknown_short), () -> { c.timeOfInjury = 0; showToi.run(); })));
-        LinearLayout moiRow = null;
+        LinearLayout moiRow = null, moiBox = column();
+        moi.addView(moiBox);
+        marks.put(CardBridge.MECHANISM, boxMark(moiBox));
         for (final Tccc.Mechanism m : Tccc.Mechanism.values()) {
-            if (moiRow == null || moiRow.getChildCount() == 3) { moiRow = new LinearLayout(ctx); moi.addView(moiRow); }
+            if (moiRow == null || moiRow.getChildCount() == 3) { moiRow = new LinearLayout(ctx); moiBox.addView(moiRow); }
             final CheckBox cb = check(label(R.array.mechanism_labels, m), c.mechanisms.contains(m));
             cb.setOnClickListener(v -> { if (cb.isChecked()) c.mechanisms.add(m); else c.mechanisms.remove(m); });
             moiRow.addView(cb, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1));
         }
         final EditText moiOther = edit(s(R.string.hint_moi_other), c.mechanismOther, TEXT);
-        moi.addView(moiOther);
+        moiBox.addView(moiOther);
         col.addView(moi);
 
         // --- injuries on the body diagram
@@ -2727,7 +3074,7 @@ class Ui {
         notesLp.height = 0;
         notesLp.weight = 1;
         nt.addView(notes, notesLp); nt.addView(responder);
-        fieldEdits.put(CardBridge.NOTES, notes); fieldEdits.put(CardBridge.RESPONDER, responder);
+        marks.put(CardBridge.NOTES, fieldMark(notes)); marks.put(CardBridge.RESPONDER, fieldMark(responder));
         col.addView(nt);
         // Where there is room the sections sit as boxes in two columns: who the casualty is,
         // evacuation, injuries and notes on the left; what happened and the care given on the right.
@@ -2743,38 +3090,68 @@ class Ui {
         if (readOnly) for (int i = cardFrom; i < col.getChildCount(); i++) lock(col.getChildAt(i));
 
         final Runnable apply = () -> {
-            c.rosterId = str(roster); c.name = str(name); c.unit = str(unit); c.allergies = str(allergies); c.bloodType = str(blood);
-            c.mechanismOther = str(moiOther); c.notes = str(notes); c.firstResponder = str(responder);
-            if (incident != null) c.incident = str(incident);
+            c.rosterId = typed(roster); c.name = typed(name); c.unit = typed(unit); c.allergies = typed(allergies); c.bloodType = typed(blood);
+            c.mechanismOther = typed(moiOther); c.notes = typed(notes); c.firstResponder = typed(responder);
+            if (incident != null) c.incident = typed(incident);
         };
+        for (final Map.Entry<String, Open> x : open.entrySet()) {
+            final Mark m = marks.get(x.getKey());
+            if (m != null) states.add(() -> m.amber(x.getValue().yes()));
+        }
+        for (Runnable r : states) r.run();
         // Open the screen again on the card as it is now, with what was changed here and not saved
-        // applied on top: what arrived shows in the fields the user did not touch, and their edits stay.
+        // applied on top: what arrived shows in the fields the user did not touch, their edits stay,
+        // and what both sides changed is asked about.
         reload[0] = () -> {
-            apply.run();
-            Card fresh = repo.snapshot(c.uid);
-            Card draft = fresh.copy();
-            CardBridge.applyEdit(draft, seen, c, "draft", "", System.currentTimeMillis(), picks);
-            Casualty form = CardBridge.project(draft);
-            Map<String, String> kept = new HashMap<>();
-            for (Map.Entry<String, String> p : picks.entrySet())
-                if (fresh.conflictingFields().contains(p.getKey()) || fresh.conflict(p.getKey())) kept.put(p.getKey(), p.getValue());
-            showCard(form, false, fresh, kept);
+            if (editing == null) {
+                Casualty now = repo.store.get(c.uid);
+                if (now == null) showList(); else showCard(copy(now), false);
+                return;
+            }
+            keepEdits();
+            if (repo.store.get(c.uid) == null) {
+                // Withdrawn by someone meanwhile: what was edited can still be read.
+                Draft d = repo.draft(c.uid);
+                if (d != null) openDraft(d); else showList();
+                return;
+            }
+            Editing e = editing;
+            Rebase r = new Rebase(e.seen(), c, e.picks(), repo.snapshot(c.uid), System.currentTimeMillis());
+            editing = null;
+            reopen(r, null);
         };
-        // What the form holds now, to tell later whether anything was changed and not saved.
-        apply.run();
-        final String opened = CotCodec.toCot(c, 0L, 0L) + picks;
-        if (!readOnly) cardDirty = () -> { apply.run(); return !(CotCodec.toCot(c, 0L, 0L) + picks).equals(opened); };
+        // A clash not settled is saved as written without sight of the other value, so both are kept.
+        final Saver save = send -> {
+            Editing e = editing;
+            boolean ok = repo.save(c, e.seen(), send, e.picks());
+            // Refused when the card can no longer be changed here: the edits stay in the draft.
+            if (!repo.isReadOnly(c.uid)) e.end();
+            return ok;
+        };
+        if (!readOnly) {
+            final Editing[] mine = new Editing[1];
+            mine[0] = new Editing(c, isNew, seen, picks, moved, saved, apply, () -> {
+                editedRow.setVisibility(mine[0].dirty ? View.VISIBLE : View.GONE);
+                back.setVisibility(mine[0].dirty ? View.GONE : View.VISIBLE);
+                if (draftLine != null) draftLine.setVisibility(mine[0].dirty ? View.VISIBLE : View.INVISIBLE);
+                for (Runnable r : states) r.run();
+            });
+            editing = mine[0];
+            mine[0].show.run();
+            // What was edited came to the same as the card is now.
+            if (!mine[0].dirty) repo.dropDraft(c.uid);
+        }
         if (!readOnly) actions.addView(row(
                 primary(s(R.string.save_send), () -> {
                     apply.run();
-                    toast(repo.save(c, seen, true, picks) ? s(R.string.saved_sent, c.label()) : s(R.string.saved_rejected));
+                    toast(save.on(true) ? s(R.string.saved_sent, c.label()) : s(R.string.saved_rejected));
                     remindStillListed(c, inRequests);
                     warnOfConflicts(c);
                     showList();
                 }),
                 secondary(s(R.string.save_only), () -> {
                     apply.run();
-                    repo.save(c, seen, false, picks); toast(s(R.string.saved_local, c.label()));
+                    save.on(false); toast(s(R.string.saved_local, c.label()));
                     remindStillListed(c, inRequests);
                     warnOfConflicts(c);
                     showList();
@@ -2791,7 +3168,7 @@ class Ui {
                     .setTitle(s(R.string.delete_title, c.label()))
                     .setMessage(s(R.string.delete_message))
                     .setNegativeButton(s(R.string.cancel), null)
-                    .setPositiveButton(s(R.string.withdraw), (d, w) -> { repo.withdraw(c.uid); toast(s(R.string.deleted, c.label())); showList(); })
+                    .setPositiveButton(s(R.string.withdraw), (d, w) -> { editing = null; repo.withdraw(c.uid); toast(s(R.string.deleted, c.label())); showList(); })
                     .show()), margins(0, 18, 0, 0));
         }
         sections.add(actions, true);
@@ -2982,6 +3359,8 @@ class Ui {
     }
 
     interface TimeCb { void on(long t); }
+    /** Saves the open card, and sends it when asked; false when it was refused or not sent. */
+    interface Saver { boolean on(boolean send); }
 
     /**
      * A date and time, no later than now, in the time zone the screens show (local, or UTC when
@@ -3725,6 +4104,8 @@ class Ui {
 
     /** Empties the detail column and forgets what its screen followed. */
     private void resetDetail() {
+        // Whatever replaces a card, its edits are kept first.
+        keepEdits();
         // The language can also be changed under ATAK Settings while the pane is closed.
         if (!Lang.tag().equals(resTag)) { resTag = Lang.tag(); res = Lang.resources(ctx); }
         formLocked = false;
@@ -3732,7 +4113,7 @@ class Ui {
         overviewVisible = false;
         settingsVisible = false;
         cardChanged = null;
-        cardDirty = null;
+        editing = null;
         burnBarChanged = null;
         detailUid = null;
         detailBack = null;
@@ -3848,7 +4229,29 @@ class Ui {
         e.setPadding(px(10), px(9), px(10), px(9));
         LinearLayout.LayoutParams lp = margins(0, 3, 0, 3);
         e.setLayoutParams(lp);
+        e.addTextChangedListener(new android.text.TextWatcher() {
+            @Override public void beforeTextChanged(CharSequence t, int a, int b, int n) { }
+            @Override public void onTextChanged(CharSequence t, int a, int b, int n) { }
+            @Override public void afterTextChanged(android.text.Editable t) {
+                if (editing == null) return;
+                root.removeCallbacks(checkEdits);
+                root.postDelayed(checkEdits, TEXT_SETTLE_MS);
+            }
+        });
         return e;
+    }
+
+    /** Outlines a control on the card in amber, or draws it as usual. */
+    private interface Mark { void amber(boolean on); }
+
+    private Mark fieldMark(final EditText e) {
+        return on -> e.setBackground(Style.round(Style.FIELD, on ? Style.AMBER : Style.STROKE, px(8), px(on ? 2 : 1)));
+    }
+    private Mark buttonMark(final Button b) {
+        return on -> b.setBackground(Style.pressable(Style.CARD, on ? Style.AMBER : Style.GREY, px(8), px(on ? 2 : 1)));
+    }
+    private Mark boxMark(final View v) {
+        return on -> v.setBackground(on ? Style.round(Style.CARD, Style.AMBER, px(8), px(2)) : null);
     }
 
     private Button button(String label, int fill, int stroke, int textColour, final Runnable r) {
@@ -4042,6 +4445,12 @@ class Ui {
 
     private int px(int dps) { return Math.round(dps * dp); }
     private static String str(EditText e) { return e.getText().toString().trim(); }
+    /** The text of a field of the card; see {@link #leaveOutComposing}. */
+    private String typed(EditText e) {
+        if (!leaveOutComposing) return str(e);
+        android.text.Editable t = e.getText();
+        return Zhuyin.withoutComposing(t, BaseInputConnection.getComposingSpanStart(t), BaseInputConnection.getComposingSpanEnd(t)).trim();
+    }
     private static Integer num(String s, int min, int max) {
         try { int v = Integer.parseInt(s.trim()); return v < min || v > max ? null : v; } catch (Exception e) { return null; }
     }

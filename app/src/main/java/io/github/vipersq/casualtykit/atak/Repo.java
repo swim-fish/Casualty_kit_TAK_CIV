@@ -59,6 +59,7 @@ import io.github.vipersq.casualtykit.core.crdt.CardBridge;
 import io.github.vipersq.casualtykit.core.crdt.CardCot;
 import io.github.vipersq.casualtykit.core.crdt.Digest;
 import io.github.vipersq.casualtykit.core.store.CardStorage;
+import io.github.vipersq.casualtykit.core.store.Draft;
 import io.github.vipersq.casualtykit.core.store.Migration;
 import io.github.vipersq.casualtykit.core.store.CardCache;
 import io.github.vipersq.casualtykit.core.store.Summary;
@@ -300,6 +301,7 @@ class Repo implements CotServiceRemote.CotEventListener {
                 rows.addAll(adoptLeftovers(db, rows));
                 moveToMigrated();
                 int n = loadRows(db, rows);
+                loadDrafts(db);
                 compactLater();
                 return n;
             }
@@ -500,6 +502,80 @@ class Repo implements CotServiceRemote.CotEventListener {
                 Log.e(TAG, "could not delete saved card " + uid, e);
             }
         }
+    }
+
+    // ------------------------------------------------------------------ drafts
+
+    /** Edits not saved yet, by card; see {@link Draft}. All of them are held: there are as many as cards left half edited. */
+    private final Map<String, Draft> drafts = new java.util.concurrent.ConcurrentHashMap<>();
+
+    /** Takes up the stored drafts, and stores those kept while the database was not open yet. Loader thread. */
+    private void loadDrafts(SqliteCardStorage db) {
+        try {
+            List<Draft> stored = db.drafts();
+            for (Draft d : drafts.values()) db.putDraft(d);
+            for (Draft d : stored) if (!drafts.containsKey(d.uid)) drafts.put(d.uid, d);
+        } catch (Exception e) {
+            Log.e(TAG, "could not read the drafts", e);
+        }
+    }
+
+    /** The draft of a card, or null. */
+    Draft draft(String uid) { return drafts.get(uid); }
+
+    List<Draft> drafts() { return new ArrayList<>(drafts.values()); }
+
+    /** Whether drafts are still there after ATAK is stopped; without the database they are in memory only. */
+    boolean draftsStored() { return storage != null; }
+
+    /** Keeps a draft on this device, replacing the card's earlier one. */
+    void keepDraft(final Draft d) {
+        drafts.put(d.uid, d);
+        draftIo(db -> db.putDraft(d));
+    }
+
+    /** Removes the draft of a card; true when there was one. */
+    boolean dropDraft(final String uid) {
+        if (drafts.remove(uid) == null) return false;
+        draftIo(db -> db.removeDraft(uid));
+        return true;
+    }
+
+    /** Removes every draft and returns how many there were. Saved cards stay as they are. */
+    int dropDrafts() {
+        int n = drafts.size();
+        drafts.clear();
+        // Also those that could not be read.
+        draftIo(SqliteCardStorage::removeDrafts);
+        return n;
+    }
+
+    /** The drafts of cards in an incident, or all of them when {@code incident} is null. */
+    List<Draft> draftsIn(String incident) {
+        List<Draft> out = new ArrayList<>();
+        for (Draft d : drafts.values()) {
+            Casualty c = store.get(d.uid);
+            if (incident == null || incident.equals((c == null ? d.shown() : c).incident)) out.add(d);
+        }
+        return out;
+    }
+
+    private interface DraftIo { void on(SqliteCardStorage db) throws Exception; }
+
+    /** Changes the stored drafts on the storage thread, in the order asked for. */
+    private void draftIo(final DraftIo change) {
+        final SqliteCardStorage db = storage;
+        if (db == null) return;
+        Runnable io = () -> {
+            // Removed with everything else meanwhile: opening it again would bring the file back.
+            if (storage != db) return;
+            try { change.on(db); } catch (Exception e) { Log.e(TAG, "could not store a draft", e); }
+        };
+        java.util.concurrent.ExecutorService ex = ioExecutor;
+        if (ex != null && !ex.isShutdown()) {
+            try { ex.execute(io); return; } catch (java.util.concurrent.RejectedExecutionException ignored) { }
+        }
+        io.run();
     }
 
     /**
@@ -1119,6 +1195,7 @@ class Repo implements CotServiceRemote.CotEventListener {
             card.callsign(device(), callsign());
             cards.put(uid, card);
         }
+        dropDraft(uid);
         commit(card, true);
     }
 
@@ -1153,6 +1230,7 @@ class Repo implements CotServiceRemote.CotEventListener {
     int deleteIncident(String incident) {
         List<String> uids = new ArrayList<>();
         for (Casualty c : store.sorted()) if (incident == null || incident.equals(c.incident)) uids.add(c.uid);
+        for (Draft d : draftsIn(incident)) dropDraft(d.uid);
         forgetAll(uids, true);
         if (!uids.isEmpty()) changed();
         return uids.size();
@@ -1162,6 +1240,7 @@ class Repo implements CotServiceRemote.CotEventListener {
     int deletePrefix(String prefix) {
         java.util.Set<String> found = new java.util.LinkedHashSet<>();
         for (Casualty c : store.sorted()) if (c.uid.startsWith(prefix)) found.add(c.uid);
+        for (String u : drafts.keySet()) if (u.startsWith(prefix)) dropDraft(u);
         synchronized (this) { for (String u : cards.keySet()) if (u.startsWith(prefix)) found.add(u); }
         List<String> uids = new ArrayList<>(found);
         forgetAll(uids, true);
@@ -1265,6 +1344,7 @@ class Repo implements CotServiceRemote.CotEventListener {
         synchronized (this) { cards.clear(); newer.clear(); receivedOld.clear(); }
         summaries.clear();
         unreadable.clear();
+        drafts.clear();
         final SqliteCardStorage db = storage;
         storage = null;
         // Files from now on; every card left in memory is held there.
@@ -1356,6 +1436,7 @@ class Repo implements CotServiceRemote.CotEventListener {
     private void forgetHere(String uid, boolean marker) {
         synchronized (this) { cards.remove(uid); newer.remove(uid); receivedOld.remove(uid); }
         summaries.remove(uid);
+        dropDraft(uid);
         markerSeen.remove(uid);
         oldCopySeen.remove(uid);
         sendLog.forget(uid);

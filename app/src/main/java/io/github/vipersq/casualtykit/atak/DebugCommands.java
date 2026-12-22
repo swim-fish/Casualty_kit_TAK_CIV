@@ -35,6 +35,7 @@ import io.github.vipersq.casualtykit.core.crdt.Card;
  * {@code dump} logs every stored card with the SHA-256 of its event; {@code verify} makes every
  * stored summary again from its event and logs how many differ; {@code dropsummaries} removes every
  * stored summary so the next start makes them again.
+ * {@code drafts} logs the edits not saved yet.
  * {@code open} holds the card as a screen would; a later {@code save} for the same uid then saves
  * from that held copy, as a screen that stayed open while updates arrived. Without a held copy
  * {@code save} opens and saves at once. Fields: name, blood, sex, allergies, unit, notes, status,
@@ -93,6 +94,17 @@ final class DebugCommands extends BroadcastReceiver {
                 MapShow.setMode(Integer.parseInt(i.getStringExtra("mode")));
                 repo.mapRuleChanged();
                 Log.i(TAG, "map shows mode " + MapShow.mode());
+                return;
+            }
+            // Edits not saved yet: which cards, and the text fields as they would come back.
+            if ("drafts".equals(op)) {
+                java.util.List<io.github.vipersq.casualtykit.core.store.Draft> all = repo.drafts();
+                Log.i(TAG, "drafts: " + all.size() + ", stored=" + repo.draftsStored());
+                for (io.github.vipersq.casualtykit.core.store.Draft d : all) {
+                    Casualty f = d.shown();
+                    Log.i(TAG, "draft " + d.uid + " new=" + d.isNew + " name=" + f.name + " unit=" + f.unit + " notes=" + f.notes.replace('\n', '/')
+                            + " " + f.precedence + " vitals=" + f.vitals.size() + " injuries=" + f.injuries.size() + " picks=" + d.picks);
+                }
                 return;
             }
             if ("markers".equals(op)) { Log.i(TAG, "markers: " + repo.markerCounts()); return; }

@@ -148,6 +148,8 @@ public class CasualtyKitPlugin implements IPlugin {
             for (MapItem mi : MapView.getMapView().getRootGroup().deepFindItems("type", menu.getKey()))
                 if (menu.getValue().equals(mi.getMetaString("menu", null))) mi.removeMetaData("menu");
         }
+        // Edits not saved yet, while the storage is still open.
+        if (ui != null) ui.keepEdits();
         repo.stop();
         if (ui != null) ui.dispose();
         // Close the pane so its views and the Ui behind them are not left on screen by an unloaded plugin.

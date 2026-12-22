@@ -28,12 +28,28 @@
     <string name="full_screen">全畫面</string>
     <string name="full_screen_exit">離開全畫面</string>
     <string name="close_detail">關閉</string>
-    <string name="close_discard">關閉（放棄變更）</string>
     <string name="select_casualty">從清單選擇一位傷患。</string>
-    <string name="discard_title">放棄變更？</string>
-    <string name="discard_message">開啟中的傷患卡有尚未儲存的變更。</string>
+    <string name="discard_title">要放棄編輯嗎？</string>
+    <string name="discard_message">傷患卡會回到上次儲存的內容，之前暫存的修改也會一併放棄。</string>
     <string name="discard">放棄</string>
     <string name="keep_editing">繼續編輯</string>
+    <string name="discard_message_new">這張卡從未儲存，放棄後不會留下任何內容。</string>
+    <string name="discarded">已放棄編輯：%1$s</string>
+    <string name="discard_edits">放棄編輯</string>
+    <string name="keep_draft_back">‹  暫存返回</string>
+    <string name="draft_kept">已暫存：%1$s</string>
+    <string name="draft_kept_memory">已暫存到 ATAK 結束為止：%1$s</string>
+    <string name="draft_from">%1$s 的暫存，尚未儲存</string>
+    <string name="draft_memory_note">傷患卡資料庫無法開啟，ATAK 結束後這份暫存就會消失。</string>
+    <string name="draft_withdrawn_note">編輯期間，%1$s 已撤回這張卡。這份暫存只能查看或放棄。</string>
+    <string name="draft_chip">編輯中</string>
+    <string name="draft_chip_new">新卡，尚未儲存</string>
+    <string name="draft_chip_withdrawn">已撤回，留有暫存</string>
+    <string name="drafts_show_only">只看這些</string>
+    <string name="drafts_show_all">顯示全部</string>
+    <plurals name="drafts_editing">
+        <item quantity="other">編輯中 %1$d 張</item>
+    </plurals>
     <string name="copy">複製</string>
     <string name="copied">已複製</string>
     <string name="request_view_short">9-Line</string>
@@ -71,7 +87,6 @@
     <string name="tq_on_chip">止血帶 %1$s</string>
 
     <!-- card -->
-    <string name="back_discard">‹  返回（放棄變更）</string>
     <string name="new_casualty">新增傷患</string>
     <string name="tccc_card">TCCC 傷患卡  %1$s</string>
     <string name="section_casualty">傷患</string>
@@ -220,7 +235,15 @@
     <string name="sync_conflict_hint">點選要保留的值，或直接修改欄位，存檔後才會解決。沒有點選也沒有修改的欄位，會維持待確認。</string>
     <string name="card_updated">這張卡有新的更新。</string>
     <string name="card_reload">重新載入（保留你還沒存的修改）</string>
-    <string name="sync_conflict_picked">存檔時保留：%1$s</string>
+    <string name="clash_title">你和其他人同時修改了這些內容</string>
+    <string name="clash_mine">我的：%1$s</string>
+    <string name="clash_theirs">%1$s，%2$s：%3$s</string>
+    <string name="clash_both">兩段文字都保留</string>
+    <string name="clash_open">未選擇</string>
+    <string name="clash_chosen">已選擇</string>
+    <string name="clash_hint">點選要保留的值。不選也能儲存：兩個值都會保留，傷患卡會標示待確認。</string>
+    <string name="clash_updated">同時更新的還有：%1$s</string>
+    <string name="clash_tbsa">%1$s 在這段時間把燒燙傷面積填為 %2$s%%。儲存時會保留你填的面積。</string>
     <string name="sync_conflict_chip">待確認：有欄位被同時修改</string>
     <string name="received_old_chip">來自 0.6.1：唯讀</string>
     <string name="newer_chip">來自較新版本：唯讀</string>
@@ -235,6 +258,7 @@
     <string name="sync_f_notes">備註</string>
     <string name="sync_f_responder">首位救護者</string>
     <string name="sync_f_incident">事故</string>
+    <string name="sync_f_wounds">傷勢</string>
     <string name="sync_f_pos">位置</string>
     <string name="voided_by">%1$s 作廢，%2$s</string>
     <string name="section_handover">交接</string>
@@ -620,6 +644,17 @@
     <string name="overview_open_list">在清單中顯示此事故</string>
     <string name="overview_note">A–E 只計仍在現場的傷患，範圍是本裝置上的所有傷患卡。</string>
     <string name="remove_data">移除資料</string>
+    <string name="remove_drafts">移除所有暫存（%1$d 張）</string>
+    <string name="remove_drafts_title">要移除所有暫存（%1$d 張）嗎？</string>
+    <string name="remove_drafts_note">只移除尚未儲存的修改，已儲存的傷患卡不受影響。</string>
+    <string name="remove_drafts_message">尚未儲存的修改會消失，無法復原。已儲存的傷患卡維持上次儲存的內容。</string>
+    <string name="removed_drafts">已移除 %1$d 張暫存</string>
+    <plurals name="remove_drafts_new">
+        <item quantity="other">其中 %1$d 張是從未儲存的新卡，移除後不會留下任何內容。</item>
+    </plurals>
+    <plurals name="remove_with_drafts">
+        <item quantity="other">這些傷患卡的 %1$d 份暫存也會一併移除。</item>
+    </plurals>
     <string name="remove_incident">移除 %1$s 的傷患卡（%2$d 張）</string>
     <string name="remove_all">移除全部傷患卡（%1$d 張）</string>
     <string name="remove_incident_title">要移除 %1$s 的 %2$d 張傷患卡嗎？</string>

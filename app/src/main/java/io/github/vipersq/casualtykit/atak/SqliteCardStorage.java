@@ -10,6 +10,7 @@ import java.util.ArrayList;
 import java.util.List;
 
 import io.github.vipersq.casualtykit.core.store.CardStorage;
+import io.github.vipersq.casualtykit.core.store.Draft;
 
 /**
  * The cards of this device in one SQLite database, opened through ATAK's IO provider so that the
@@ -18,7 +19,7 @@ import io.github.vipersq.casualtykit.core.store.CardStorage;
  */
 final class SqliteCardStorage implements CardStorage {
     /** Bumped when the tables change; {@link #open} creates or upgrades them. */
-    private static final int VERSION = 2;
+    private static final int VERSION = 3;
 
     private final File file;
     private DatabaseIface db;
@@ -37,14 +38,16 @@ final class SqliteCardStorage implements CardStorage {
             if (was < 1) db.execute("PRAGMA auto_vacuum = INCREMENTAL", null);
             db.beginTransaction();
             try {
-                // 1: cards and meta. 2: a summary per card (ADR 0001 phase 2b).
+                // 1: cards and meta. 2: a summary per card (ADR 0001 phase 2b). 3: drafts.
                 if (was < 1) {
                     db.execute("CREATE TABLE IF NOT EXISTS cards (uid TEXT PRIMARY KEY, kind TEXT NOT NULL, "
                             + "event TEXT NOT NULL, updated INTEGER NOT NULL, summary TEXT)", null);
                     db.execute("CREATE TABLE IF NOT EXISTS meta (key TEXT PRIMARY KEY, value TEXT)", null);
-                } else {
+                } else if (was < 2) {
                     db.execute("ALTER TABLE cards ADD COLUMN summary TEXT", null);
                 }
+                db.execute("CREATE TABLE IF NOT EXISTS drafts (uid TEXT PRIMARY KEY, base TEXT NOT NULL, form TEXT NOT NULL, "
+                        + "picks TEXT NOT NULL, is_new INTEGER NOT NULL, created INTEGER NOT NULL, updated INTEGER NOT NULL)", null);
                 db.setVersion(VERSION);
                 db.setTransactionSuccessful();
             } finally {
@@ -221,6 +224,47 @@ final class SqliteCardStorage implements CardStorage {
         }
     }
 
+    // ------------------------------------------------------------------ drafts: edits not saved yet
+
+    /** Every draft that can be read; one that cannot is left where it is. */
+    synchronized List<Draft> drafts() {
+        List<Draft> out = new ArrayList<>();
+        try (CursorIface c = open().query("SELECT uid, base, form, picks, is_new, created, updated FROM drafts", null)) {
+            while (c.moveToNext()) {
+                try {
+                    Draft d = new Draft(c.getString(0), c.getString(1), c.getString(2), Draft.decode(c.getString(3)),
+                            c.getLong(4) != 0, c.getLong(5), c.getLong(6));
+                    d.shown();
+                    out.add(d);
+                } catch (RuntimeException e) {
+                    com.atakmap.coremap.log.Log.e("CasualtyKit", "could not read the draft of " + c.getString(0), e);
+                }
+            }
+        }
+        return out;
+    }
+
+    synchronized void putDraft(Draft d) {
+        StatementIface s = open().compileStatement(
+                "INSERT OR REPLACE INTO drafts (uid, base, form, picks, is_new, created, updated) VALUES (?, ?, ?, ?, ?, ?, ?)");
+        try {
+            s.bind(1, d.uid);
+            s.bind(2, d.base);
+            s.bind(3, d.form);
+            s.bind(4, Draft.encode(d.picks));
+            s.bind(5, d.isNew ? 1L : 0L);
+            s.bind(6, d.created);
+            s.bind(7, d.updated);
+            s.execute();
+        } finally {
+            s.close();
+        }
+    }
+
+    synchronized void removeDraft(String uid) { open().execute("DELETE FROM drafts WHERE uid = ?", new String[] { uid }); }
+
+    synchronized void removeDrafts() { open().execute("DELETE FROM drafts", null); }
+
     @Override public synchronized String meta(String key) {
         try (CursorIface c = open().query("SELECT value FROM meta WHERE key = ?", new String[] { key })) {
             return c.moveToNext() ? c.getString(0) : null;
@@ -237,6 +281,7 @@ final class SqliteCardStorage implements CardStorage {
         try {
             d.execute("DELETE FROM cards", null);
             d.execute("DELETE FROM meta", null);
+            d.execute("DELETE FROM drafts", null);
             d.setTransactionSuccessful();
         } finally {
             d.endTransaction();

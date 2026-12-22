@@ -47,16 +47,19 @@ public class CasualtyStore {
     /** Casualties still on scene first; within a group most urgent first, then longest-waiting first. */
     public synchronized List<Casualty> sorted() {
         List<Casualty> out = new ArrayList<>(byUid.values());
-        Collections.sort(out, new Comparator<Casualty>() {
-            @Override public int compare(Casualty a, Casualty b) {
-                int g = Integer.compare(group(a), group(b));
-                if (g != 0) return g;
-                int p = a.precedence.compareTo(b.precedence);
-                return p != 0 ? p : Long.compare(a.timeOfInjury, b.timeOfInjury);
-            }
-        });
+        Collections.sort(out, ORDER);
         return out;
     }
+
+    /** The order of the list: open casualties, then evacuated ones, then the dead; each by precedence and time of injury. */
+    public static final Comparator<Casualty> ORDER = new Comparator<Casualty>() {
+        @Override public int compare(Casualty a, Casualty b) {
+            int g = Integer.compare(group(a), group(b));
+            if (g != 0) return g;
+            int p = a.precedence.compareTo(b.precedence);
+            return p != 0 ? p : Long.compare(a.timeOfInjury, b.timeOfInjury);
+        }
+    };
 
     private void fire(Casualty c, boolean net) { for (Listener l : listeners) l.onChanged(c, net); }
 }

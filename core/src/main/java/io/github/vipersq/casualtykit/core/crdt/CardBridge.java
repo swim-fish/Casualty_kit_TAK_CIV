@@ -48,6 +48,72 @@ public final class CardBridge {
         return m;
     }
 
+    /** Puts a field, as {@link #fieldsOf} writes it, on a casualty. */
+    private static void setField(Casualty c, String field, String v) {
+        switch (field) {
+            case Card.POS: {
+                String[] pos = v.split(",");
+                if (pos.length >= 2) { c.lat = dbl(pos[0], 0); c.lon = dbl(pos[1], 0); c.hae = pos.length > 2 ? dbl(pos[2], Double.NaN) : Double.NaN; }
+                break;
+            }
+            case ROSTER: c.rosterId = v; break;
+            case NAME: c.name = v; break;
+            case UNIT: c.unit = v; break;
+            case ALLERGIES: c.allergies = v; break;
+            case BLOOD: c.bloodType = v; break;
+            case SEX: c.sex = Casualty.sexOf(v); break;
+            case NATIONALITY: {
+                String[] nat = v.split("\\|", 2);
+                c.nationality = Card.en(Tccc.Nationality.class, nat[0], c.nationality);
+                c.country = nat.length > 1 ? nat[1] : "";
+                break;
+            }
+            case PATIENT_TYPE: c.patientType = Card.en(Tccc.PatientType.class, v, c.patientType); break;
+            case TIME_OF_INJURY: c.timeOfInjury = lng(v); break;
+            case MECHANISM: {
+                String[] moi = v.split("\\|", 2);
+                c.mechanisms.clear();
+                for (String s : moi[0].split(",")) {
+                    Tccc.Mechanism m = Card.en(Tccc.Mechanism.class, s, null);
+                    if (m != null) c.mechanisms.add(m);
+                }
+                c.mechanismOther = moi.length > 1 ? moi[1] : "";
+                break;
+            }
+            case NOTES: c.notes = v; break;
+            case RESPONDER: c.firstResponder = v; break;
+            case INCIDENT: c.incident = v; break;
+            default: throw new IllegalArgumentException("no such field: " + field);
+        }
+    }
+
+    /** What a casualty holds for a field, {@link Card#WHAT_STATUS} or {@link Card#WHAT_PRECEDENCE}, as a card stores it. */
+    static String value(Casualty c, String what) {
+        if (what.equals(Card.WHAT_STATUS)) return c.status.name();
+        if (what.equals(Card.WHAT_PRECEDENCE)) return c.precedence.name();
+        return fieldsOf(c).get(what);
+    }
+
+    /** Puts a value, as {@link #value} gives it, on a casualty. */
+    static void setValue(Casualty c, String what, String v) {
+        if (what.equals(Card.WHAT_STATUS)) c.status = Card.en(Tccc.Status.class, v, c.status);
+        else if (what.equals(Card.WHAT_PRECEDENCE)) c.precedence = Card.en(Tccc.Precedence.class, v, c.precedence);
+        else setField(c, what, v);
+    }
+
+    /**
+     * Everything a screen can change on a casualty, as text: the same for two forms that hold the
+     * same. Much quicker to make than an event, as it is compared after every tap.
+     */
+    public static String held(Casualty c) {
+        StringBuilder sb = new StringBuilder();
+        for (Map.Entry<String, String> f : fieldsOf(c).entrySet())
+            sb.append(f.getKey()).append('=').append(f.getValue().length()).append(':').append(f.getValue()).append('\n');
+        sb.append(c.status).append('|').append(c.precedence).append('|').append(tbsa(c)).append('\n');
+        for (Entry e : recordsOf(c)) sb.append(e.canonical()).append('\n');
+        return sb.toString();
+    }
+
     /** The vitals, treatments, wounds and burns of a casualty as records without a dot. */
     static List<Entry> recordsOf(Casualty c) {
         List<Entry> out = new ArrayList<>();
@@ -162,27 +228,10 @@ public final class CardBridge {
     public static Casualty project(Card card) {
         Casualty c = new Casualty();
         c.uid = card.uid;
-        String[] pos = card.position().split(",");
-        if (pos.length >= 2) { c.lat = dbl(pos[0], 0); c.lon = dbl(pos[1], 0); c.hae = pos.length > 2 ? dbl(pos[2], Double.NaN) : Double.NaN; }
-        c.rosterId = card.field(ROSTER); c.name = card.field(NAME); c.unit = card.field(UNIT);
-        c.allergies = card.field(ALLERGIES); c.bloodType = card.field(BLOOD);
-        c.sex = Casualty.sexOf(card.field(SEX));
-        if (card.has(NATIONALITY)) {
-            String[] nat = card.field(NATIONALITY).split("\\|", 2);
-            c.nationality = Card.en(Tccc.Nationality.class, nat[0], c.nationality);
-            c.country = nat.length > 1 ? nat[1] : "";
-        } else {
-            Nationalities.applyMissing(c);
+        for (String f : fieldsOf(c).keySet()) {
+            if (f.equals(NATIONALITY) && !card.has(f)) Nationalities.applyMissing(c);
+            else if (!f.equals(PATIENT_TYPE) || card.has(f)) setField(c, f, card.field(f));
         }
-        if (card.has(PATIENT_TYPE)) c.patientType = Card.en(Tccc.PatientType.class, card.field(PATIENT_TYPE), c.patientType);
-        c.timeOfInjury = lng(card.field(TIME_OF_INJURY));
-        String[] moi = card.field(MECHANISM).split("\\|", 2);
-        for (String s : moi[0].split(",")) {
-            Tccc.Mechanism m = Card.en(Tccc.Mechanism.class, s, null);
-            if (m != null) c.mechanisms.add(m);
-        }
-        c.mechanismOther = moi.length > 1 ? moi[1] : "";
-        c.notes = card.field(NOTES); c.firstResponder = card.field(RESPONDER); c.incident = card.field(INCIDENT);
         c.status = card.status();
         c.precedence = card.precedence();
         Entry tbsa = Card.latest(card.heads(Card.WHAT_TBSA));

@@ -30,12 +30,29 @@
     <string name="full_screen">Full screen</string>
     <string name="full_screen_exit">Exit full screen</string>
     <string name="close_detail">Close</string>
-    <string name="close_discard">Close (discard changes)</string>
     <string name="select_casualty">Select a casualty in the list.</string>
-    <string name="discard_title">Discard changes?</string>
-    <string name="discard_message">The open card has changes that are not saved.</string>
+    <string name="discard_title">Discard edits?</string>
+    <string name="discard_message">The card goes back to how it was last saved. This includes edits kept in the draft from earlier visits.</string>
     <string name="discard">Discard</string>
     <string name="keep_editing">Keep editing</string>
+    <string name="discard_message_new">This card was never saved. Nothing of it is left after this.</string>
+    <string name="discarded">Edits discarded: %1$s</string>
+    <string name="discard_edits">Discard edits</string>
+    <string name="keep_draft_back">‹  Keep draft, go back</string>
+    <string name="draft_kept">Draft kept: %1$s</string>
+    <string name="draft_kept_memory">Draft kept until ATAK stops: %1$s</string>
+    <string name="draft_from">Draft from %1$s, not saved</string>
+    <string name="draft_memory_note">The card database could not be opened: this draft is gone when ATAK stops.</string>
+    <string name="draft_withdrawn_note">Withdrawn meanwhile by %1$s. This draft can be read or discarded.</string>
+    <string name="draft_chip">EDITING</string>
+    <string name="draft_chip_new">NEW, NOT SAVED</string>
+    <string name="draft_chip_withdrawn">WITHDRAWN, DRAFT LEFT</string>
+    <string name="drafts_show_only">show only these</string>
+    <string name="drafts_show_all">show all</string>
+    <plurals name="drafts_editing">
+        <item quantity="one">%1$d card being edited</item>
+        <item quantity="other">%1$d cards being edited</item>
+    </plurals>
     <string name="copy">Copy</string>
     <string name="copied">Copied</string>
     <string name="request_view_short">9-Line</string>
@@ -74,7 +91,6 @@
     <string name="tq_on_chip">TQ on %1$s</string>
 
     <!-- card -->
-    <string name="back_discard">‹  BACK  (discard changes)</string>
     <string name="new_casualty">NEW CASUALTY</string>
     <string name="tccc_card">TCCC CARD  %1$s</string>
     <string name="section_casualty">CASUALTY</string>
@@ -225,7 +241,15 @@
     <string name="sync_conflict_hint">Tap the value to keep, or change the field; saving settles it. A field you neither pick nor change stays to confirm.</string>
     <string name="card_updated">This card was updated.</string>
     <string name="card_reload">Reload (keeps your unsaved changes)</string>
-    <string name="sync_conflict_picked">Kept on save: %1$s</string>
+    <string name="clash_title">You and someone else changed these at the same time</string>
+    <string name="clash_mine">Mine: %1$s</string>
+    <string name="clash_theirs">%1$s, %2$s: %3$s</string>
+    <string name="clash_both">Keep both texts</string>
+    <string name="clash_open">Not chosen</string>
+    <string name="clash_chosen">Chosen</string>
+    <string name="clash_hint">Tap the value to keep. Without a choice you can still save: both values are kept, and the card is marked to confirm.</string>
+    <string name="clash_updated">Also updated meanwhile: %1$s</string>
+    <string name="clash_tbsa">%1$s entered a burned area of %2$s%% meanwhile. Saving keeps yours.</string>
     <string name="sync_conflict_chip">TO CONFIRM: fields changed at the same time</string>
     <string name="received_old_chip">FROM 0.6.1: read only</string>
     <string name="newer_chip">FROM A NEWER VERSION: read only</string>
@@ -240,6 +264,7 @@
     <string name="sync_f_notes">Notes</string>
     <string name="sync_f_responder">First responder</string>
     <string name="sync_f_incident">Incident</string>
+    <string name="sync_f_wounds">Injuries</string>
     <string name="sync_f_pos">Position</string>
     <string name="voided_by">Voided by %1$s, %2$s</string>
     <string name="section_handover">HANDOVER</string>
@@ -656,6 +681,19 @@
     <string name="overview_open_list">Show this incident in the list</string>
     <string name="overview_note">A to E counts only casualties still on scene, over all cards on this device.</string>
     <string name="remove_data">Remove data</string>
+    <string name="remove_drafts">Remove all drafts (%1$d)</string>
+    <string name="remove_drafts_title">Remove all drafts (%1$d)?</string>
+    <string name="remove_drafts_note">Removes edits that are not saved. Saved cards stay as they are.</string>
+    <string name="remove_drafts_message">Edits not saved are gone and cannot be brought back. Saved cards stay as they were last saved.</string>
+    <string name="removed_drafts">Drafts removed: %1$d</string>
+    <plurals name="remove_drafts_new">
+        <item quantity="one">%1$d of them is a new card that was never saved. Nothing of it is left.</item>
+        <item quantity="other">%1$d of them are new cards that were never saved. Nothing of them is left.</item>
+    </plurals>
+    <plurals name="remove_with_drafts">
+        <item quantity="one">%1$d draft of these cards is removed too.</item>
+        <item quantity="other">%1$d drafts of these cards are removed too.</item>
+    </plurals>
     <string name="remove_incident">Remove cards of %1$s (%2$d)</string>
     <string name="remove_all">Remove all cards (%1$d)</string>
     <string name="remove_incident_title">Remove the cards of %1$s (%2$d)?</string>
