@@ -2669,7 +2669,7 @@ class Ui {
                 for (Rebase.Theirs t : Rebase.conflict(seen, what)) { values.add(t.value); labels.add(theirsLabel(what, t)); }
                 final Open asks = () -> !picks.containsKey(what) && Rebase.valueOn(c, what).equals(Rebase.valueOn(shows, what));
                 conflictBlock(warn, conflictLabel(what), labels, values, asks,
-                        () -> what.equals(Card.POS) ? picks.get(what) : Rebase.valueOn(c, what), v -> {
+                        () -> Rebase.onForm(what) ? Rebase.valueOn(c, what) : picks.get(what), v -> {
                             editing.readFields();
                             picks.put(what, v);
                             Rebase.putOn(c, what, v);

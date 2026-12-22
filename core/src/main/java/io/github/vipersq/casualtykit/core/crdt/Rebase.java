@@ -97,6 +97,11 @@ public final class Rebase {
             if (!theirs.isEmpty()) cl.add(new Clash(what, value, before, theirs));
             else if (picked && valuesOf(fresh, what).contains(pick)) kept.put(what, pick);
         }
+        for (Map.Entry<String, String> p : picks.entrySet()) {
+            String what = p.getKey();
+            if (!onForm(what) && valuesOf(base, what).size() > 1 && valuesOf(fresh, what).size() > 1 && valuesOf(fresh, what).contains(p.getValue()))
+                kept.put(what, p.getValue());
+        }
         for (String kind : new String[] { Entry.VITALS, Entry.TX, Entry.WOUND, Entry.BURN })
             if (!ids(base, kind).equals(ids(fresh, kind))) up.add(kind);
         List<Theirs> area = new ArrayList<>();
@@ -132,12 +137,19 @@ public final class Rebase {
         return open.isEmpty() ? fresh : fresh.withItemsOf(base, open);
     }
 
-    /** What a form holds for an item: a field name, {@link Card#WHAT_STATUS} or {@link Card#WHAT_PRECEDENCE}. */
-    public static String valueOn(Casualty form, String what) { return CardBridge.value(form, what); }
+    /**
+     * Whether the screens hold the item. Not the position, which they do not edit, nor a field only
+     * a later version knows: a card can carry any field name. A conflict on those is settled by the
+     * pick alone.
+     */
+    public static boolean onForm(String what) { return !what.equals(Card.POS) && items().contains(what); }
 
-    /** Puts a value picked for a conflict on a form. The screens do not edit the position, so that stays. */
+    /** What a form holds for an item, see {@link #onForm}; empty for one it does not hold. */
+    public static String valueOn(Casualty form, String what) { return onForm(what) ? CardBridge.value(form, what) : ""; }
+
+    /** Puts a value picked for a conflict on a form, when the form holds the item. */
     public static void putOn(Casualty form, String what, String value) {
-        if (!what.equals(Card.POS)) CardBridge.setValue(form, what, value);
+        if (onForm(what)) CardBridge.setValue(form, what, value);
     }
 
     /** The values of an item that are in conflict on {@code card}, with the last to write each; empty when there is no conflict. */
@@ -164,7 +176,7 @@ public final class Rebase {
     public static Map<String, String> picksOn(Casualty form, Map<String, String> picks) {
         Map<String, String> out = new HashMap<>(picks);
         for (Map.Entry<String, String> e : out.entrySet())
-            if (!e.getKey().equals(Card.POS)) e.setValue(CardBridge.value(form, e.getKey()));
+            if (onForm(e.getKey())) e.setValue(CardBridge.value(form, e.getKey()));
         return out;
     }
 

@@ -183,6 +183,37 @@ class RebaseTest {
         assertFalse(one.answersConflict(one.form));
     }
 
+    /** A card can carry a field only a later version knows, or the position: neither is on the form, the pick alone settles it. */
+    @Test void aConflictTheFormDoesNotHoldIsSettledByThePick() {
+        for (String what : new String[] { "future", Card.POS }) {
+            Card base = base(), one = base.copy(), two = base.copy();
+            one.set(B, T + 1000, what, "24.1000000,121.1000000", base);
+            two.set(C, T + 2000, what, "24.2000000,121.2000000", base);
+            Card torn = Card.merge(one, two);
+            assertTrue(torn.conflictingFields().contains(what), what);
+            assertEquals(2, Rebase.conflict(torn, what).size());
+            Casualty form = CardBridge.project(torn);
+            assertFalse(Rebase.onForm(what));
+            assertEquals("", Rebase.valueOn(form, what));
+            Rebase.putOn(form, what, "24.1000000,121.1000000");
+            assertEquals(CardBridge.held(CardBridge.project(torn)), CardBridge.held(form));
+
+            Map<String, String> picks = Rebase.picksOn(form, Collections.singletonMap(what, "24.1000000,121.1000000"));
+            assertEquals("24.1000000,121.1000000", picks.get(what));
+            // The pick is kept when the card changes, and in a draft opened later.
+            Card now = CardBridgeTest.edit(torn, torn, B, T + 3000, c -> c.name = "NEW");
+            Rebase r = new Rebase(torn, form, picks, now, T + 4000);
+            assertTrue(r.clashes.isEmpty());
+            assertEquals(picks, r.keptPicks());
+            Card saved = save(r, now);
+            assertEquals(Collections.singletonList("24.1000000,121.1000000"), saved.fieldValues(what));
+            assertFalse(saved.conflictingFields().contains(what));
+            // Left alone, both values stay.
+            assertEquals(2, save(new Rebase(torn, form, NONE, now, T + 4000), now).fieldValues(what).size());
+        }
+        assertTrue(Rebase.onForm(CardBridge.UNIT) && Rebase.onForm(Card.WHAT_STATUS) && Rebase.onForm(Card.WHAT_PRECEDENCE));
+    }
+
     @Test void bothNotesCanBeKept() {
         Card base = base(), now = theirs(base, 0, c -> c.notes = "found prone, airway clear");
         Rebase r = new Rebase(base, form(base, c -> c.notes = "found prone, cold"), NONE, now, T + 4000);
