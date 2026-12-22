@@ -1,7 +1,8 @@
 # Photo attachments on casualty cards: requirements and plan
 
 Status: planned (2026-12-20; rebased and checked against 0.7.3 on
-2026-12-21). Nothing built yet. Target: 0.8, on branch `feature/attachments`
+2026-12-21; step 0 run on 2026-12-22, see Step 0 results). Only debug probes
+are built. Target: 0.8, on branch `feature/attachments`
 from `main` (0.7.3, `1382fff`, build 1017). The 0.7.x releases are not
 changed.
 
@@ -131,7 +132,7 @@ Facts from the research note; paths in ATAK are in ATAK-CIV 5.5.1.10
 - A card shows the live `att` records (not voided, not replaced), oldest
   first. Two live records with the same `sha` show once.
 - The schema version stays `v="2"`. 0.7.1 to 0.7.3 keep and forward `att`
-  (to be confirmed by step 0, AT1). Bumping `v` would make the 0.7.x releases
+  (confirmed on 0.7.3 by step 0, AT1). Bumping `v` would make the 0.7.x releases
   drop the whole card from merging and forwarding.
 - About 250 bytes per record: ten photos add about 2.5 KB to every send.
 
@@ -152,6 +153,8 @@ Facts from the research note; paths in ATAK are in ATAK-CIV 5.5.1.10
 - Full removal deletes the whole folder inside `wipeStorageFiles`, so an
   interrupted wipe also finishes deleting photos on the next start.
 - Nothing goes to the Android gallery, shared storage or `atak/attachments`.
+  `attachments/` holds an empty `.nomedia`: ATAK has none above it, so a later
+  media scan could otherwise list the photos in the gallery.
 
 ### Taking a photo
 
@@ -165,11 +168,16 @@ Facts from the research note; paths in ATAK are in ATAK-CIV 5.5.1.10
    nearest power of two above 1600 px, scale to 1600 px on the long edge,
    rotate the pixels, `Bitmap.compress(JPEG, 80)`. The output has no EXIF.
    On a thread of its own (`casualtykit-photo`), one photo at a time, not on
-   `ioExecutor`: shrinking can take a second or more and must not hold up
-   card saves.
+   `ioExecutor`: shrinking took 0.14-0.18 s on the test phone and may take
+   longer on older ones; it must not hold up card saves.
 4. Hash, move to `<sha>.jpg`, delete the temporary file, write the `att`
    record and save the card (the usual commit and send of the card).
-5. Errors: camera permission denied for ATAK, no camera app, cancelled,
+5. Find out by starting the camera and catching `SecurityException` (ATAK has
+   no camera permission) and `ActivityNotFoundException` (no camera app).
+   `resolveActivity` is no guide: it returned null once while the camera
+   started. After either exception `ACTIVITY_FINISHED` still arrives with
+   `RESULT_CANCELED`, so a result with no capture pending is ignored.
+6. Errors: camera permission denied for ATAK, no camera app, cancelled,
    unreadable image, not enough space (keep 50 MB free): a message, nothing
    written.
 
@@ -187,15 +195,23 @@ Facts from the research note; paths in ATAK are in ATAK-CIV 5.5.1.10
 ### Sending and receiving
 
 - Send photos on the card: `prepareSend` with a manifest made by
-  `CreateTempManifest(name, false, true, ACTION_RECEIVED)`, one entry per
+  `new MissionPackageManifest(name, <datapackage>/transfer/<random>)` and
+  `setImportInstructions(false, true, ACTION_RECEIVED)`, one entry per
   photo file the device holds, plus manifest parameters `casualtykit=1` and
   `card=<uid>`. ATAK shows its contact and server choice. The card itself is
   not in the package; it travels as usual.
+- Not `CreateTempManifest`: it writes the zip to `datapackage/incoming/`, which
+  ATAK watches, so the sender's own ATAK unpacked it and kept a second copy of
+  the photo in `datapackage/files/` and the zip in `incoming/` (step 0). D4
+  could not delete those. `fileUpdateCallback` ignores `transfer/`
+  (`A/android/missionpackage/MissionPackageReceiver.java:1255`); step 4 must
+  show that nothing is left on the sender, `transfer/` copy included.
 - `ACTION_RECEIVED` = `io.github.vipersq.casualtykit.ATTACHMENTS_RECEIVED`.
   On it, the plugin reads the manifest, hashes each file, and moves files
   whose hash is a 64-hex name it expects into `attachments/` (or `incoming/`
   when no card names it yet). Anything else is deleted. Then the extracted
-  folder is deleted.
+  folder, `datapackage/files/<uuid>/`, is deleted: ATAK leaves it. ATAK also
+  shows its own "Data Package Download Complete" notification.
 - Over mesh this needs a TCP path from the receiver to the sender; over a TAK
   Server ATAK uploads the package to Enterprise Sync (`tool=private`) and it
   stays there until deleted on the server. The send dialog says so.
@@ -232,6 +248,31 @@ Numbers follow the research note.
 
 After every TAK Server test, delete the test rows and files it left on the
 server.
+
+## Step 0 results (2026-12-22)
+
+The test phone and emulator `supply-tablet` (needs
+`-gpu swiftshader_indirect`), ATAK 5.8.0.12, plugin 0.7.3 with the debug ops of
+`AttachmentProbe` (`app/build-types/debug`, not in release builds). Evidence: `build/e2e/att0/` (not in git), `run3/` for the
+two-device run.
+
+The two-device route was **mesh through a PC relay, not plain mesh**: the phone
+was on the PC's hotspot, and the emulator's NAT does not pass multicast. The
+relay (`run3/mesh_relay.py`) carried the SA multicast and the directed CoT over
+TCP; the photo package itself went straight from the phone's web server to the
+emulator. QUIC and the multicast output were turned off on the emulator. No
+TAK Server was in the path.
+
+| # | Result | Seen |
+|---|---|---|
+| AT1 core | pass | `AttachmentCompatTest`, 7 of 7 |
+| AT1 devices | pass | phone to tablet and back after an edit on each; `att=1`, equal digest state after every send. Both ends ran 0.7.3; a real 0.8 sender does not exist yet |
+| AT2 | pass | photo taken, cancelled, picked, ATAK permission revoked, camera app disabled: each gave the expected exception or `ACTIVITY_FINISHED`. Without the permission ATAK itself blocks at start until the user overrides it |
+| AT10 | pass | generated 4080x3060, 6.9 MB: 138-154 ms, about 490 KB. Real photo 4000x3000, 3.2 MB: 182 ms, 244 KB. The Samsung camera saved no copy in DCIM or Pictures. It did write GPS into the EXIF; the output had none. Orientation 1 and 6 right (the other six: AT3) |
+| AT13 | pass | with `SendUIDs`: same SHA-256 on the tablet, zip deleted, our action broadcast with the sender callsign and local path, no Import Manager. Left behind: the extracted file on the receiver, and a copy on the sender (see Sending and receiving) |
+
+Not run: plain multicast mesh between two devices on one network, a transfer
+from the emulator to the phone, and anything through a TAK Server (AT6).
 
 ## Open questions
 
