@@ -205,7 +205,7 @@ public final class CardBridge {
     public static Injury injuryOf(Entry e) {
         if (!e.kind.equals(Entry.BURN)) return place(new Injury(e.get("loc"), e.get("kind")), e);
         Injury i = place(new Injury(e.get("loc"), Burns.TYPE), e);
-        i.burnPct = dbl(e.get("pct"), -1);
+        i.burnPct = percent(e.get("pct"));
         i.burnDepth = Card.en(Tccc.BurnDepth.class, e.get("depth"), null);
         return i;
     }
@@ -235,7 +235,7 @@ public final class CardBridge {
         c.status = card.status();
         c.precedence = card.precedence();
         Entry tbsa = Card.latest(card.heads(Card.WHAT_TBSA));
-        c.tbsaEstimate = tbsa == null ? -1 : dbl(tbsa.get("v"), -1);
+        c.tbsaEstimate = tbsa == null ? -1 : percent(tbsa.get("v"));
 
         for (Entry e : card.live(Entry.VITALS)) c.vitals.add(vitalsOf(e));
         for (Entry e : card.live(Entry.TX)) c.treatments.add(treatmentOf(e));
@@ -411,5 +411,13 @@ public final class CardBridge {
         try { return e.attrs.containsKey(a) ? Integer.valueOf(e.get(a).trim()) : null; } catch (NumberFormatException x) { return null; }
     }
     private static long lng(String s) { try { return Long.parseLong(s.trim()); } catch (NumberFormatException x) { return 0; } }
+    /**
+     * A burned area as received, at most 100; -1, as for one not given, when it is no number. "NaN"
+     * and "Infinity" parse as numbers, and nothing that adds up or writes areas can take them.
+     */
+    private static double percent(String s) {
+        double v = dbl(s, -1);
+        return Double.isNaN(v) || Double.isInfinite(v) ? -1 : Math.min(100, v);
+    }
     private static double dbl(String s, double def) { try { return Double.parseDouble(s.trim()); } catch (NumberFormatException x) { return def; } }
 }

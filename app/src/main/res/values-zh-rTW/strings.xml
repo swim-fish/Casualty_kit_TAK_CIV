@@ -171,6 +171,7 @@
     <string name="hint_pain">疼痛 0–10</string>
     <string name="avpu_not_assessed">AVPU：未評估（點選設定）</string>
     <string name="avpu_value">AVPU：%1$s</string>
+    <string name="vitals_range">%1$s：請輸入 0 到 %2$d 的整數</string>
     <string name="no_valid_values">沒有輸入有效數值</string>
 
     <!-- 9-line -->

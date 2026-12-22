@@ -84,12 +84,12 @@ final class Live {
         InAtak.onUi(() -> {
             for (Object d : (List<?>) call(repo, "drafts")) {
                 String uid = (String) get(d, "uid");
-                if (uid.startsWith(PREFIX)) call(repo, "dropDraft", uid);
+                // A card made on the screen has a uid of its own; one is left when a run is cut short.
+                if (uid.startsWith(PREFIX) || (Boolean) get(d, "isNew") && madeHere(call(d, "casualty"))) call(repo, "dropDraft", uid);
             }
             call(repo, "deletePrefix", PREFIX);
-            // A card made on the screen has a uid of its own; one is left when a run is cut short.
             for (Object c : new ArrayList<>((List<?>) call(get(repo, "store"), "sorted")))
-                if (NEW_ROSTER.equals(get(c, "rosterId")) && NEW_NAME.equals(get(c, "name"))) call(repo, "delete", get(c, "uid"));
+                if (madeHere(c)) call(repo, "delete", get(c, "uid"));
             for (MapItem mi : requestMarkers()) if (mi.getTitle() != null && mi.getTitle().startsWith(TITLE)) mi.removeFromGroup();
             return null;
         });
@@ -98,6 +98,12 @@ final class Live {
                 if (mi.getUID().startsWith(PREFIX)) return false;
             return true;
         }));
+    }
+
+    /** Whether a test made this casualty on the screen. */
+    private static boolean madeHere(Object casualty) throws Exception {
+        Object roster = get(casualty, "rosterId"), name = get(casualty, "name");
+        return NEW_ROSTER.equals(roster) && NEW_NAME.equals(name) || "".equals(roster) && "TEST NEW CARD".equals(name);
     }
 
     /** Presses Cancel, or whatever the dialog on top has in its place. */

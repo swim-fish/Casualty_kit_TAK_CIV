@@ -39,6 +39,15 @@ for drafts when this version first opens it.
   every device showed its own default instead, also on line 8 of a 9-line. Cards already saved without
   one stay as they are until a nationality is chosen on them that differs from the one shown.
 
+### Vital signs
+
+- A value out of range, such as a pulse of 400, is marked with what the field takes, and the set is
+  added once it is corrected. Before, that value was left out without a word and the others were added.
+- A diastolic pressure without a systolic one can be added, and shows as *BP -/60*. Before, it was
+  refused as no value, and was not shown beside other values.
+- A received card with a burned area that is no number (*NaN*) is read, with the area as not given.
+  Before, the whole card could not be read. CasualtyKit itself never writes such a value.
+
 ### Memory and stability
 
 - The DD1380 form images, about 30 MB, are given back once the export dialog is closed and the file is

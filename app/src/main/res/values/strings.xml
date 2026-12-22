@@ -176,6 +176,7 @@
     <string name="hint_pain">Pain 0-10</string>
     <string name="avpu_not_assessed">AVPU: not assessed (tap to set)</string>
     <string name="avpu_value">AVPU: %1$s</string>
+    <string name="vitals_range">%1$s: enter a whole number from 0 to %2$d</string>
     <string name="no_valid_values">No valid values entered</string>
 
     <!-- 9-line -->

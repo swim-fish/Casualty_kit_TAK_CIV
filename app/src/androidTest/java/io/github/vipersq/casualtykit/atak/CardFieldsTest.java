@@ -227,11 +227,15 @@ public class CardFieldsTest {
     /** One set of vitals; AVPU is pressed {@code avpu} times. */
     static void vitals(String pulse, String rr, String sbp, String dbp, String spo2, String pain, int avpu) throws Exception {
         Live.tap(R.string.add_vitals);
+        fill(pulse, rr, sbp, dbp, spo2, pain);
+        for (int i = 0; i < avpu; i++) Live.choose("AVPU");
+        Live.tap(R.string.add);
+    }
+
+    static void fill(String pulse, String rr, String sbp, String dbp, String spo2, String pain) throws Exception {
         Live.type(R.string.hint_pulse, pulse); Live.type(R.string.hint_resp_rate, rr);
         Live.type(R.string.hint_systolic, sbp); Live.type(R.string.hint_diastolic, dbp);
         Live.type(R.string.hint_spo2, spo2); Live.type(R.string.hint_pain, pain);
-        for (int i = 0; i < avpu; i++) Live.choose("AVPU");
-        Live.tap(R.string.add);
     }
 
     private static void injury(Casualty c, String where, String type, String view) {

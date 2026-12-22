@@ -20,7 +20,7 @@ public class Vitals {
     public String summary() {
         StringBuilder sb = new StringBuilder();
         if (pulse != null) sb.append("HR ").append(pulse).append(' ');
-        if (systolic != null) sb.append("BP ").append(systolic).append('/').append(diastolic == null ? "-" : diastolic).append(' ');
+        if (systolic != null || diastolic != null) sb.append("BP ").append(systolic == null ? "-" : systolic).append('/').append(diastolic == null ? "-" : diastolic).append(' ');
         if (respRate != null) sb.append("RR ").append(respRate).append(' ');
         if (spo2 != null) sb.append("SpO2 ").append(spo2).append("% ");
         if (avpu != null) sb.append("AVPU ").append(avpu.name().charAt(0)).append(' ');

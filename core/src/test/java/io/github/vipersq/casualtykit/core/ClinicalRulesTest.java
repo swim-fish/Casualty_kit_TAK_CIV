@@ -11,6 +11,7 @@ import org.junit.jupiter.api.Test;
 
 import io.github.vipersq.casualtykit.core.crdt.Card;
 import io.github.vipersq.casualtykit.core.crdt.CardBridge;
+import io.github.vipersq.casualtykit.core.crdt.CardCot;
 import io.github.vipersq.casualtykit.core.crdt.Entry;
 
 /**
@@ -99,6 +100,39 @@ class ClinicalRulesTest {
             assertEquals("", v.summary(), bad);
             assertNull(v.avpu);
             assertEquals(Collections.emptyList(), of(v), bad);
+        }
+    }
+
+    /** Each half of a blood pressure shows without the other. */
+    @Test void oneHalfOfABloodPressureIsAReading() {
+        assertEquals("BP -/60", one("DBP", 60).summary());
+        assertEquals("BP 80/-", one("SBP", 80).summary());
+        assertEquals("BP 0/0", new Vitals(1).bp(0, 0).summary());
+        assertEquals("", new Vitals(1).summary());
+    }
+
+    /** An area that is no number is one not given; the rest of the card is read, shown and sent on. */
+    @Test void receivedAreasThatAreNoNumberAreNotGiven() {
+        String[][] areas = { { "NaN", "-1" }, { "Infinity", "-1" }, { "-Infinity", "-1" }, { "1e999", "-1" }, { "abc", "-1" }, { "", "-1" },
+            { "0", "0" }, { "100", "100" }, { "100.01", "100" }, { "1e300", "100" } };
+        for (String[] a : areas) {
+            double want = Double.parseDouble(a[1]);
+            Card card = new Card("CASKIT-TEST-0001");
+            card.observeField(CardBridge.NAME, 1000, "TEST, AREA");
+            card.observe(Entry.BURN, 1000, Card.attrs("loc", "Chest", "pct", a[0], "depth", "FULL"));
+            card.observe(Entry.ASSESS, 1000, Card.attrs("what", Card.WHAT_TBSA, "v", a[0]));
+            Casualty c = CardBridge.project(CardCot.fromCot(CardCot.toCot(card, 2000, 1000)));
+            assertEquals("TEST, AREA", c.name, a[0]);
+            assertEquals(want, c.injuries.get(0).burnPct, 1e-9, a[0]);
+            assertEquals(Tccc.BurnDepth.FULL, c.injuries.get(0).burnDepth, a[0]);
+            assertEquals(want, c.tbsaEstimate, 1e-9, a[0]);
+            assertEquals(Math.max(0, want), Burns.of(c).tbsa(), 1e-9, a[0]);
+            // Saving another field writes nothing about the burn.
+            Card edited = CardCot.fromCot(CardCot.toCot(card, 2000, 1000));
+            c.name = "TEST, EDITED";
+            CardBridge.applyEdit(edited, card, c, "TEST-DEVICE-A", "MEDIC-A", 3000);
+            assertEquals("TEST, EDITED", CardBridge.project(edited).name, a[0]);
+            assertEquals(card.live(Entry.BURN).get(0).id(), edited.live(Entry.BURN).get(0).id(), a[0]);
         }
     }
 

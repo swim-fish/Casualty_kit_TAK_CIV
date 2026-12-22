@@ -5,6 +5,7 @@ import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
 
 import android.widget.CheckBox;
+import android.widget.EditText;
 import android.widget.ListView;
 import android.widget.TextView;
 
@@ -24,6 +25,8 @@ import io.github.vipersq.casualtykit.core.Tccc;
 import io.github.vipersq.casualtykit.core.Vitals;
 import io.github.vipersq.casualtykit.core.CotCodec;
 import io.github.vipersq.casualtykit.core.crdt.Card;
+import io.github.vipersq.casualtykit.core.crdt.CardBridge;
+import io.github.vipersq.casualtykit.core.crdt.Entry;
 
 /** What the plugin says when something entered cannot be used, or cannot be done, and that nothing is changed then. */
 @RunWith(InPlugin.class)
@@ -47,8 +50,15 @@ public class MessagesTest {
         Live.openCard(UID, ROSTER);
         CardFieldsTest.vitals("", "", "", "", "", "", 0);
         Live.said(R.string.no_valid_values);
-        CardFieldsTest.vitals("301", "100", "301", "251", "101", "11", 0);
-        Live.said(R.string.no_valid_values);
+        // The dialog stays, with what was entered.
+        CardFieldsTest.fill("301", "100", "301", "251", "101", "11");
+        Live.tap(R.string.add);
+        InAtak.waitFor("every field is marked", 10, () -> InAtak.onUi(() -> {
+            int marked = 0;
+            for (TextView e : Live.all(EditText.class)) if (e.getError() != null) marked++;
+            return marked == 6;
+        }));
+        Live.tap(R.string.cancel);
         Live.waitText(InAtak.texts(R.string.no_vitals_dot));
         assertNull(Live.draft(UID));
         // The ends of what each field takes are taken.
@@ -60,15 +70,63 @@ public class MessagesTest {
         assertEquals(0, (int) v.get(1).systolic); assertEquals(0, (int) v.get(1).spo2);
     }
 
-    @Test public void aValueOutOfRangeIsNeverRecordedWithTheOthers() throws Exception {
+    /** Only this field is marked, with what it takes, and the cursor is in it. */
+    private static void waitMarked(int field, int max) throws Exception {
+        String[] name = InAtak.texts(field);
+        List<String> want = java.util.Arrays.asList(InAtak.texts(R.string.vitals_range, name[0], max)[0], InAtak.texts(R.string.vitals_range, name[1], max)[1]);
+        InAtak.waitFor("the mark at " + name[0], 10, () -> InAtak.onUi(() -> {
+            int marked = 0;
+            boolean here = false;
+            for (TextView e : Live.all(EditText.class))
+                if (e.getError() != null) { marked++; here |= want.contains(e.getError().toString()) && e.isFocused(); }
+            return marked == 1 && here;
+        }));
+    }
+
+    /** One value out of range holds the whole set back until it is corrected; the others stay as entered. */
+    @Test public void aValueOutOfRangeIsPointedOutAndHoldsTheSetBack() throws Exception {
         Live.openCard(UID, ROSTER);
-        CardFieldsTest.vitals("301", "18", "120", "251", "101", "11", 0);
-        CardFieldsTest.vitals("88", "100", "301", "80", "97", "3", 0);
+        Live.tap(R.string.add_vitals);
+        String[] good = { "88", "18", "120", "80", "97", "3" };
+        int[] field = { R.string.hint_pulse, R.string.hint_resp_rate, R.string.hint_systolic, R.string.hint_diastolic, R.string.hint_spo2, R.string.hint_pain };
+        int[] max = { 300, 99, 300, 250, 100, 10 };
+        for (int i = 0; i < field.length; i++) {
+            CardFieldsTest.fill(good[0], good[1], good[2], good[3], good[4], good[5]);
+            Live.type(field[i], String.valueOf(max[i] + 1));
+            Live.tap(R.string.add);
+            waitMarked(field[i], max[i]);
+            assertEquals(String.valueOf(max[i] + 1), Live.typed(field[i]));
+            assertEquals(good[(i + 1) % 6], Live.typed(field[(i + 1) % 6]));
+        }
+        assertNull("nothing is added", Live.draft(UID));
+        Live.type(R.string.hint_pain, "3");
+        Live.tap(R.string.add);
         Live.tap(R.string.save_only);
-        InAtak.waitFor("both readings", 15, () -> Live.casualty(UID).vitals.size() == 2);
-        Vitals a = Live.casualty(UID).vitals.get(0), b = Live.casualty(UID).vitals.get(1);
-        assertEquals(java.util.Arrays.asList(null, 18, 120, null, null, null), java.util.Arrays.asList(a.pulse, a.respRate, a.systolic, a.diastolic, a.spo2, a.pain));
-        assertEquals(java.util.Arrays.asList(88, null, null, 80, 97, 3), java.util.Arrays.asList(b.pulse, b.respRate, b.systolic, b.diastolic, b.spo2, b.pain));
+        InAtak.waitFor("the reading", 15, () -> Live.casualty(UID).vitals.size() == 1);
+        Vitals v = Live.casualty(UID).vitals.get(0);
+        assertEquals(java.util.Arrays.asList(88, 18, 120, 80, 97, 3), java.util.Arrays.asList(v.pulse, v.respRate, v.systolic, v.diastolic, v.spo2, v.pain));
+    }
+
+    @Test public void aDiastolicValueAloneIsAReading() throws Exception {
+        Live.openCard(UID, ROSTER);
+        CardFieldsTest.vitals("", "", "", "60", "", "", 0);
+        Live.waitFor(TextView.class, Live.has("BP -/60"), "the reading");
+        Live.tap(R.string.save_only);
+        InAtak.waitFor("the reading", 15, () -> Live.casualty(UID).vitals.size() == 1);
+        assertEquals(60, (int) Live.casualty(UID).vitals.get(0).diastolic);
+    }
+
+    /** A burned area that is no number, as another program might write it, does not keep the card out. */
+    @Test public void aCardWithAnAreaThatIsNoNumberIsReceived() throws Exception {
+        Card card = Live.edited(Live.card(UID), "TEST-DEVICE-B", "MEDIC-B", c -> c.notes = "With a bad area");
+        card.observe(Entry.BURN, System.currentTimeMillis(), Card.attrs("loc", "Chest", "pct", "NaN", "depth", "FULL"));
+        Live.receive(card);
+        InAtak.waitFor("the card in the database", 15, () -> Live.stored(UID).canonical().equals(card.canonical()));
+        Live.openCard(UID, ROSTER);
+        assertEquals("With a bad area", Live.typed(R.string.hint_notes));
+        Live.type(R.string.hint_unit, "UNIT-MINE");
+        Live.tap(R.string.save_only);
+        InAtak.waitFor("the edit in the database", 15, () -> "UNIT-MINE".equals(Live.stored(UID).field(CardBridge.UNIT)));
     }
 
     @Test public void theLastFourMustBeFourDigits() throws Exception {

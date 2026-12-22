@@ -2,7 +2,6 @@ package io.github.vipersq.casualtykit.atak;
 
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
-import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
 
@@ -100,9 +99,9 @@ public class DraftFlowTest {
         Live.tap(R.string.add_at_map_centre);
         Live.type(R.string.hint_name, "TEST NEW CARD");
         InAtak.waitFor("a draft of the new card", 10, () -> Live.drafts().size() == had + 1);
-        String uid = null;
-        for (Draft d : Live.drafts()) if (d.casualty().name.equals("TEST NEW CARD")) { assertTrue(d.isNew); uid = d.uid; }
-        assertNotNull(uid);
+        String uid = Live.openUid();
+        assertEquals("TEST NEW CARD", Live.draft(uid).casualty().name);
+        assertTrue(Live.draft(uid).isNew);
         try {
             assertNull("no card yet", Live.card(uid));
             Live.tap(R.string.save_only);

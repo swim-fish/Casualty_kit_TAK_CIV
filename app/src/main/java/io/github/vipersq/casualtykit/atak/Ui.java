@@ -3764,18 +3764,31 @@ class Ui {
         l.addView(avpuBtn);
         ScrollView sv = new ScrollView(dc);
         sv.addView(l);
-        new AlertDialog.Builder(dc).setTitle(s(R.string.vitals_title)).setView(sv)
+        final int[] max = { 300, 99, 300, 250, 100, 10 }; // in the order of the fields
+        final AlertDialog dlg = new AlertDialog.Builder(dc).setTitle(s(R.string.vitals_title)).setView(sv)
                 .setNegativeButton(s(R.string.cancel), null)
-                .setPositiveButton(s(R.string.add), (d, w) -> {
-                    Vitals v = new Vitals(at[0] == 0 ? System.currentTimeMillis() : at[0]);
-                    v.pulse = num(str(f[0]), 0, 300); v.respRate = num(str(f[1]), 0, 99);
-                    v.systolic = num(str(f[2]), 0, 300); v.diastolic = num(str(f[3]), 0, 250);
-                    v.spo2 = num(str(f[4]), 0, 100); v.pain = num(str(f[5]), 0, 10);
-                    v.avpu = avpu[0];
-                    v.source = "manual";
-                    if (v.summary().isEmpty()) { toast(s(R.string.no_valid_values)); return; }
-                    cb.on(v);
-                }).show();
+                .setPositiveButton(s(R.string.add), null)
+                .show();
+        // Set on the button itself, so that the dialog stays open while a value cannot be used:
+        // one left out without a word would be missing from the card.
+        dlg.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener(b -> {
+            Integer[] n = new Integer[f.length];
+            EditText wrong = null;
+            for (int i = 0; i < f.length; i++) {
+                n[i] = num(str(f[i]), 0, max[i]);
+                boolean bad = n[i] == null && !str(f[i]).isEmpty();
+                f[i].setError(bad ? s(R.string.vitals_range, hints[i], max[i]) : null);
+                if (bad && wrong == null) wrong = f[i];
+            }
+            if (wrong != null) { wrong.requestFocus(); return; }
+            Vitals v = new Vitals(at[0] == 0 ? System.currentTimeMillis() : at[0]);
+            v.pulse = n[0]; v.respRate = n[1]; v.systolic = n[2]; v.diastolic = n[3]; v.spo2 = n[4]; v.pain = n[5];
+            v.avpu = avpu[0];
+            v.source = "manual";
+            if (v.summary().isEmpty()) { toast(s(R.string.no_valid_values)); return; }
+            dlg.dismiss();
+            cb.on(v);
+        });
     }
 
     // ------------------------------------------------------------------ 9-line
