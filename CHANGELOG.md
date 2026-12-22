@@ -1,5 +1,37 @@
 # Changelog
 
+## Unreleased
+
+Works with 0.7.1 to 0.7.5 on the network; stored cards are unchanged. The card database gets a table
+for drafts when this version first opens it.
+
+### Drafts
+
+- Edits to a card are kept as a draft on this device as soon as an option or a text changes. They stay
+  when another card is opened, the pane is closed or ATAK is stopped, and are never sent before the
+  card is saved.
+- *Back (discard changes)* is gone. A card being edited has *Discard edits*, which goes back to the last
+  save and asks first, and *Keep draft, go back*. Changing to another card keeps the draft and no longer
+  asks.
+- Cards being edited have a purple frame and a mark on the list, and a line above the rows counts them
+  and shows only those. A new card not saved yet is listed too, but is not on the map or in the counts.
+- A draft of a card someone else changed meanwhile opens with the new data and lists what both changed.
+  If the card was withdrawn, the draft can be read or discarded.
+- *Settings > Remove data > Remove all drafts* removes them; saved cards stay.
+
+### Cards changed by two people
+
+- *Reload* on a card that changed while it was open no longer drops one side without a word. Before,
+  when both people had changed the same field, the status or the precedence, a save after *Reload*
+  kept only one of the values. The card now lists what both changed, with a button for each value and
+  who wrote it; for notes, both texts can be kept. Saving without a choice keeps both values and
+  marks the card *TO CONFIRM*, as a save without *Reload* does.
+- After *Reload* the card also names what others changed and you did not.
+- Both boxes of values to choose from look the same: a button for each value with who wrote it and when,
+  blue once tapped, and *Not chosen* or *Chosen* beside the field. The fields themselves have an amber
+  frame in the form.
+- Values to confirm show the labels of the screen for sex, transport and mechanism of injury.
+
 ## 0.7.5 (2026-12-22)
 
 Works with 0.7.1 to 0.7.4 on the network; stored cards are unchanged.

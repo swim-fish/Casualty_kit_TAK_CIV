@@ -81,7 +81,7 @@ Markers of stored cards are put back on the map a few seconds after ATAK restart
 
 #ui([Radial menu of a casualty marker], "03b_marker_menu", (
   [Select a casualty marker on the map: ATAK opens its radial menu round it.],
-  [The CasualtyKit button (a white cross) opens the casualty's card in CasualtyKit, and opens the pane first if it is closed. When the card open on screen has changes not saved, CasualtyKit asks before it leaves them.],
+  [The CasualtyKit button (a white cross) opens the casualty's card in CasualtyKit, and opens the pane first if it is closed. When the card open on screen has edits not saved, they are kept as a draft.],
 ), note: [The other buttons are ATAK's own, as on any marker: details, label, delete, move and the rest.])
 
 #tak-slide[
@@ -98,12 +98,40 @@ Each wound, burn, set of vitals and treatment ends with the callsign of whoever 
 ]
 
 #ui([Card: header], "04_card_top_1", (
-  [*Back (discard changes)* closes the card without saving.],
+  [*Back* goes back to the list. Once something is edited, two buttons take its place (see Drafts).],
   [The battle roster no. of the casualty.],
   [Position (MGRS) of the casualty.],
   [Who last edited the card and when.],
   [*Card*: the card itself.],
   [*Timeline*: the casualty's course in time order (see Times and timeline).],
+))
+
+#tak-slide[
+  = Drafts
+
+An edit is kept as a draft as soon as an option or a text changes, so a card can be left half done and finished later. The draft stays when another card is opened, when the pane is closed and when ATAK is stopped. It is on this device only: the map and the team see nothing of it until the card is saved. A report or DD1380 made from the open card does use what the screen shows.
+
+- *Discard edits* asks first, then puts the card back to how it was last saved. This includes edits kept from earlier visits. A new card that was never saved is gone.
+- *Keep draft, go back* returns to the list. Selecting another card, a list button or a marker on the map keeps the draft too, without asking.
+- *Save + Send* and *Save only* store the card and end the draft. So does putting every field back by hand.
+
+On the list, a card with a draft has a purple frame and reads *EDITING*; its row still shows the saved values. A new card that was never saved reads *NEW, NOT SAVED*: it has no marker and is not counted. The purple line above the rows counts the cards being edited; tap it to see only those, and again to see all.
+
+When someone else changed the card meanwhile, opening the draft shows the new data with your edits on it, and lists what both of you changed (see Sync and conflicts). When the card was withdrawn meanwhile, it reads *WITHDRAWN, DRAFT LEFT*, and the draft can be read or discarded but not saved.
+
+Drafts do not expire. *Remove all drafts* in the settings removes every one of them; saved cards stay as they are.
+]
+
+#ui([Card: being edited], "04c_card_editing", (
+  [*Discard edits*: back to how the card was last saved. Asks first.],
+  [*Keep draft, go back*: leave the card and finish it later.],
+  [When the draft was last changed. Shown when a card is opened from its draft.],
+))
+
+#ui([Casualty list: cards being edited], "01c_list_drafts", (
+  [How many cards have a draft. Tap for only these, tap again for all.],
+  [A saved card with edits that are not saved.],
+  [A new card that was never saved.],
 ))
 
 #ui([Card: casualty and evacuation], "04_card_top_2", (
@@ -246,16 +274,16 @@ A handover is sent at once to every device with this version. The list shows the
 
 Cards are merged, not replaced. Vitals, treatments and injuries added on different devices are all kept, and a save changes only what the screen changed: an update that arrived while the card was open stays. What is newer is decided by which device had seen what, not by the device clocks.
 
-When a field, the status or the precedence is changed on two devices at once, both values are kept. The list marks the card *TO CONFIRM*, and the card lists the fields changed at the same time with one button per value. Tap the value to keep, or change the field; saving settles it. A field you neither pick nor change stays to confirm, and an unrelated edit does not choose a side. Until then every device shows the same value: the later one, and for precedence the more urgent.
+When a field, the status or the precedence is changed on two devices at once, both values are kept. The list marks the card *TO CONFIRM*, and the card lists the fields changed at the same time. Each value has a button with who wrote it and when, and the field further down has an amber frame. Tap the value to keep, or change the field; the button turns blue, *Not chosen* turns to *Chosen*, and saving settles it. A field you neither pick nor change stays to confirm, and an unrelated edit does not choose a side. Until then every device shows the same value: the later one, and for precedence the more urgent.
 
-When the open card is changed on another device, an amber bar reads *This card was updated*. *Reload* shows the new data and keeps your unsaved changes and picks.
+When the open card is changed on another device, an amber bar reads *This card was updated*. *Reload* shows the new data and keeps your unsaved changes and picks. What both of you changed is listed with a button for each value: tap the one to keep, or *Keep both texts* for notes. You can also save without a choice: both values are kept and the card is marked *TO CONFIRM*.
 
 This version does not work with 0.6.1: every device of the team needs 0.7. A casualty a 0.6.1 device sends is listed as *FROM 0.6.1: read only*; its card cannot be saved, sent, handed over or withdrawn here. Cards an earlier version stored on this device are updated to the new format when they are edited, or from *Settings* (see Settings).
 ]
 
 #ui([Values to confirm], "12_conflict_1", (
   [The box lists the fields changed on two devices at the same time.],
-  [The field and its two values.],
+  [The field, and whether a value is chosen.],
   [Tap this value to keep it ...],
   [... or this one. Saving settles it.],
 ))
@@ -358,7 +386,7 @@ Select *Overview* at the bottom of the list. Each incident has a box with its nu
 On a tablet, *Full screen* at the top of the list shows CasualtyKit over the whole map, with the list on the left and the open screen on the right. The list keeps its precedence boxes, buttons and search at the top while the rows scroll below. *Exit full screen* goes back to the half pane. The choice is kept on the device, and *Show on map* leaves full screen first.
 
 - Select a row to open the card on the right. The row of the open card is framed in blue. The requests, overview, settings and 9-line screens open on the right too.
-- *Close* takes the card off the right-hand side. Selecting another row or a list button while the open card has changes not saved asks first: *Keep editing* or *Discard*.
+- *Close* takes the card off the right-hand side. While the card has edits not saved, *Discard edits* and *Keep draft, go back* take its place. Selecting another row or a list button keeps the draft.
 - Where there is room, the card's sections sit as boxes in two columns: the casualty, evacuation, injuries and notes on the left; mechanism of injury, signs and symptoms, treatments and handover on the right, with the card's buttons under them. The notes box grows down to where the right-hand column ends, and no button is wider than a box.
 
 The list and the screen sit side by side when the pane is at least 840 dp wide: a tablet in full screen, or a half pane on a tablet held upright. Narrower, they take turns as on a phone.
@@ -375,7 +403,7 @@ The list and the screen sit side by side when the pane is at least 840 dp wide: 
 
 #ui([Tablets: card beside the list], "tab3_full_card", (
   [The row of the open card, framed in blue.],
-  [*Close (discard changes)*: closes the card without saving it.],
+  [*Close* takes the card off the right-hand side.],
   [Left column: the casualty, evacuation, injuries and notes.],
   [Right column: mechanism of injury, signs and symptoms, treatments and handover.],
 ))
@@ -385,10 +413,11 @@ The list and the screen sit side by side when the pane is at least 840 dp wide: 
   [The card's buttons, under the handover: *Save + Send*, *Save only*, *MIST report*, *Show on map*, *Export DD1380...* and *Withdraw card*.],
 ))
 
-#ui([Tablets: changes not saved], "tab4_discard", (
-  [*Keep editing*: stay on the open card.],
-  [*Discard*: drop the changes and open what was selected.],
-), note: [Asked when another row or a list button is selected while the open card has changes not saved.])
+#ui([Tablets: a draft kept], "tab4_draft_kept", (
+  [The card selected now is open on the right.],
+  [The card left half edited is marked. Select it to go on.],
+  [How many cards have a draft. Tap for only these.],
+), note: [Nothing is asked when another row is selected: the edits are kept as a draft.])
 
 #tak-slide[
   = Settings
@@ -430,16 +459,15 @@ Cards are kept in a database, `atak/tools/casualtykit/cards.sqlite`. On the firs
 
 *Old-format cards* counts the cards an earlier version stored on this device. *Update* turns them into cards that merge. Only this device changes and nothing is sent. Casualties received from 0.6.1 are not counted: they stay read-only.
 
-*Remove data* removes the cards of the current incident, or all cards, from this device only. 9-line requests and other devices keep theirs, and a removed card comes back when another device sends it again or answers a catch-up.
+*Remove data* first offers *Remove all drafts*: the edits not saved go, and saved cards stay as they are. Its other buttons remove the cards of the current incident, or all cards, with their drafts, from this device only. 9-line requests and other devices keep theirs, and a removed card comes back when another device sends it again or answers a catch-up.
 
 *Remove all card data* removes every card on this device, the withdrawn cards that keep old copies from coming back, the send log, the card database and the `migrated/` backup. It asks twice. Nothing is sent, and other devices keep their copies.
 ]
 
 #ui([Settings: data on the device], "21_settings_data_1", (
   [*Update* the old-format cards so that they merge.],
-  [*Remove* the cards of the current incident from this device.],
-  [*Remove all cards* from this device.],
-), note: [Each removal asks first. Nothing is sent, and other devices keep their cards.])
+  [*Remove all drafts*: the edits that are not saved.],
+), note: [Below it are the buttons that remove the cards of the current incident and all cards from this device. Each removal asks first. Nothing is sent, and other devices keep their cards.])
 
 #flow([Workflow: record a new casualty], section: [Workflows], intro: [Each step shows the screen, with a frame round what to tap.], (
   ("flow1-1_list", [On the list, select *+ At my position* (or *+ At map centre*).]),
@@ -499,6 +527,6 @@ Cards are kept in a database, `atak/tools/casualtykit/cards.sqlite`. On the firs
 
 #flow([Workflow: settle values to confirm], (
   ("flow7-1_conflict_buttons", [Open the card marked *TO CONFIRM*. Tap the value to keep.]),
-  ("flow7-2_value_tapped", [The card shows the value kept on save.]),
+  ("flow7-2_value_tapped", [The value turns blue and the field reads *Chosen*.]),
   ("flow7-4_list_resolved", [Save the card. The list no longer shows *TO CONFIRM*.]),
 ))

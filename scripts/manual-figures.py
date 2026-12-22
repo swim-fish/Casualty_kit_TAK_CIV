@@ -73,8 +73,18 @@ UI = {
         ("m", 7, r"TO CONFIRM.*|待確認.*", "L"),
         ("m", 8, r"Handed over to .*|已交接給 .*", "L"),
     ],
+    "01c_list_drafts": [
+        ("m", 1, r"\d+ cards? being edited.*|編輯中 \d+ 張.*", "TL"),
+        ("m", 2, r"EDITING|編輯中", "L"),
+        ("m", 3, r"NEW, NOT SAVED|新卡，尚未儲存", "L"),
+    ],
+    "04c_card_editing": [
+        ("m", 1, r"Discard edits|放棄編輯", "TL"),
+        ("m", 2, r"‹ Keep draft, go back|‹ 暫存返回", "TL"),
+        ("m", 3, r"Draft from .*|.* 的暫存，尚未儲存", "L"),
+    ],
     "04_card_top_1": [
-        ("m", 1, r"‹ BACK \(discard changes\)|‹ 返回（放棄變更）", "TL"),
+        ("m", 1, r"‹ BACK|‹ 返回", "TL"),
         ("m", 2, r"TCCC CARD .*|TCCC 傷患卡 .*", "L"),
         ("m", 3, r"51R.*", "L"),
         ("m", 4, r"Last edited .*|最後修改.*", "L"),
@@ -172,9 +182,9 @@ UI = {
     ],
     "12_conflict_1": [
         ("m", 1, r"To confirm: .*|待確認：.*", "L"),
-        ("m", 2, r"Blood type: .*|血型：.*", "L"),
-        ("m", 3, {"en": r"B-", "zh": r"A-"}, "TL"),
-        ("m", 4, {"en": r"A-", "zh": r"O-"}, "TL"),
+        ("m", 2, r"Blood type|血型", "L", 0),
+        ("m", 3, r"MEDIC-2.*A-", "R"),
+        ("m", 4, r"MEDIC-3.*B-", "R"),
     ],
     "13_card_updated_bar": [
         ("m", 1, r"This card was updated\.|這張卡有新的更新。", "L"),
@@ -201,8 +211,7 @@ UI = {
     ],
     "21_settings_data_1": [
         ("m", 1, r"Update \d+ to the new format|更新 \d+ 張為新格式", "TL"),
-        ("m", 2, r"Remove cards of .*|移除 .* 的傷患卡.*", "TL"),
-        ("m", 3, r"Remove all cards .*|移除全部傷患卡.*", "TL"),
+        ("m", 2, r"Remove all drafts .*|移除所有暫存.*", "TL"),
     ],
 }
 
@@ -243,8 +252,8 @@ FLOW = {
     "flow5-6_corrected_row_after_save": [("t", r"Time corrected from Dec 19, 19:41.*|時間已更正.*", "C")],
     "flow6-1_settings_share": [("t", r"Export…|匯出…", "C")],
     "flow6-2_export_dialog": [("t", r"Save \.pref|存成 \.pref", "C")],
-    "flow7-1_conflict_buttons": [("t", {"en": r"B-", "zh": r"A-"}, "C")],
-    "flow7-2_value_tapped": [("t", r"Kept on save: .*|存檔時保留：.*", "C")],
+    "flow7-1_conflict_buttons": [("t", r"MEDIC-3.*B-", "C")],
+    "flow7-2_value_tapped": [("t", r"Chosen|已選擇", "C")],
     "flow7-4_list_resolved": [("t", r"HK4402   HUANG, K\.", "C")],
 }
 
@@ -259,7 +268,7 @@ TABLET = {
     ],
     "tab3_full_card": [
         ("m", 1, r"TW1187 +LIN, Y\.", "TL"),
-        ("m", 2, r"Close \(discard changes\)|關閉（放棄變更）", "TL"),
+        ("m", 2, r"Close|關閉", "TL"),
         ("m", 3, r"EVACUATION|後送", "L"),
         ("m", 4, r"MECHANISM OF INJURY|受傷機轉", "L"),
     ],
@@ -267,9 +276,10 @@ TABLET = {
         ("m", 1, r"NOTES|備註", "L"),
         ("m", 2, r"SAVE \+ SEND|儲存並送出", "TL"),
     ],
-    "tab4_discard": [
-        ("m", 1, r"Keep editing|繼續編輯", "TL"),
-        ("m", 2, r"Discard|放棄", "TL"),
+    "tab4_draft_kept": [
+        ("m", 1, r"TW1187 +LIN, Y\.", "TL"),
+        ("m", 2, r"EDITING|編輯中", "L"),
+        ("m", 3, r"\d+ cards? being edited.*|編輯中 \d+ 張.*", "TL"),
     ],
 }
 TABLET_FULL = (0, 170, 2800, 1550)
@@ -293,7 +303,7 @@ MAP_MARKS = [(600, 500, 1), (410, 222, 2), (250, 548, 3), (770, 85, 4), (740, 32
 # The version callout of 18_settings_1 was moved by hand in marks.json to just after
 # its text; do that again after a new capture.
 #
-# tab3_full_card and tab4_discard (zh) are from the phone emulator set to a tablet screen
+# tab3_full_card and tab4_draft_kept are from the phone emulator set to a tablet screen
 # (adb shell wm size 1752x2800, wm density 240, wm user-rotation lock 1, then restart ATAK).
 
 # Images are JPEG: the PDF keeps a JPEG as it is, while a PNG is stored decoded (several
