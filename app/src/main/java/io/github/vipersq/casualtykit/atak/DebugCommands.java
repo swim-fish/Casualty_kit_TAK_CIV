@@ -35,7 +35,9 @@ import io.github.vipersq.casualtykit.core.crdt.Card;
  * {@code dump} logs every stored card with the SHA-256 of its event; {@code verify} makes every
  * stored summary again from its event and logs how many differ; {@code dropsummaries} removes every
  * stored summary so the next start makes them again.
- * {@code drafts} logs the edits not saved yet.
+ * {@code drafts} logs the edits not saved yet. {@code showpane} opens the pane as the marker's
+ * radial menu does, on the card of {@code uid} or on the list; {@code new} and {@code save} with
+ * {@code --ez send false} keep the card on this device.
  * {@code open} holds the card as a screen would; a later {@code save} for the same uid then saves
  * from that held copy, as a screen that stayed open while updates arrived. Without a held copy
  * {@code save} opens and saves at once. Fields: name, blood, sex, allergies, unit, notes, status,
@@ -88,6 +90,11 @@ final class DebugCommands extends BroadcastReceiver {
                         Log.i(TAG, "stored cards: " + rows.size() + ", database=" + repo.usesDatabase() + ", listed=" + repo.store.size());
                     } catch (Exception e) { Log.e(TAG, "dump failed", e); }
                 }, "casualtykit-dump").start();
+                return;
+            }
+            if ("showpane".equals(op)) {
+                com.atakmap.android.ipc.AtakBroadcast.getInstance().sendBroadcast(
+                        new Intent(CasualtyMenu.OPEN).putExtra("uid", uid == null ? "" : uid));
                 return;
             }
             if ("mapshow".equals(op)) {
@@ -275,8 +282,8 @@ final class DebugCommands extends BroadcastReceiver {
             if (i.hasExtra("status")) c.status = Tccc.Status.valueOf(i.getStringExtra("status"));
             if (i.hasExtra("precedence")) c.precedence = Tccc.Precedence.valueOf(i.getStringExtra("precedence"));
             if (i.hasExtra("pulse")) c.vitals.add(new Vitals(System.currentTimeMillis()).pulse(i.getIntExtra("pulse", 0)));
-            boolean ok = repo.save(c, seen, true);
-            Log.i(TAG, op + " " + uid + " sent=" + ok + " conflicts=" + repo.conflicts(uid));
+            boolean send = i.getBooleanExtra("send", true), ok = repo.save(c, seen, send);
+            Log.i(TAG, op + " " + uid + " sent=" + (ok && send) + " conflicts=" + repo.conflicts(uid));
         } catch (Exception e) {
             Log.e(TAG, "debug command failed", e);
         }

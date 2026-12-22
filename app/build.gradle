@@ -318,6 +318,14 @@ dependencies {
     testImplementation 'junit:junit:4.13.2'
 }
 
+// Instrumented tests need the ATAK SDK on this machine; TPP builds without one.
+def localProperties = new Properties()
+if (rootProject.file('local.properties').isFile())
+    rootProject.file('local.properties').withInputStream { localProperties.load(it) }
+if (localProperties['sdk.path'] && new File(localProperties['sdk.path'].toString(), 'main.jar').isFile()) {
+    apply from: "../gradle/instrumented-tests.gradle"
+}
+
 configurations.all {
     resolutionStrategy.eachDependency { details ->
         if (details.requested.group == 'androidx.core') {

@@ -1,0 +1,204 @@
+# CasualtyKit Android 測試架構與建置計畫
+
+- **適用版本**：`v0.7.2` 以上（ATAK-CIV `5.5+`／`5.8` SDK）
+- **撰寫日期**：2026-12-22
+- **狀態**：Phase 1–3 已完成（2026-12-22），結果與差異見[第五節](#五執行結果2026-12-22)
+- **關聯文件**：
+  - [comm-test-plan.md](comm-test-plan.md)（多裝置同步與離線補齊測試計畫）
+  - [large-data-test-plan.md](large-data-test-plan.md)（大量卡片效能與記憶體測試計畫）
+  - [0.7.2-memory-stability-review.md](../plans/0.7.2-memory-stability-review.md)（記憶體與穩定性複檢紀錄）
+
+---
+
+## 一、現況與目標
+
+目前專案已有完整的 `core` 純 JVM 單元測試（24 個測試檔、JUnit 5，並由 `.github/workflows/core-tests.yml` 自動執行），以及數支以 ADB 驅動的專項測試腳本（`scripts/e2e_dd1380_notes.py`、`scripts/ui_screenshots.py`、`tools/sync-e2e/SyncE2E.java`）。
+
+但在 `app`（Android／ATAK 外掛套件層）目前尚無 `app/src/test/` 與 `app/src/androidTest/`，導致以下風險需靠人工逐次確認：
+
+1. 多語系字串資源（`values/strings.xml` 與 `values-zh-rTW/strings.xml`）的格式佔位符（`%1$s`、`%2$d`）、`string-array` 長度與 `plurals` 鍵值若不慎改錯，只能在執行期才發現。
+2. Android 原生元件（`SqliteCardStorage` 搭配 `IOProviderFactory`、`Dd1380Export` 搭配 `PdfDocument` 與 `Bitmap` 回收）缺乏可重複執行的自動驗證。
+3. 每次發版前的模擬器基本煙霧測試（安裝、啟動、設定版號顯示、DD1380 記憶體回落、無閃退）尚未整合成單一可重複腳本。
+
+本計畫將測試分為三層，依投入成本與效益分階段建置。
+
+---
+
+## 二、分層測試架構
+
+| 層級 | 位置／工具 | 執行環境 | 執行時間 | 負責驗證項目 |
+| --- | --- | --- | --- | --- |
+| **Layer 1：純邏輯測試** | `core/src/test/`（JUnit 5） | 本機 JVM／GitHub Actions | < 10 秒 | CRDT 合併、草稿、Rebase、CardCache、Summary、Migration、DD1380 排版與 PdfText、SettingsFile、SendLog。 |
+| **Layer 2a：App 本機單元測試** | `app/src/test/`（JUnit 4） | 本機 JVM（無須模擬器） | < 10 秒 | 多語系資源一致性（key／佔位符／陣列長度／plurals）、不依賴 `MapView` 的輔助方法（檔名產生、鍵值計算、邊界值）。 |
+| **Layer 2b：Android 儀器測試** | `app/src/androidTest/`（`gradle/instrumented-tests.gradle`） | 本機模擬器（`typesafe-atak-api36`、`supply-tablet`） | 3–5 分鐘 | `SqliteCardStorage`（建表、v1→v3 升級、`auto_vacuum = INCREMENTAL` + `VACUUM`）、`Dd1380Export`（`PdfDocument`／`Bitmap` 輸出與 `hold()`／`release()` 回收）、外掛套件 `onStart`／`onStop` 煙霧測試；暫存、衝突合併、DD1380 匯出與 9-Line 的完整流程。 |
+| **Layer 3：ADB／E2E 回歸** | `scripts/`、`tools/sync-e2e/` | 模擬器／實體機／本機 TAK Server | 1–10 分鐘 | 發版前單機煙霧測試（`scripts/smoke_test.py`）、DD1380 PDF 斷行檢查（`e2e_dd1380_notes.py`）、手冊截圖回歸（`ui_screenshots.py`）、雙機同步（`comm-test-plan.md`）、萬筆卡片壓測（`large-data-test-plan.md`）。 |
+
+---
+
+## 三、分階段建置計畫
+
+### Phase 1：`app/src/test` 本機單元測試（優先度：高，無須模擬器）
+
+**目標**：在不動到 ATAK 執行期的前提下，立即建立資源防呆與純工具測試。
+
+1. **新增 `StringsResourceTest.java`**
+   - 解析 `app/src/main/res/values/strings.xml` 與 `app/src/main/res/values-zh-rTW/strings.xml`。
+   - 驗證項目：
+     - 所有 `translatable != "false"` 的 `<string>`、`<plurals>`、`<string-array>` 在 `values-zh-rTW` 皆存在且無多餘孤兒鍵。
+     - 每個 `<string-array>` 項目數量一致。
+     - 每個格式字串的佔位符集合與型別（`%1$s`、`%2$d`、`%%` 等）於英文與繁體中文完全相符。
+     - 以 `String.format(...)` 帶入假資料試跑每個含佔位符的字串，確保不會在執行期拋出 `IllegalFormatException`。
+2. **新增純工具測試**
+   - `Dd1380Export` 的 `baseName()`、`freeName()` 與 UID 遮罩規則（確保檔名不含姓名或戰鬥名冊編號）。
+   - `MarkerIcons.key()` 的快取鍵值唯一性與狀態覆蓋。
+3. **驗證指令**
+   ```powershell
+   .\gradlew.bat :app:testCivDebugUnitTest --no-daemon
+   ```
+
+---
+
+### Phase 2：發版前單機煙霧測試腳本 `scripts/smoke_test.py`（優先度：高，模擬器一鍵驗證）
+
+**目標**：把每次建置後常做的手動確認整理成單一腳本，限定預設僅對 `emulator-*` 自動執行（對實體機需明確指定 `--serial` 並由使用者確認）。
+
+1. **腳本步驟**
+   1. 確認目標裝置為已連線的模擬器，且已安裝對應版本的 SDK `atak.apk`。
+   2. 記下開始時間，只看這之後的 crash log（不清空，見第五節差異 1）。
+   3. 安裝最新編譯的 Debug APK：`adb -s <serial> install -r <apk>`。
+   4. 啟動 ATAK，等待主畫面載入完成，確認 `logcat` 載入 CasualtyKit 外掛套件無錯誤。
+   5. 開啟 CasualtyKit 面板 → 驗證清單與「設定」畫面頂端顯示 `BuildConfig.VERSION_NAME` 與 `BuildConfig.VERSION_CODE`。
+   6. 透過 `DebugCommands` 建立一張臨時測試卡（`CASKIT-SMOKE-*`）→ 開啟 DD1380 對話框 → 記錄前後 `dumpsys meminfo com.atakmap.app.civ` 的 Bitmap 記憶體 → 切換中／英文預覽 → 關閉對話框 → 驗證 Bitmap 記憶體回落至基線容許範圍內。
+   7. 移除臨時測試卡（`forgetprefix`），確認不殘留測試資料。
+   8. 檢查開始之後 ATAK 沒有閃退或重新啟動，回傳成功退出碼 `0`。
+2. **雙裝置尺寸覆蓋**
+   - 手機版面：`typesafe-atak-api36`（1080×2340）
+   - 平板雙欄／全畫面：`supply-tablet`（2560×1600）
+
+---
+
+### Phase 3：`app/src/androidTest` 儀器測試（優先度：中，接軌 ATAK SDK Espresso）
+
+**目標**：針對必須在真實 Android Runtime 與 ATAK `IOProviderFactory` 上運作的底層模組，以及暫存、衝突合併、DD1380 匯出與 9-Line 的完整流程，建立自動化測試。流程測試依字串資源尋找按鈕，文案調整後不需修改測試。
+
+1. **環境接線**
+   - 由 `gradle/instrumented-tests.gradle` 接線；不使用 SDK 的 `espresso/testSetup.gradle`（見第五節差異 3）。
+   - 僅在偵測到本機 SDK 存在時啟用，不影響無 SDK 環境的 `core` CI。
+2. **底層模組（3 支，8 項）**
+   - **`SqliteCardStorageTest.java`**
+     - 建置空白資料庫，驗證 `auto_vacuum = INCREMENTAL`（mode 2）與 `cards`／`meta`／`drafts` 表建立。
+     - 匯入模擬 `v1` 舊資料庫（無 `summary` 欄、無 `drafts` 表、`auto_vacuum = NONE`），驗證開啟後自動升級至 `v3`，且執行 `compactIfWorth()` 後檔案縮小並切換為 `INCREMENTAL`、既有卡片內容不變。
+     - 驗證 `putAll()`、`setSummaries()`、`putDraft()`、`removeAll()` 在並行讀寫下無死結或 Cursor 洩漏。
+   - **`Dd1380ExportAndroidTest.java`**
+     - 以測試傷患資料實測 `PDF`（Letter／A4、en／zh-TW）、`PNG`、`JPEG` 匯出，確認檔案非空且副檔名與頁數正確。
+     - 驗證 `Dd1380Export.hold()` → `bitmap()` → `release()` 後，背景圖快取已全數 `recycle()` 且清空。
+   - **`PluginLifecycleSmokeTest.java`**
+     - 驗證外掛套件正常載入、開啟面板、切換至設定頁面、關閉面板與 `onStop()` 執行後無未攔截例外。
+3. **完整流程（4 支，21 項）**
+
+   直接操作 ATAK 已載入的外掛套件：依畫面文字按按鈕、填欄位，再檢查卡片、暫存與資料庫。其他人的修改以收到的 CoT 事件交給 ATAK，與真實接收走同一條路（見 `Live`）。
+
+   - **`DraftFlowTest.java`（暫存，5 項）**
+     - 輸入文字後不按任何按鈕也會寫入資料庫；返回再開啟仍在；儲存後暫存消失。
+     - 改選項後放棄編輯，卡片維持原樣。
+     - 剛輸入就停止外掛套件，重新載入後最後的文字仍在。
+     - 新卡儲存前只有暫存，沒有卡片。
+     - 卡片被其他人撤回後，暫存仍可閱讀，但不能儲存。
+   - **`ConflictFlowTest.java`（衝突編輯與合併，8 項）**
+     - 雙方改不同欄位：直接合併，不詢問。
+     - 雙方改同一欄位：選對方的值、選自己的值、不選直接儲存（兩個值都保留並標為待確認，之後再選定）。
+     - 沒有重新載入就儲存，不會蓋掉對方的修改。
+     - 備註可保留兩邊文字；暫存會移到卡片目前的內容上，並詢問相同的項目。
+     - 另外兩台裝置互相衝突時，在本機選定；到達順序不影響結果。
+     - 每項都確認：資料庫內容相同，且對方收到後得到相同的卡片。
+   - **`Dd1380DialogTest.java`（DD1380 匯出，4 項）**
+     - 從卡片的匯出對話框產生 PDF（Letter 英文、A4 中文）、PNG（中文）、JPEG（英文），只選「儲存」，不分享、不送出。
+     - 檢查檔案數量、類型與頁面大小，並逐像素確認內容是畫面上的卡片（包含尚未儲存的修改）。
+   - **`NineLineFlowTest.java`（9-Line，4 項）**
+     - 由兩張卡建立請求，從地圖標記讀回後逐行比對，並檢查「9-Line」與「詳細」兩種顯示。
+     - 修改後仍是同一個請求；移出的傷患回到現場。
+     - 修改期間被其他人改過時會先詢問；「重新載入」與「仍要送出」都確認。
+     - ATAK 內建工具建立的請求可正常顯示。
+
+   這些測試會送出卡片與請求，因此只接受模擬器，且飛航模式未開啟時會直接失敗。測試卡以 `CASKIT-TEST-` 開頭、請求以 `TEST-9L-` 開頭，前後都會清除；裝置上的其他卡片不變。
+4. **驗證指令**
+   ```powershell
+   $env:ANDROID_SERIAL = 'emulator-5554'
+   .\gradlew.bat :app:connectedCivDebugAndroidTest '-Pandroid.injected.androidTest.leaveApksInstalledAfterRun=true' --no-daemon
+   ```
+   未指定模擬器或缺少該參數時，工作會拒絕執行。執行前先開啟模擬器的飛航模式，以免既有卡片經 mesh 傳出。
+
+---
+
+## 四、發版前檢查清單（Release Gate）
+
+每次準備發布新版本或 TPP source zip 前，依序執行以下檢查：
+
+| 步驟 | 指令／工具 | 通過標準 |
+| --- | --- | --- |
+| 1. Core 單元測試 | `.\gradlew.bat -p core test --no-daemon` | 全部通過 |
+| 2. App 本機單元測試 | `.\gradlew.bat :app:testCivDebugUnitTest --no-daemon` | 全部通過 |
+| 3. Android Lint | `.\gradlew.bat :app:lintCivDebug --no-daemon` | **0 Errors** |
+| 4. TPP 排除檢查 | `python scripts/check-tpp-exclusions.py` | 通過 |
+| 5. 中文用語檢查 | `zhtw-mcp lint`（`usermanual-zh.typ`、`values-zh-rTW/strings.xml`） | 無實質錯譯或簡中用語 |
+| 6. 模擬器煙霧測試 | `python scripts/smoke_test.py` | 兩種尺寸皆通過（退出碼 `0`） |
+| 7. 儀器測試 | `:app:connectedCivDebugAndroidTest`（調整儲存、暫存、合併、匯出、9-Line 或啟停流程時，見 Phase 3） | 兩種尺寸皆通過 |
+| 8. DD1380 PDF 斷行 | `python scripts/e2e_dd1380_notes.py`（調整排版或字型時） | 全部案例通過 |
+| 9. 雙機同步回歸 | 依 [comm-test-plan.md](comm-test-plan.md)（調整 CRDT／同步時） | `__casualtykit_crdt` 位元組一致 |
+
+---
+
+## 五、執行結果（2026-12-22）
+
+以 `6d4c288` 加上本次修改的 Debug 版執行，兩台模擬器皆為 Android 16、ATAK 5.8.0.12。未在實體手機或平板執行。
+
+| 項目 | 結果 |
+| --- | --- |
+| Core 單元測試 | 230 項通過 |
+| App 本機單元測試 | 15 項通過 |
+| 儀器測試，手機模擬器 | 29 項通過（底層模組 8、完整流程 21） |
+| 儀器測試，平板模擬器 | 29 項通過 |
+| 煙霧測試，手機模擬器 | 通過；Bitmap 19.8 → 51.0（對話框開啟時）→ 20.2 MB；既有 21 張卡不變 |
+| 煙霧測試，平板模擬器 | 通過；無殘留測試卡 |
+| Android Lint | 0 Errors |
+| TPP 排除檢查 | 通過 |
+| 中文用語檢查 | 無實質錯誤；警告為斷詞誤判（例如「地**圖標**籤」）或正確用法 |
+| DD1380 PDF 斷行、雙機同步 | 未執行；本次未改排版、字型或同步 |
+
+**測試是否真的會失敗**也確認過：暫時改壞翻譯檔 4 處、正式程式 4 處（不設定 `auto_vacuum`、不關閉 Cursor、不回收背景圖、`onStop()` 丟出例外），各測試與煙霧測試均如預期失敗，之後已還原。
+
+完整流程的 4 支測試同樣確認過，暫時改壞 9 處後，對應的測試都失敗：
+
+| 改壞的地方 | 抓到的測試 |
+| --- | --- |
+| 儲存時忽略「開啟卡片時的內容」 | 沒有重新載入就儲存、不選直接儲存 |
+| 選了衝突值卻沒有記錄 | 選對方的值 |
+| 輸入文字後不排入暫存、停止時不保留 | 文字暫存、新卡、停止後仍在 |
+| 卡片撤回時刪除暫存 | 撤回後仍可閱讀 |
+| 匯出已儲存的卡片，而不是畫面上的內容 | PDF（2 項）、PNG、JPEG |
+| 不檢查請求是否被改過 | 修改期間被其他人改過 |
+| 遺漏第 4 行的吊掛 | 建立請求並讀回 |
+| 移出的傷患不改回現場 | 修改請求 |
+
+其餘 7 項流程測試未逐一以改壞程式的方式確認。
+
+### 測試找到的問題（已修正）
+
+`SqliteCardStorage.compactIfWorth()` 分段收回空間時，每次只收回 1 頁而不是 256 頁：`PRAGMA incremental_vacuum(N)` 每走一步只放一頁，而 `execute()` 只走一步。收回 12 MB 在模擬器上要 53 秒的背景寫入；改為查詢並讀到底後，整項測試不到 1 秒。0.7.2 與 0.7.3 都有這個問題；資料不受影響，只有大量刪除卡片後才會發生。
+
+### 測試中發現、尚未修正
+
+**新卡沿用預設國籍時，國籍不會寫入卡片。** `CardBridge.applyEdit()` 只記錄與畫面初始值不同的欄位，而沒有國籍的卡片會以各裝置自己的預設值顯示。因此預設為「台灣平民」的裝置建立的卡片，在預設為「美軍」的裝置上會顯示成美軍，9-Line 第 8 行也會跟著不同。已在模擬器確認新卡沒有 `nat` 欄位；所有裝置的預設國籍相同時不受影響。
+
+### 與原計畫的差異
+
+1. **不清空 crash log**：僅讀取開始時間之後的紀錄，且只有 ATAK 閃退才算失敗。模擬器的 Gboard 常因記憶體不足閃退，要求整份紀錄為空會誤判；其他 App 的閃退會列出。
+2. **測試卡不送出**：`DebugCommands` 的 `new`、`save` 新增 `--ez send false`，並新增 `showpane` 直接開啟面板。模擬器在測試期間會開啟飛航模式，結束後還原。
+3. **不使用 SDK 的 `espresso/testSetup.gradle`**：其 `ATAKStarter` 會更換裝置的 ATAK UID 並修改設定，相關工作還會刪除 `/sdcard/screenshots`。
+4. **測試在 ATAK 的處理程序內執行，類別取自已安裝的外掛套件**：測試 APK 若自帶一份類別，ATAK 會先載入那一份，測到的就不是安裝的版本（見 `InPlugin`）。
+5. **只能在模擬器執行儀器測試**：`connectedAndroidTest` 預設會在所有已連線的裝置執行，包含使用者的手機，因此必須設定 `ANDROID_SERIAL=emulator-…`。
+
+### 執行時的注意事項
+
+- 一次只跑一台模擬器。兩台同時執行又跑核心測試時，ATAK 曾因等待軟體繪圖而出現「沒有回應」，單獨重跑即通過。
+- ATAK 執行中更換或移除外掛套件，會把它記為停用。煙霧測試與儀器測試都會先停止 ATAK 再安裝。

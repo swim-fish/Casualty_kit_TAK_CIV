@@ -1,0 +1,60 @@
+// Instrumented tests (app/src/androidTest) that run inside ATAK's own process, against its database,
+// its map and the plugin it has loaded. See docs/testing/android-test-plan.md, phase 3.
+//
+//     ANDROID_SERIAL=emulator-5554 ./gradlew :app:connectedCivDebugAndroidTest \
+//         -Pandroid.injected.androidTest.leaveApksInstalledAfterRun=true
+//
+// Applied only where local.properties names an ATAK SDK (sdk.path), so TPP and the core CI never
+// see it. The SDK's own espresso/testSetup.gradle is not used: its ATAKStarter gives the device a
+// new ATAK uid and changes settings, and its tasks delete /sdcard/screenshots.
+
+android {
+    defaultConfig {
+        testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
+        // The runner would finish every activity around each test, and ATAK ends its process with its own.
+        testInstrumentationRunnerArguments waitForActivitiesToComplete: 'false', disableAnalytics: 'true'
+    }
+}
+
+configurations {
+    androidTestCompileOnly.extendsFrom compileOnly
+}
+
+dependencies {
+    androidTestImplementation 'junit:junit:4.13.2'
+    androidTestImplementation 'androidx.test:runner:1.6.2'
+}
+
+// The tests are instrumented into ATAK, not into the plugin's package, which has no process. The
+// plugin's classes are not in the test APK: InPlugin takes them from the installed plugin.
+// (The variant API's manifest transform is not applied to a test APK, so its task is extended here.)
+tasks.configureEach { task ->
+    if (task.name ==~ /process.*AndroidTestManifest/) {
+        task.doLast {
+            def files = task.outputs.files.asFileTree.matching { include '**/AndroidManifest.xml' }.files
+            def before = /android:targetPackage="[^"]+"/
+            def aimed = files.findAll { it.getText('UTF-8') =~ before }
+            if (aimed.isEmpty()) throw new GradleException("no targetPackage in the test manifest")
+            aimed.each { it.setText(it.getText('UTF-8').replaceAll(before, 'android:targetPackage="com.atakmap.app.civ"'), 'UTF-8') }
+        }
+    }
+}
+
+// Without ANDROID_SERIAL Gradle runs the tests on every connected device, a user's phone included.
+// It also uninstalls the plugin afterwards, and ATAK then keeps it turned off once it is back.
+def keepsApks = providers.gradleProperty('android.injected.androidTest.leaveApksInstalledAfterRun').orNull == 'true'
+tasks.configureEach { task ->
+    if (task.name ==~ /connected.*AndroidTest/) {
+        task.doFirst {
+            def serial = System.getenv('ANDROID_SERIAL') ?: ''
+            if (!serial.startsWith('emulator-'))
+                throw new GradleException("Set ANDROID_SERIAL to one emulator, such as emulator-5554. "
+                        + "These tests stop ATAK and unload the plugin, so they do not run on a phone or tablet.")
+            if (!keepsApks)
+                throw new GradleException("Add -Pandroid.injected.androidTest.leaveApksInstalledAfterRun=true, "
+                        + "so the plugin stays installed and turned on in ATAK.")
+            // ATAK also turns a plugin off that is replaced while it runs.
+            [android.adbExecutable.path, '-s', serial, 'shell', 'am', 'force-stop', 'com.atakmap.app.civ'].execute().waitFor()
+        }
+    }
+}
