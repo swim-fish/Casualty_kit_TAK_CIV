@@ -13,7 +13,7 @@ This software is unvalidated and is not a medical device.
 _________________________________________________________________
 STATUS
 
-In progress. Version 0.7.5, test build.
+In progress. Version 0.7.6, test build.
 
 _________________________________________________________________
 POINT OF CONTACTS

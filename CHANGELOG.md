@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.7.6 (2026-12-23)
 
 Works with 0.7.1 to 0.7.5 on the network; stored cards are unchanged. The card database gets a table
 for drafts when this version first opens it.
@@ -46,7 +46,8 @@ for drafts when this version first opens it.
 - A diastolic pressure without a systolic one can be added, and shows as *BP -/60*. Before, it was
   refused as no value, and was not shown beside other values.
 - A received card with a burned area that is no number (*NaN*) is read, with the area as not given.
-  Before, the whole card could not be read. CasualtyKit itself never writes such a value.
+  Before, the whole card could not be read. CasualtyKit itself never writes such a value. An area above
+  100 % is read as 100 %.
 
 ### Memory and stability
 
