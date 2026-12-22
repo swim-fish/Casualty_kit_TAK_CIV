@@ -1,0 +1,2300 @@
+{
+ "en": {
+  "01_list_1": {
+   "build": 1011,
+   "commit": "69a5146",
+   "date": "2026-12-20",
+   "device": "emulator",
+   "image": "3cd2c058b22cd513",
+   "texts": {
+    "add_at_map_centre": "+ AT MAP CENTRE",
+    "add_at_my_position": "+ AT MY POSITION",
+    "casualties": "CASUALTIES",
+    "filter_button": "FILTER",
+    "map_button": "MAP",
+    "nine_line_request": "9-LINE MEDEVAC REQUEST",
+    "recorded_with_dead": "%1$d recorded (%2$d deceased)",
+    "requests_button": "REQUESTS (%1$d)"
+   },
+   "version": "0.7"
+  },
+  "01_list_4": {
+   "build": 1011,
+   "commit": "69a5146",
+   "date": "2026-12-20",
+   "device": "emulator",
+   "image": "03a572ddab33a607",
+   "texts": {
+    "handover_to": "Handed over to %1$s",
+    "injured_ago": "Injured %1$s ago",
+    "injury_count[other]": "%1$d injuries",
+    "patient_type_labels[1]": "AMBULATORY",
+    "precedence_labels[2]": "PRIORITY",
+    "precedence_labels[3]": "ROUTINE",
+    "status_labels[1]": "EVAC REQUESTED",
+    "sync_conflict_chip": "TO CONFIRM: fields changed at the same time"
+   },
+   "version": "0.7"
+  },
+  "03_map": {
+   "build": 1011,
+   "commit": "69a5146",
+   "date": "2026-12-20",
+   "device": "emulator",
+   "image": "2e3b33c2b23a97f6",
+   "texts": {},
+   "version": "0.7"
+  },
+  "03b_marker_menu": {
+   "build": 1015,
+   "commit": "e029b6b",
+   "date": "2026-12-21",
+   "device": "phone",
+   "image": "10629847189099b0",
+   "texts": {},
+   "version": "0.7.2"
+  },
+  "04_card_top_1": {
+   "build": 1011,
+   "commit": "69a5146",
+   "date": "2026-12-20",
+   "device": "emulator",
+   "image": "b61b4c39f028171d",
+   "texts": {
+    "back_discard": "‹  BACK  (discard changes)",
+    "casualties": "CASUALTIES",
+    "label_sex": "Sex",
+    "last_edited": "Last edited by %1$s · %2$s",
+    "sex_labels[1]": "M (male)",
+    "tccc_card": "TCCC CARD  %1$s",
+    "view_card": "Card",
+    "view_timeline": "Timeline"
+   },
+   "version": "0.7"
+  },
+  "04_card_top_2": {
+   "build": 1011,
+   "commit": "69a5146",
+   "date": "2026-12-20",
+   "device": "emulator",
+   "image": "b293e14cad3c03b2",
+   "texts": {
+    "casualties": "CASUALTIES",
+    "hint_allergies": "Allergies",
+    "incident_line": "Incident: %1$s",
+    "label_precedence": "Precedence",
+    "label_sex": "Sex",
+    "label_type": "Type",
+    "patient_type_labels[1]": "AMBULATORY",
+    "section_evacuation": "EVACUATION",
+    "sex_labels[1]": "M (male)"
+   },
+   "version": "0.7"
+  },
+  "05_card_injuries_1": {
+   "build": 1011,
+   "commit": "69a5146",
+   "date": "2026-12-20",
+   "device": "emulator",
+   "image": "962e263f421af790",
+   "texts": {
+    "diagram_back": "BACK",
+    "diagram_front": "FRONT",
+    "diagram_left": "L",
+    "diagram_right": "R",
+    "mode_all_injuries": "All injuries",
+    "mode_burns": "Burns",
+    "section_injuries": "INJURIES",
+    "tap_body": "Tap the body where the casualty is injured."
+   },
+   "version": "0.7"
+  },
+  "06_card_burns_1": {
+   "build": 1015,
+   "commit": "a3bea06",
+   "date": "2026-12-21",
+   "device": "phone",
+   "image": "d0cbdc878b45df66",
+   "texts": {
+    "burn_brush_labels[0]": "2nd PT",
+    "burn_brush_labels[1]": "3rd FT",
+    "burn_brush_labels[2]": "1st SF",
+    "burn_brush_labels[4]": "Erase",
+    "burn_depth_choices[0]": "Not recorded",
+    "burn_scope_limb": "Whole limb",
+    "burn_scope_region": "Region",
+    "mode_burns": "Burns"
+   },
+   "version": "0.7.2"
+  },
+  "06_card_burns_2": {
+   "build": 1016,
+   "commit": "bf08811",
+   "date": "2026-12-21",
+   "device": "phone",
+   "image": "b3050c628af83821",
+   "texts": {
+    "diagram_back": "BACK",
+    "diagram_front": "FRONT"
+   },
+   "version": "0.7.2"
+  },
+  "07_vitals_treatments_1": {
+   "build": 1011,
+   "commit": "69a5146",
+   "date": "2026-12-20",
+   "device": "emulator",
+   "image": "db4102b9fc608360",
+   "texts": {
+    "add_vitals": "+ VITALS",
+    "alert_line": "ALERT  %1$s",
+    "section_signs": "SIGNS & SYMPTOMS",
+    "time_tap_hint": "Tap a time to change it."
+   },
+   "version": "0.7"
+  },
+  "07_vitals_treatments_2": {
+   "build": 1011,
+   "commit": "69a5146",
+   "date": "2026-12-20",
+   "device": "emulator",
+   "image": "6634fc5a56ef69ff",
+   "texts": {
+    "quick_add": "Quick add (at the time above)",
+    "quick_chest_seal": "CHEST SEAL",
+    "quick_hypothermia": "HYPOTHERMIA KIT",
+    "quick_npa": "NPA",
+    "quick_pressure_dressing": "PRESSURE DRESSING",
+    "quick_tourniquet": "TOURNIQUET",
+    "section_treatments": "TREATMENTS (MARCH)",
+    "time_button": "Time…",
+    "tq_on_for": "Tourniquet on for %1$s",
+    "tx_code_labels[0]": "TQ-EXTREMITY",
+    "tx_entry_time": "Time of new treatments: %1$s"
+   },
+   "version": "0.7"
+  },
+  "08_card_buttons": {
+   "build": 1011,
+   "commit": "69a5146",
+   "date": "2026-12-20",
+   "device": "emulator",
+   "image": "fd86177cf789faac",
+   "texts": {
+    "dd1380_export": "Export DD1380…",
+    "delete_card": "WITHDRAW CARD",
+    "mist_report": "MIST REPORT",
+    "save_only": "SAVE ONLY",
+    "save_send": "SAVE + SEND",
+    "show_on_map": "SHOW ON MAP"
+   },
+   "version": "0.7"
+  },
+  "09_time_picker": {
+   "build": 1011,
+   "commit": "69a5146",
+   "date": "2026-12-20",
+   "device": "emulator",
+   "image": "767ce1d62b8b49b5",
+   "texts": {
+    "cancel": "Cancel",
+    "edit_time_title": "Change the time",
+    "now": "NOW",
+    "ok": "OK",
+    "time_today": "Today",
+    "time_yesterday": "Yesterday"
+   },
+   "version": "0.7"
+  },
+  "10_timeline_3": {
+   "build": 1011,
+   "commit": "69a5146",
+   "date": "2026-12-20",
+   "device": "emulator",
+   "image": "f580325907c8adcd",
+   "texts": {
+    "hint_treatment": "Treatment",
+    "label_precedence": "Precedence",
+    "timeline_assess": "Assessment",
+    "timeline_injury": "Injured",
+    "timeline_since_injury": "%1$s after injury",
+    "timeline_vitals": "Vitals",
+    "tx_code_labels[0]": "TQ-EXTREMITY"
+   },
+   "version": "0.7"
+  },
+  "11_handover_1": {
+   "build": 1011,
+   "commit": "5d0f040",
+   "date": "2026-12-20",
+   "device": "emulator",
+   "image": "b5e8e6d42df53ad0",
+   "texts": {
+    "handover_button": "Hand over to another team",
+    "handover_in_force": "[in force]",
+    "handover_note": "Sent at once to every device with this version. Devices without the plugin do not see it.",
+    "handover_to": "Handed over to %1$s",
+    "section_handover": "HANDOVER",
+    "section_notes": "NOTES"
+   },
+   "version": "0.7"
+  },
+  "12_conflict_1": {
+   "build": 1011,
+   "commit": "69a5146",
+   "date": "2026-12-20",
+   "device": "emulator",
+   "image": "2a6c57a2c0e26b28",
+   "texts": {
+    "casualties": "CASUALTIES",
+    "hint_blood": "Blood type",
+    "label_sex": "Sex",
+    "sex_labels[1]": "M (male)",
+    "sync_conflict_hint": "Tap the value to keep, or change the field; saving settles it. A field you neither pick nor change stays to confirm.",
+    "sync_conflict_title": "To confirm: these fields were changed at the same time"
+   },
+   "version": "0.7"
+  },
+  "13_card_updated_bar": {
+   "build": 1011,
+   "commit": "69a5146",
+   "date": "2026-12-20",
+   "device": "emulator",
+   "image": "d81fba948e94b4d8",
+   "texts": {
+    "back_discard": "‹  BACK  (discard changes)",
+    "card_reload": "Reload (keeps your unsaved changes)",
+    "card_updated": "This card was updated.",
+    "last_edited": "Last edited by %1$s · %2$s",
+    "tccc_card": "TCCC CARD  %1$s",
+    "view_card": "Card",
+    "view_timeline": "Timeline"
+   },
+   "version": "0.7"
+  },
+  "16_requests_1": {
+   "build": 1011,
+   "commit": "69a5146",
+   "date": "2026-12-20",
+   "device": "emulator",
+   "image": "ee199325ee1b1efc",
+   "texts": {
+    "back": "‹  BACK",
+    "request_summary": "Line 3: %1$s   Casualties: %2$d   %3$s",
+    "requests_sub": "%1$d on the map, including those made with the ATAK CASEVAC tool",
+    "requests_title": "9-line requests",
+    "updated_ago": "Updated %1$s ago"
+   },
+   "version": "0.7"
+  },
+  "16b_request_menu": {
+   "build": 1016,
+   "commit": "2e29ae4",
+   "date": "2026-12-21",
+   "device": "phone",
+   "image": "14fe4230bcf65fd1",
+   "texts": {},
+   "version": "0.7.2"
+  },
+  "16c_request_1": {
+   "build": 1016,
+   "commit": "45686cc",
+   "date": "2026-12-21",
+   "device": "phone",
+   "image": "509b25866f5560f3",
+   "texts": {
+    "back": "‹  BACK",
+    "copy": "Copy",
+    "request_view_detail": "Details",
+    "request_view_short": "9-Line",
+    "section_request": "REQUEST"
+   },
+   "version": "0.7.2"
+  },
+  "16c_request_2": {
+   "build": 1016,
+   "commit": "45686cc",
+   "date": "2026-12-21",
+   "device": "phone",
+   "image": "8e4f8ec1354fab5d",
+   "texts": {
+    "nine_line_names[0]": "Location of pickup site",
+    "nine_line_names[1]": "Radio frequency and call sign",
+    "request_view_detail": "Details",
+    "request_view_short": "9-Line"
+   },
+   "version": "0.7.2"
+  },
+  "17_overview_1": {
+   "build": 1011,
+   "commit": "69a5146",
+   "date": "2026-12-20",
+   "device": "emulator",
+   "image": "72bbc2759f730192",
+   "texts": {
+    "back": "‹  BACK",
+    "overview": "Overview",
+    "overview_all": "ALL INCIDENTS",
+    "overview_sub": "Incidents: %1$d · casualties: %2$d",
+    "overview_total": "Casualties: %1$d · still on scene: %2$d",
+    "status_labels[0]": "ACTIVE",
+    "status_labels[1]": "EVAC REQUESTED",
+    "status_labels[2]": "EVACUATED"
+   },
+   "version": "0.7"
+  },
+  "18_settings_1": {
+   "build": 1018,
+   "commit": "f57f823",
+   "date": "2026-12-22",
+   "device": "emulator",
+   "image": "9d8aa811450e8956",
+   "texts": {
+    "back": "‹  BACK",
+    "language": "Language",
+    "language_en": "English",
+    "language_note": "Changes the screens of this plugin only. Map labels, MIST and 9-line reports stay in English.",
+    "settings": "SETTINGS",
+    "settings_version": "Version %1$s · build %2$d",
+    "time_display": "Time display",
+    "time_local": "Local time",
+    "time_note": "For times on these screens only. MIST and 9-line reports always use Zulu time."
+   },
+   "version": "0.7.4"
+  },
+  "21_settings_data_1": {
+   "build": 1011,
+   "commit": "5d0f040",
+   "date": "2026-12-20",
+   "device": "emulator",
+   "image": "aa5fd759b1f1f093",
+   "texts": {
+    "old_format_button": "Update %1$d to the new format",
+    "old_format_note": "These cards were stored by an earlier version. Once updated they merge record by record; a card is also updated when it is edited.",
+    "old_format_title": "OLD-FORMAT CARDS",
+    "remove_all": "Remove all cards (%1$d)",
+    "remove_data": "Remove data",
+    "remove_incident": "Remove cards of %1$s (%2$d)"
+   },
+   "version": "0.7"
+  },
+  "flow1-10_vitals_dialog_filled": {
+   "build": 1011,
+   "commit": "69a5146",
+   "date": "2026-12-20",
+   "device": "emulator",
+   "image": "fa78f53bdf969033",
+   "texts": {
+    "add": "Add",
+    "avpu_value": "AVPU: %1$s",
+    "cancel": "Cancel",
+    "time_button": "Time…",
+    "unit_per_min": "/min",
+    "vitals_entry_time": "Taken: %1$s",
+    "vitals_title": "Vital signs (leave blank if not taken)"
+   },
+   "version": "0.7"
+  },
+  "flow1-11_vitals_added": {
+   "build": 1011,
+   "commit": "69a5146",
+   "date": "2026-12-20",
+   "device": "emulator",
+   "image": "ac184b882de41cc4",
+   "texts": {
+    "add_vitals": "+ VITALS",
+    "alert_line": "ALERT  %1$s",
+    "quick_add": "Quick add (at the time above)",
+    "section_signs": "SIGNS & SYMPTOMS",
+    "section_treatments": "TREATMENTS (MARCH)",
+    "time_button": "Time…",
+    "time_tap_hint": "Tap a time to change it.",
+    "tx_entry_time": "Time of new treatments: %1$s"
+   },
+   "version": "0.7"
+  },
+  "flow1-12_treatments_quick_add": {
+   "build": 1011,
+   "commit": "69a5146",
+   "date": "2026-12-20",
+   "device": "emulator",
+   "image": "cf0f4b7a8590ea1b",
+   "texts": {
+    "add_other_treatment": "+ OTHER TREATMENT / MEDICATION",
+    "no_treatments": "No treatments recorded.",
+    "quick_add": "Quick add (at the time above)",
+    "quick_chest_seal": "CHEST SEAL",
+    "quick_hypothermia": "HYPOTHERMIA KIT",
+    "quick_npa": "NPA",
+    "quick_pressure_dressing": "PRESSURE DRESSING",
+    "quick_tourniquet": "TOURNIQUET",
+    "section_treatments": "TREATMENTS (MARCH)",
+    "time_button": "Time…",
+    "tx_entry_time": "Time of new treatments: %1$s"
+   },
+   "version": "0.7"
+  },
+  "flow1-13_tourniquet_site": {
+   "build": 1011,
+   "commit": "69a5146",
+   "date": "2026-12-20",
+   "device": "emulator",
+   "image": "a90b211817ec79d8",
+   "texts": {
+    "cancel": "Cancel",
+    "tq_site": "Tourniquet site",
+    "tq_site_labels[0]": "R arm",
+    "tq_site_labels[1]": "L arm",
+    "tq_site_labels[2]": "R leg",
+    "tq_site_labels[3]": "L leg"
+   },
+   "version": "0.7"
+  },
+  "flow1-14_tourniquet_added": {
+   "build": 1011,
+   "commit": "69a5146",
+   "date": "2026-12-20",
+   "device": "emulator",
+   "image": "28eb8481e22eac47",
+   "texts": {
+    "add_other_treatment": "+ OTHER TREATMENT / MEDICATION",
+    "quick_add": "Quick add (at the time above)",
+    "quick_chest_seal": "CHEST SEAL",
+    "quick_hypothermia": "HYPOTHERMIA KIT",
+    "quick_npa": "NPA",
+    "quick_pressure_dressing": "PRESSURE DRESSING",
+    "quick_tourniquet": "TOURNIQUET",
+    "section_treatments": "TREATMENTS (MARCH)",
+    "time_button": "Time…",
+    "tq_on_for": "Tourniquet on for %1$s",
+    "tx_code_labels[0]": "TQ-EXTREMITY",
+    "tx_entry_time": "Time of new treatments: %1$s"
+   },
+   "version": "0.7"
+  },
+  "flow1-15_save_send_button": {
+   "build": 1011,
+   "commit": "69a5146",
+   "date": "2026-12-20",
+   "device": "emulator",
+   "image": "9def21ef73ad7464",
+   "texts": {
+    "dd1380_export": "Export DD1380…",
+    "delete_card": "WITHDRAW CARD",
+    "mist_report": "MIST REPORT",
+    "save_only": "SAVE ONLY",
+    "save_send": "SAVE + SEND",
+    "show_on_map": "SHOW ON MAP"
+   },
+   "version": "0.7"
+  },
+  "flow1-17_list_new_row": {
+   "build": 1011,
+   "commit": "69a5146",
+   "date": "2026-12-20",
+   "device": "emulator",
+   "image": "a2bef80f2d36d418",
+   "texts": {
+    "injured_ago": "Injured %1$s ago",
+    "injury_count[other]": "%1$d injuries",
+    "patient_type_labels[1]": "AMBULATORY",
+    "precedence_labels[0]": "URGENT",
+    "tq_on_chip": "TQ on %1$s"
+   },
+   "version": "0.7"
+  },
+  "flow1-1_list": {
+   "build": 1011,
+   "commit": "69a5146",
+   "date": "2026-12-20",
+   "device": "emulator",
+   "image": "0bd6156d7c3bc66a",
+   "texts": {
+    "add_at_map_centre": "+ AT MAP CENTRE",
+    "add_at_my_position": "+ AT MY POSITION",
+    "casualties": "CASUALTIES",
+    "filter_button": "FILTER",
+    "map_button": "MAP",
+    "nine_line_request": "9-LINE MEDEVAC REQUEST",
+    "recorded_with_dead": "%1$d recorded (%2$d deceased)",
+    "requests_button": "REQUESTS (%1$d)"
+   },
+   "version": "0.7"
+  },
+  "flow1-2_new_card_empty": {
+   "build": 1011,
+   "commit": "69a5146",
+   "date": "2026-12-20",
+   "device": "emulator",
+   "image": "84373dc9c42b7be7",
+   "texts": {
+    "back_discard": "‹  BACK  (discard changes)",
+    "casualties": "CASUALTIES",
+    "hint_name": "Name",
+    "hint_roster": "Battle roster no. (e.g. JS1234)",
+    "hint_unit": "Unit",
+    "label_sex": "Sex",
+    "new_casualty": "NEW CASUALTY",
+    "sex_labels[0]": "Not known",
+    "view_card": "Card",
+    "view_timeline": "Timeline"
+   },
+   "version": "0.7"
+  },
+  "flow1-4_roster_name_filled": {
+   "build": 1011,
+   "commit": "69a5146",
+   "date": "2026-12-20",
+   "device": "emulator",
+   "image": "0f0b74673594c605",
+   "texts": {
+    "casualties": "CASUALTIES",
+    "hint_allergies": "Allergies",
+    "hint_blood": "Blood type",
+    "hint_unit": "Unit",
+    "incident_line": "Incident: %1$s",
+    "label_precedence": "Precedence",
+    "label_sex": "Sex",
+    "label_type": "Type",
+    "patient_type_labels[1]": "AMBULATORY",
+    "section_evacuation": "EVACUATION",
+    "sex_labels[0]": "Not known"
+   },
+   "version": "0.7"
+  },
+  "flow1-5_precedence_picker": {
+   "build": 1011,
+   "commit": "69a5146",
+   "date": "2026-12-20",
+   "device": "emulator",
+   "image": "f35b7d803494e0b6",
+   "texts": {
+    "cancel": "Cancel",
+    "label_precedence": "Precedence",
+    "precedence_labels[0]": "URGENT",
+    "precedence_labels[1]": "URGENT SURGICAL",
+    "precedence_labels[2]": "PRIORITY",
+    "precedence_labels[3]": "ROUTINE"
+   },
+   "version": "0.7"
+  },
+  "flow1-7_injury_type_chooser": {
+   "build": 1011,
+   "commit": "69a5146",
+   "date": "2026-12-20",
+   "device": "emulator",
+   "image": "80251216bbba8323",
+   "texts": {
+    "body_upper_arm": "upper arm",
+    "cancel": "Cancel",
+    "injury_type_labels[1]": "Blast / fragmentation",
+    "injury_type_labels[2]": "Penetrating",
+    "mechanism_labels[5]": "GSW",
+    "mode_burns": "Burns"
+   },
+   "version": "0.7"
+  },
+  "flow1-8_injury_marked": {
+   "build": 1011,
+   "commit": "69a5146",
+   "date": "2026-12-20",
+   "device": "emulator",
+   "image": "3b2aa57161059be6",
+   "texts": {
+    "diagram_left": "L",
+    "diagram_right": "R"
+   },
+   "version": "0.7"
+  },
+  "flow2-1_list": {
+   "build": 1011,
+   "commit": "69a5146",
+   "date": "2026-12-20",
+   "device": "emulator",
+   "image": "b72681eb581f833a",
+   "texts": {
+    "add_at_map_centre": "+ AT MAP CENTRE",
+    "add_at_my_position": "+ AT MY POSITION",
+    "casualties": "CASUALTIES",
+    "filter_button": "FILTER",
+    "map_button": "MAP",
+    "nine_line_request": "9-LINE MEDEVAC REQUEST",
+    "recorded_with_dead": "%1$d recorded (%2$d deceased)",
+    "requests_button": "REQUESTS (%1$d)"
+   },
+   "version": "0.7"
+  },
+  "flow2-3_casualties_ticked_1": {
+   "build": 1011,
+   "commit": "69a5146",
+   "date": "2026-12-20",
+   "device": "emulator",
+   "image": "e8f988f03e2d4bde",
+   "texts": {
+    "patient_type_labels[1]": "AMBULATORY",
+    "precedence_labels[0]": "URGENT",
+    "precedence_labels[1]": "URGENT SURGICAL",
+    "section_to_evacuate": "CASUALTIES TO EVACUATE"
+   },
+   "version": "0.7"
+  },
+  "flow2-4_lines_filled_1": {
+   "build": 1011,
+   "commit": "69a5146",
+   "date": "2026-12-20",
+   "device": "emulator",
+   "image": "ad998bbe0054b334",
+   "texts": {
+    "extraction": "Extraction",
+    "hint_other_equipment": "Other equipment",
+    "hoist": "Hoist",
+    "my_position": "MY POSITION",
+    "pickup_site": "Pickup site",
+    "section_line12": "LINE 1-2: LOCATION, FREQUENCY, CALLSIGN",
+    "section_line4": "LINE 4: SPECIAL EQUIPMENT",
+    "ventilator": "Ventilator"
+   },
+   "version": "0.7"
+  },
+  "flow2-4_lines_filled_2": {
+   "build": 1011,
+   "commit": "69a5146",
+   "date": "2026-12-20",
+   "device": "emulator",
+   "image": "07512bbf05a0c671",
+   "texts": {
+    "extraction": "Extraction",
+    "hint_other_equipment": "Other equipment",
+    "hoist": "Hoist",
+    "label_marking": "Marking",
+    "label_security": "Security",
+    "marking_labels[2]": "SMOKE",
+    "section_line4": "LINE 4: SPECIAL EQUIPMENT",
+    "section_line67": "LINE 6-7: SECURITY, MARKING",
+    "security_labels[0]": "NO ENEMY",
+    "ventilator": "Ventilator"
+   },
+   "version": "0.7"
+  },
+  "flow2-4_lines_filled_4": {
+   "build": 1011,
+   "commit": "69a5146",
+   "date": "2026-12-20",
+   "device": "emulator",
+   "image": "8fc2e099c4e57b11",
+   "texts": {
+    "hint_nbc": "NBC contamination (N, B, C or blank)",
+    "hint_terrain_other": "Other terrain / obstacles",
+    "loose": "Loose",
+    "review_send": "REVIEW AND SEND",
+    "rough": "Rough",
+    "section_line9": "LINE 9: NBC / TERRAIN",
+    "slope": "Slope"
+   },
+   "version": "0.7"
+  },
+  "flow2-5_review_preview": {
+   "build": 1011,
+   "commit": "69a5146",
+   "date": "2026-12-20",
+   "device": "emulator",
+   "image": "c648a0706990a9c5",
+   "texts": {
+    "edit": "Edit",
+    "send": "SEND",
+    "send_title": "Send this 9-line to the team?"
+   },
+   "version": "0.7"
+  },
+  "flow3-1_card_handover_section": {
+   "build": 1011,
+   "commit": "5d0f040",
+   "date": "2026-12-20",
+   "device": "emulator",
+   "image": "84f381ed16173979",
+   "texts": {
+    "handover_button": "Hand over to another team",
+    "handover_in_force": "[in force]",
+    "handover_note": "Sent at once to every device with this version. Devices without the plugin do not see it.",
+    "handover_to": "Handed over to %1$s",
+    "section_handover": "HANDOVER",
+    "section_notes": "NOTES"
+   },
+   "version": "0.7"
+  },
+  "flow3-2_handover_dialog": {
+   "build": 1011,
+   "commit": "69a5146",
+   "date": "2026-12-20",
+   "device": "emulator",
+   "image": "0eb24241072b8d5f",
+   "texts": {
+    "add": "Add",
+    "cancel": "Cancel",
+    "handover_choose": "Choose ▼",
+    "handover_replaces": "Now with: %1$s\nThe new handover replaces this.",
+    "handover_title": "Hand over %1$s",
+    "hint_handover_at": "Place (optional)",
+    "hint_handover_to": "Receiving team or callsign"
+   },
+   "version": "0.7"
+  },
+  "flow3-3_choose_team": {
+   "build": 1011,
+   "commit": "69a5146",
+   "date": "2026-12-20",
+   "device": "emulator",
+   "image": "2e765810c46fbb58",
+   "texts": {
+    "cancel": "Cancel",
+    "chooser_search_hint": "Search",
+    "handover_pick_list": "Teams from the settings",
+    "handover_pick_title_team": "Choose the receiving team"
+   },
+   "version": "0.7"
+  },
+  "flow3-4_choose_place": {
+   "build": 1011,
+   "commit": "69a5146",
+   "date": "2026-12-20",
+   "device": "emulator",
+   "image": "2aa3922a906e76b3",
+   "texts": {
+    "cancel": "Cancel",
+    "chooser_search_hint": "Search",
+    "handover_pick_places": "Places from the settings",
+    "handover_pick_title_place": "Choose the place"
+   },
+   "version": "0.7"
+  },
+  "flow3-5_team_and_place_filled": {
+   "build": 1011,
+   "commit": "69a5146",
+   "date": "2026-12-20",
+   "device": "emulator",
+   "image": "165042bf24275833",
+   "texts": {
+    "add": "Add",
+    "cancel": "Cancel",
+    "handover_choose": "Choose ▼",
+    "handover_replaces": "Now with: %1$s\nThe new handover replaces this.",
+    "handover_title": "Hand over %1$s"
+   },
+   "version": "0.7"
+  },
+  "flow4-1_card_buttons": {
+   "build": 1011,
+   "commit": "69a5146",
+   "date": "2026-12-20",
+   "device": "emulator",
+   "image": "9def21ef73ad7464",
+   "texts": {
+    "dd1380_export": "Export DD1380…",
+    "delete_card": "WITHDRAW CARD",
+    "mist_report": "MIST REPORT",
+    "save_only": "SAVE ONLY",
+    "save_send": "SAVE + SEND",
+    "show_on_map": "SHOW ON MAP"
+   },
+   "version": "0.7"
+  },
+  "flow4-3_export_dialog": {
+   "build": 1011,
+   "commit": "69a5146",
+   "date": "2026-12-20",
+   "device": "emulator",
+   "image": "576af1b7c78b8580",
+   "texts": {
+    "cancel": "Cancel",
+    "dd1380_dialog_note": "Exports the card as this screen shows it, unsaved changes included. The card is not changed or sent.",
+    "dd1380_do": "Export",
+    "dd1380_format": "Format",
+    "dd1380_lang": "DD1380 form language",
+    "dd1380_page": "DD1380 page size",
+    "dd1380_page_note": "Page size applies to PDF; images show the card area only.",
+    "dd1380_title_card": "DD1380: %1$s"
+   },
+   "version": "0.7"
+  },
+  "flow4-4_options_set": {
+   "build": 1011,
+   "commit": "69a5146",
+   "date": "2026-12-20",
+   "device": "emulator",
+   "image": "fd67f8591e54297f",
+   "texts": {
+    "cancel": "Cancel",
+    "dd1380_action": "Then",
+    "dd1380_do": "Export",
+    "dd1380_lang": "DD1380 form language",
+    "dd1380_lang_en": "English (official form)",
+    "dd1380_lang_zh": "Chinese (unofficial translation)",
+    "dd1380_last4": "Casualty LAST 4 (optional)",
+    "dd1380_last4_hint": "4 digits, for this file only; never saved or sent",
+    "dd1380_page_note": "Page size applies to PDF; images show the card area only.",
+    "dd1380_send": "Send (Mission Package)",
+    "dd1380_share": "Share",
+    "dd1380_title_card": "DD1380: %1$s",
+    "save_short": "Save"
+   },
+   "version": "0.7"
+  },
+  "flow4-5_saved": {
+   "build": 1011,
+   "commit": "69a5146",
+   "date": "2026-12-20",
+   "device": "emulator",
+   "image": "6b5decca162ccd77",
+   "texts": {
+    "dd1380_open": "Open",
+    "dd1380_saved": "DD1380 saved",
+    "ok": "OK"
+   },
+   "version": "0.7"
+  },
+  "flow5-1_vitals_rows": {
+   "build": 1011,
+   "commit": "69a5146",
+   "date": "2026-12-20",
+   "device": "emulator",
+   "image": "aa209948e5ef7358",
+   "texts": {
+    "add_vitals": "+ VITALS",
+    "alert_line": "ALERT  %1$s",
+    "section_signs": "SIGNS & SYMPTOMS",
+    "time_tap_hint": "Tap a time to change it."
+   },
+   "version": "0.7"
+  },
+  "flow5-2_time_picker": {
+   "build": 1011,
+   "commit": "69a5146",
+   "date": "2026-12-20",
+   "device": "emulator",
+   "image": "a8b79f79bce0db5c",
+   "texts": {
+    "cancel": "Cancel",
+    "edit_time_title": "Change the time",
+    "now": "NOW",
+    "ok": "OK",
+    "time_today": "Today",
+    "time_yesterday": "Yesterday"
+   },
+   "version": "0.7"
+  },
+  "flow5-3_time_changed": {
+   "build": 1011,
+   "commit": "69a5146",
+   "date": "2026-12-20",
+   "device": "emulator",
+   "image": "78224aa466e199ae",
+   "texts": {
+    "cancel": "Cancel",
+    "edit_time_title": "Change the time",
+    "now": "NOW",
+    "ok": "OK",
+    "time_today": "Today",
+    "time_yesterday": "Yesterday"
+   },
+   "version": "0.7"
+  },
+  "flow5-4_corrected_row": {
+   "build": 1011,
+   "commit": "69a5146",
+   "date": "2026-12-20",
+   "device": "emulator",
+   "image": "c0b4f7988c9bdab2",
+   "texts": {
+    "add_vitals": "+ VITALS",
+    "alert_line": "ALERT  %1$s",
+    "section_signs": "SIGNS & SYMPTOMS",
+    "time_tap_hint": "Tap a time to change it."
+   },
+   "version": "0.7"
+  },
+  "flow5-6_corrected_row_after_save": {
+   "build": 1011,
+   "commit": "69a5146",
+   "date": "2026-12-20",
+   "device": "emulator",
+   "image": "8d6e7334d3240eda",
+   "texts": {
+    "add_vitals": "+ VITALS",
+    "alert_line": "ALERT  %1$s",
+    "section_signs": "SIGNS & SYMPTOMS",
+    "time_corrected": "Time corrected from %1$s by %2$s",
+    "time_tap_hint": "Tap a time to change it."
+   },
+   "version": "0.7"
+  },
+  "flow6-1_settings_share": {
+   "build": 1011,
+   "commit": "69a5146",
+   "date": "2026-12-20",
+   "device": "emulator",
+   "image": "9e852c505601f4d1",
+   "texts": {
+    "catch_up_entries[1]": "Default (every 15 min)",
+    "catch_up_every": "Catch up",
+    "catch_up_title": "Missed cards",
+    "share_export": "Export…",
+    "share_import": "Import…",
+    "share_note": "Export the current incident, handover lists and other settings as an ATAK preference file (.pref) or data package (.dpk), import one, or send one to team members. A list in a file replaces the whole list.",
+    "share_send": "Send to team members…",
+    "share_title": "Share settings"
+   },
+   "version": "0.7"
+  },
+  "flow6-2_export_dialog": {
+   "build": 1011,
+   "commit": "69a5146",
+   "date": "2026-12-20",
+   "device": "emulator",
+   "image": "92b6d13e28cefa1d",
+   "texts": {
+    "cancel": "Cancel",
+    "handover_places": "Handover places",
+    "handover_teams": "Handover teams",
+    "incident_current": "Current incident",
+    "nationality_default": "Default nationality",
+    "share_as_dpk": "Save .dpk",
+    "share_as_pref": "Save .pref",
+    "share_export": "Export…",
+    "time_display": "Time display"
+   },
+   "version": "0.7"
+  },
+  "flow7-1_conflict_buttons": {
+   "build": 1011,
+   "commit": "69a5146",
+   "date": "2026-12-20",
+   "device": "emulator",
+   "image": "cc12c8f8ded55611",
+   "texts": {
+    "casualties": "CASUALTIES",
+    "hint_blood": "Blood type",
+    "label_sex": "Sex",
+    "sex_labels[1]": "M (male)",
+    "sync_conflict_hint": "Tap the value to keep, or change the field; saving settles it. A field you neither pick nor change stays to confirm.",
+    "sync_conflict_title": "To confirm: these fields were changed at the same time",
+    "view_card": "Card",
+    "view_timeline": "Timeline"
+   },
+   "version": "0.7"
+  },
+  "flow7-2_value_tapped": {
+   "build": 1011,
+   "commit": "69a5146",
+   "date": "2026-12-20",
+   "device": "emulator",
+   "image": "cbf6efa3311ecc5f",
+   "texts": {
+    "casualties": "CASUALTIES",
+    "hint_blood": "Blood type",
+    "label_sex": "Sex",
+    "sex_labels[1]": "M (male)",
+    "sync_conflict_hint": "Tap the value to keep, or change the field; saving settles it. A field you neither pick nor change stays to confirm.",
+    "sync_conflict_picked": "Kept on save: %1$s",
+    "sync_conflict_title": "To confirm: these fields were changed at the same time",
+    "view_card": "Card",
+    "view_timeline": "Timeline"
+   },
+   "version": "0.7"
+  },
+  "flow7-4_list_resolved": {
+   "build": 1011,
+   "commit": "69a5146",
+   "date": "2026-12-20",
+   "device": "emulator",
+   "image": "be719479a678f783",
+   "texts": {
+    "elapsed_h_min": "%1$d h %2$02d min",
+    "injury_count[other]": "%1$d injuries",
+    "patient_type_labels[1]": "AMBULATORY",
+    "precedence_labels[1]": "URGENT SURGICAL",
+    "precedence_labels[2]": "PRIORITY",
+    "status_labels[1]": "EVAC REQUESTED"
+   },
+   "version": "0.7"
+  },
+  "tab1_half_pane": {
+   "build": 1012,
+   "commit": "55e9128",
+   "date": "2026-12-20",
+   "device": "tablet",
+   "image": "dbf960735c20d050",
+   "texts": {
+    "add_at_map_centre": "+ AT MAP CENTRE",
+    "add_at_my_position": "+ AT MY POSITION",
+    "casualties": "CASUALTIES",
+    "filter_button": "FILTER",
+    "full_screen": "Full screen",
+    "incident_button_unset": "Set incident",
+    "injured_unknown": "Time of injury unknown",
+    "injury_count[other]": "%1$d injuries",
+    "map_button": "MAP",
+    "nine_line_request": "9-LINE MEDEVAC REQUEST",
+    "recorded": "%1$d recorded",
+    "requests_button": "REQUESTS (%1$d)",
+    "search_hint": "Search: roster no., name, unit, incident, team"
+   },
+   "version": "0.7"
+  },
+  "tab2_full_list": {
+   "build": 1012,
+   "commit": "55e9128",
+   "date": "2026-12-20",
+   "device": "tablet",
+   "image": "d4152f32aa5ee5ac",
+   "texts": {
+    "casualties": "CASUALTIES",
+    "full_screen_exit": "Exit full screen",
+    "search_hint": "Search: roster no., name, unit, incident, team",
+    "select_casualty": "Select a casualty in the list."
+   },
+   "version": "0.7"
+  },
+  "tab3_full_card": {
+   "build": 1012,
+   "commit": "55e9128",
+   "date": "2026-12-20",
+   "device": "tablet",
+   "image": "9256eb2531fec43f",
+   "texts": {
+    "close_discard": "Close (discard changes)",
+    "injury_type_labels[7]": "Blunt trauma",
+    "mechanism_labels[3]": "FALL",
+    "mode_burns": "Burns",
+    "section_evacuation": "EVACUATION",
+    "section_injuries": "INJURIES",
+    "section_moi": "MECHANISM OF INJURY",
+    "section_signs": "SIGNS & SYMPTOMS",
+    "section_treatments": "TREATMENTS (MARCH)",
+    "tccc_card": "TCCC CARD  %1$s"
+   },
+   "version": "0.7"
+  },
+  "tab4_discard": {
+   "build": 1012,
+   "commit": "55e9128",
+   "date": "2026-12-20",
+   "device": "tablet",
+   "image": "2da31ef3fbf9e542",
+   "texts": {
+    "discard": "Discard",
+    "discard_message": "The open card has changes that are not saved.",
+    "discard_title": "Discard changes?",
+    "injury_type_labels[7]": "Blunt trauma",
+    "keep_editing": "Keep editing",
+    "mechanism_labels[3]": "FALL",
+    "mode_burns": "Burns",
+    "section_moi": "MECHANISM OF INJURY",
+    "section_signs": "SIGNS & SYMPTOMS"
+   },
+   "version": "0.7"
+  },
+  "tab5_full_card_bottom": {
+   "build": 1012,
+   "commit": "55e9128",
+   "date": "2026-12-20",
+   "device": "tablet",
+   "image": "1284825d878d7e23",
+   "texts": {
+    "add_injury_without_diagram": "+ INJURY WITHOUT DIAGRAM",
+    "add_other_treatment": "+ OTHER TREATMENT / MEDICATION",
+    "dd1380_export": "Export DD1380…",
+    "delete_card": "WITHDRAW CARD",
+    "handover_button": "Hand over to another team",
+    "mist_report": "MIST REPORT",
+    "save_only": "SAVE ONLY",
+    "save_send": "SAVE + SEND",
+    "section_handover": "HANDOVER",
+    "section_notes": "NOTES",
+    "show_on_map": "SHOW ON MAP"
+   },
+   "version": "0.7"
+  }
+ },
+ "zh": {
+  "01_list_1": {
+   "build": 1011,
+   "commit": "69a5146",
+   "date": "2026-12-20",
+   "device": "emulator",
+   "image": "3e8b284af1f23620",
+   "texts": {
+    "add_at_map_centre": "+ 在地圖中心",
+    "add_at_my_position": "+ 在我的位置",
+    "casualties": "傷患",
+    "filter_button": "篩選",
+    "map_button": "地圖",
+    "nine_line_request": "9-Line 醫療後送請求",
+    "recorded_with_dead": "已記錄 %1$d 人（死亡 %2$d）",
+    "requests_button": "後送請求（%1$d）"
+   },
+   "version": "0.7"
+  },
+  "01_list_4": {
+   "build": 1011,
+   "commit": "10537f0",
+   "date": "2026-12-20",
+   "device": "emulator",
+   "image": "46741684b8a0188b",
+   "texts": {
+    "handover_to": "已交接給 %1$s",
+    "injured_ago": "受傷已 %1$s",
+    "injury_count[other]": "%1$d 處傷勢",
+    "patient_type_labels[1]": "可行走",
+    "precedence_labels[2]": "優先",
+    "precedence_labels[3]": "一般",
+    "status_labels[1]": "已請求後送",
+    "sync_conflict_chip": "待確認：有欄位被同時修改"
+   },
+   "version": "0.7"
+  },
+  "03_map": {
+   "build": 1011,
+   "commit": "69a5146",
+   "date": "2026-12-20",
+   "device": "emulator",
+   "image": "2e3b33c2b23a97f6",
+   "texts": {},
+   "version": "0.7"
+  },
+  "03b_marker_menu": {
+   "build": 1015,
+   "commit": "e029b6b",
+   "date": "2026-12-21",
+   "device": "phone",
+   "image": "10629847189099b0",
+   "texts": {},
+   "version": "0.7.2"
+  },
+  "04_card_top_1": {
+   "build": 1011,
+   "commit": "69a5146",
+   "date": "2026-12-20",
+   "device": "emulator",
+   "image": "4563664138558fec",
+   "texts": {
+    "back_discard": "‹  返回（放棄變更）",
+    "casualties": "傷患",
+    "label_sex": "性別",
+    "last_edited": "最後修改：%1$s・%2$s",
+    "sex_labels[1]": "男（M）",
+    "tccc_card": "TCCC 傷患卡  %1$s",
+    "view_card": "卡片",
+    "view_timeline": "時間軸"
+   },
+   "version": "0.7"
+  },
+  "04_card_top_2": {
+   "build": 1011,
+   "commit": "69a5146",
+   "date": "2026-12-20",
+   "device": "emulator",
+   "image": "a34592239096026f",
+   "texts": {
+    "casualties": "傷患",
+    "hint_allergies": "過敏史",
+    "incident_line": "事故：%1$s",
+    "label_precedence": "後送優先等級",
+    "label_sex": "性別",
+    "label_type": "運送方式",
+    "patient_type_labels[1]": "可行走",
+    "section_evacuation": "後送",
+    "sex_labels[1]": "男（M）"
+   },
+   "version": "0.7"
+  },
+  "05_card_injuries_1": {
+   "build": 1011,
+   "commit": "69a5146",
+   "date": "2026-12-20",
+   "device": "emulator",
+   "image": "76f67099c7485afd",
+   "texts": {
+    "diagram_back": "背面",
+    "diagram_front": "正面",
+    "diagram_left": "左",
+    "diagram_right": "右",
+    "mode_all_injuries": "全部傷勢",
+    "mode_burns": "燒燙傷",
+    "section_injuries": "傷勢",
+    "tap_body": "點選人體圖上的受傷部位。"
+   },
+   "version": "0.7"
+  },
+  "06_card_burns_1": {
+   "build": 1015,
+   "commit": "a3bea06",
+   "date": "2026-12-21",
+   "device": "phone",
+   "image": "1360305b238dc288",
+   "texts": {
+    "burn_brush_labels[0]": "二度",
+    "burn_brush_labels[1]": "三度",
+    "burn_brush_labels[2]": "一度",
+    "burn_brush_labels[4]": "擦除",
+    "burn_depth_choices[0]": "未記錄",
+    "burn_scope_limb": "整肢",
+    "burn_scope_region": "單區",
+    "mode_burns": "燒燙傷"
+   },
+   "version": "0.7.2"
+  },
+  "06_card_burns_2": {
+   "build": 1016,
+   "commit": "bf08811",
+   "date": "2026-12-21",
+   "device": "phone",
+   "image": "25a7d936969035c7",
+   "texts": {
+    "diagram_back": "背面",
+    "diagram_front": "正面"
+   },
+   "version": "0.7.2"
+  },
+  "07_vitals_treatments_1": {
+   "build": 1018,
+   "commit": "f57f823",
+   "date": "2026-12-22",
+   "device": "emulator",
+   "image": "53b03e389f0752d2",
+   "texts": {
+    "add_vitals": "+ 生命徵象",
+    "alert_line": "警示  %1$s",
+    "section_signs": "症狀與徵候",
+    "time_tap_hint": "點時間可修改。"
+   },
+   "version": "0.7.4"
+  },
+  "07_vitals_treatments_2": {
+   "build": 1011,
+   "commit": "69a5146",
+   "date": "2026-12-20",
+   "device": "emulator",
+   "image": "cdcc8299d3d9d5aa",
+   "texts": {
+    "quick_add": "快速新增（使用上方的時間）",
+    "quick_chest_seal": "胸部封閉敷料",
+    "quick_hypothermia": "失溫預防包",
+    "quick_npa": "鼻咽呼吸道",
+    "quick_pressure_dressing": "加壓敷料",
+    "quick_tourniquet": "止血帶",
+    "section_treatments": "處置（MARCH）",
+    "time_button": "時間…",
+    "tq_on_for": "止血帶已使用 %1$s",
+    "tx_code_labels[0]": "肢體止血帶",
+    "tx_entry_time": "新增處置的時間：%1$s"
+   },
+   "version": "0.7"
+  },
+  "08_card_buttons": {
+   "build": 1011,
+   "commit": "69a5146",
+   "date": "2026-12-20",
+   "device": "emulator",
+   "image": "4ab4c54f8f7862fc",
+   "texts": {
+    "dd1380_export": "匯出 DD1380…",
+    "delete_card": "撤回傷患卡",
+    "mist_report": "MIST 報告",
+    "save_only": "只儲存",
+    "save_send": "儲存並送出",
+    "show_on_map": "在地圖上顯示"
+   },
+   "version": "0.7"
+  },
+  "09_time_picker": {
+   "build": 1011,
+   "commit": "69a5146",
+   "date": "2026-12-20",
+   "device": "emulator",
+   "image": "42c792fd95601d03",
+   "texts": {
+    "cancel": "取消",
+    "edit_time_title": "修改時間",
+    "now": "現在",
+    "ok": "確定",
+    "time_today": "今天",
+    "time_yesterday": "昨天"
+   },
+   "version": "0.7"
+  },
+  "10_timeline_3": {
+   "build": 1011,
+   "commit": "10537f0",
+   "date": "2026-12-20",
+   "device": "emulator",
+   "image": "1628f0960f6d55be",
+   "texts": {
+    "hint_treatment": "處置",
+    "label_precedence": "後送優先等級",
+    "timeline_assess": "評估",
+    "timeline_injury": "受傷",
+    "timeline_since_injury": "受傷後 %1$s",
+    "timeline_vitals": "生命徵象",
+    "tx_code_labels[0]": "肢體止血帶"
+   },
+   "version": "0.7"
+  },
+  "11_handover_1": {
+   "build": 1011,
+   "commit": "5d0f040",
+   "date": "2026-12-20",
+   "device": "emulator",
+   "image": "af473aefb46cd31a",
+   "texts": {
+    "handover_button": "交接給其他單位",
+    "handover_in_force": "［目前有效］",
+    "handover_note": "會立即送給所有安裝這一版的裝置。未安裝外掛套件的裝置看不到。",
+    "handover_to": "已交接給 %1$s",
+    "section_handover": "交接",
+    "section_notes": "備註"
+   },
+   "version": "0.7"
+  },
+  "12_conflict_1": {
+   "build": 1011,
+   "commit": "69a5146",
+   "date": "2026-12-20",
+   "device": "emulator",
+   "image": "30df4115eb28a668",
+   "texts": {
+    "casualties": "傷患",
+    "hint_blood": "血型",
+    "label_sex": "性別",
+    "sex_labels[1]": "男（M）",
+    "sync_conflict_hint": "點選要保留的值，或直接修改欄位，存檔後才會解決。沒有點選也沒有修改的欄位，會維持待確認。",
+    "sync_conflict_title": "待確認：這些欄位被同時修改"
+   },
+   "version": "0.7"
+  },
+  "13_card_updated_bar": {
+   "build": 1011,
+   "commit": "69a5146",
+   "date": "2026-12-20",
+   "device": "emulator",
+   "image": "2e92ce8f5769bced",
+   "texts": {
+    "back_discard": "‹  返回（放棄變更）",
+    "card_reload": "重新載入（保留你還沒存的修改）",
+    "card_updated": "這張卡有新的更新。",
+    "last_edited": "最後修改：%1$s・%2$s",
+    "tccc_card": "TCCC 傷患卡  %1$s",
+    "view_card": "卡片",
+    "view_timeline": "時間軸"
+   },
+   "version": "0.7"
+  },
+  "16_requests_1": {
+   "build": 1011,
+   "commit": "10537f0",
+   "date": "2026-12-20",
+   "device": "emulator",
+   "image": "71659709e633fbe9",
+   "texts": {
+    "back": "‹  返回",
+    "request_summary": "第 3 行：%1$s　傷患 %2$d 位　%3$s",
+    "requests_sub": "地圖上共 %1$d 份，包含 ATAK 傷患後送工具建立的請求",
+    "requests_title": "後送請求",
+    "updated_ago": "%1$s前更新"
+   },
+   "version": "0.7"
+  },
+  "16b_request_menu": {
+   "build": 1016,
+   "commit": "2e29ae4",
+   "date": "2026-12-21",
+   "device": "phone",
+   "image": "14fe4230bcf65fd1",
+   "texts": {},
+   "version": "0.7.2"
+  },
+  "16c_request_1": {
+   "build": 1016,
+   "commit": "45686cc",
+   "date": "2026-12-21",
+   "device": "phone",
+   "image": "0faa8390fcc6b204",
+   "texts": {
+    "back": "‹  返回",
+    "copy": "複製",
+    "request_view_detail": "詳細資訊",
+    "request_view_short": "9-Line",
+    "section_request": "請求內容"
+   },
+   "version": "0.7.2"
+  },
+  "16c_request_2": {
+   "build": 1016,
+   "commit": "45686cc",
+   "date": "2026-12-21",
+   "device": "phone",
+   "image": "9fbcf9db8af65e1c",
+   "texts": {
+    "nine_line_names[0]": "接運點位置",
+    "nine_line_names[1]": "無線電頻率與呼號",
+    "request_view_detail": "詳細資訊",
+    "request_view_short": "9-Line"
+   },
+   "version": "0.7.2"
+  },
+  "17_overview_1": {
+   "build": 1011,
+   "commit": "69a5146",
+   "date": "2026-12-20",
+   "device": "emulator",
+   "image": "44382ae2103c4f1a",
+   "texts": {
+    "back": "‹  返回",
+    "overview": "概況",
+    "overview_all": "全部事故",
+    "overview_sub": "%1$d 個事故 · %2$d 位傷患",
+    "overview_total": "%1$d 位傷患 · %2$d 位仍在現場",
+    "status_labels[0]": "現場處置中",
+    "status_labels[1]": "已請求後送",
+    "status_labels[2]": "已後送"
+   },
+   "version": "0.7"
+  },
+  "18_settings_1": {
+   "build": 1018,
+   "commit": "f57f823",
+   "date": "2026-12-22",
+   "device": "emulator",
+   "image": "8cd33752c35ed3a2",
+   "texts": {
+    "back": "‹  返回",
+    "language": "語言",
+    "language_note": "只切換本外掛套件的畫面語言。地圖標籤、MIST 與 9-Line 報告固定為英文。",
+    "language_zh_tw": "中文（臺灣正體）",
+    "settings": "設定",
+    "settings_version": "版本 %1$s · 組建編號 %2$d",
+    "time_display": "時間顯示",
+    "time_local": "當地時間"
+   },
+   "version": "0.7.4"
+  },
+  "21_settings_data_1": {
+   "build": 1011,
+   "commit": "5d0f040",
+   "date": "2026-12-20",
+   "device": "emulator",
+   "image": "c37463109973dec4",
+   "texts": {
+    "old_format_button": "更新 %1$d 張為新格式",
+    "old_format_note": "這些卡片由舊版儲存。更新後才會逐筆合併；編輯存檔時也會自動更新。",
+    "old_format_title": "舊格式傷患卡",
+    "remove_all": "移除全部傷患卡（%1$d 張）",
+    "remove_data": "移除資料",
+    "remove_incident": "移除 %1$s 的傷患卡（%2$d 張）"
+   },
+   "version": "0.7"
+  },
+  "flow1-10_vitals_dialog_filled": {
+   "build": 1011,
+   "commit": "69a5146",
+   "date": "2026-12-20",
+   "device": "emulator",
+   "image": "386b54cbc13b687b",
+   "texts": {
+    "add": "新增",
+    "avpu_value": "AVPU：%1$s",
+    "cancel": "取消",
+    "time_button": "時間…",
+    "unit_per_min": "次／分",
+    "vitals_entry_time": "量測時間：%1$s",
+    "vitals_title": "生命徵象（未測量請留白）"
+   },
+   "version": "0.7"
+  },
+  "flow1-11_vitals_added": {
+   "build": 1018,
+   "commit": "f57f823",
+   "date": "2026-12-22",
+   "device": "emulator",
+   "image": "14ea211aa4e5bfe8",
+   "texts": {
+    "add_vitals": "+ 生命徵象",
+    "alert_line": "警示  %1$s",
+    "quick_add": "快速新增（使用上方的時間）",
+    "quick_chest_seal": "胸部封閉敷料",
+    "quick_pressure_dressing": "加壓敷料",
+    "quick_tourniquet": "止血帶",
+    "section_signs": "症狀與徵候",
+    "section_treatments": "處置（MARCH）",
+    "time_button": "時間…",
+    "time_tap_hint": "點時間可修改。",
+    "tx_entry_time": "新增處置的時間：%1$s"
+   },
+   "version": "0.7.4"
+  },
+  "flow1-12_treatments_quick_add": {
+   "build": 1011,
+   "commit": "69a5146",
+   "date": "2026-12-20",
+   "device": "emulator",
+   "image": "2ae39dcd5c49d1b9",
+   "texts": {
+    "add_other_treatment": "+ 其他處置／藥物",
+    "no_treatments": "尚無處置紀錄。",
+    "quick_add": "快速新增（使用上方的時間）",
+    "quick_chest_seal": "胸部封閉敷料",
+    "quick_hypothermia": "失溫預防包",
+    "quick_npa": "鼻咽呼吸道",
+    "quick_pressure_dressing": "加壓敷料",
+    "quick_tourniquet": "止血帶",
+    "section_treatments": "處置（MARCH）",
+    "time_button": "時間…",
+    "tx_entry_time": "新增處置的時間：%1$s"
+   },
+   "version": "0.7"
+  },
+  "flow1-13_tourniquet_site": {
+   "build": 1011,
+   "commit": "69a5146",
+   "date": "2026-12-20",
+   "device": "emulator",
+   "image": "3e46f6ba3902c119",
+   "texts": {
+    "cancel": "取消",
+    "tq_site": "止血帶位置",
+    "tq_site_labels[0]": "右臂",
+    "tq_site_labels[1]": "左臂",
+    "tq_site_labels[2]": "右腿",
+    "tq_site_labels[3]": "左腿"
+   },
+   "version": "0.7"
+  },
+  "flow1-14_tourniquet_added": {
+   "build": 1011,
+   "commit": "69a5146",
+   "date": "2026-12-20",
+   "device": "emulator",
+   "image": "93caa4375f7f7290",
+   "texts": {
+    "add_other_treatment": "+ 其他處置／藥物",
+    "quick_add": "快速新增（使用上方的時間）",
+    "quick_chest_seal": "胸部封閉敷料",
+    "quick_hypothermia": "失溫預防包",
+    "quick_npa": "鼻咽呼吸道",
+    "quick_pressure_dressing": "加壓敷料",
+    "quick_tourniquet": "止血帶",
+    "section_treatments": "處置（MARCH）",
+    "time_button": "時間…",
+    "tq_on_for": "止血帶已使用 %1$s",
+    "tx_code_labels[0]": "肢體止血帶",
+    "tx_entry_time": "新增處置的時間：%1$s"
+   },
+   "version": "0.7"
+  },
+  "flow1-15_save_send_button": {
+   "build": 1011,
+   "commit": "69a5146",
+   "date": "2026-12-20",
+   "device": "emulator",
+   "image": "222501e45995a825",
+   "texts": {
+    "dd1380_export": "匯出 DD1380…",
+    "delete_card": "撤回傷患卡",
+    "mist_report": "MIST 報告",
+    "save_only": "只儲存",
+    "save_send": "儲存並送出",
+    "show_on_map": "在地圖上顯示"
+   },
+   "version": "0.7"
+  },
+  "flow1-17_list_new_row": {
+   "build": 1011,
+   "commit": "69a5146",
+   "date": "2026-12-20",
+   "device": "emulator",
+   "image": "a9487edb2f927f94",
+   "texts": {
+    "injured_ago": "受傷已 %1$s",
+    "injury_count[other]": "%1$d 處傷勢",
+    "patient_type_labels[1]": "可行走",
+    "precedence_labels[0]": "緊急",
+    "tq_on_chip": "止血帶 %1$s"
+   },
+   "version": "0.7"
+  },
+  "flow1-1_list": {
+   "build": 1011,
+   "commit": "69a5146",
+   "date": "2026-12-20",
+   "device": "emulator",
+   "image": "e8c29bf29691b8c8",
+   "texts": {
+    "add_at_map_centre": "+ 在地圖中心",
+    "add_at_my_position": "+ 在我的位置",
+    "casualties": "傷患",
+    "filter_button": "篩選",
+    "map_button": "地圖",
+    "nine_line_request": "9-Line 醫療後送請求",
+    "recorded_with_dead": "已記錄 %1$d 人（死亡 %2$d）",
+    "requests_button": "後送請求（%1$d）"
+   },
+   "version": "0.7"
+  },
+  "flow1-2_new_card_empty": {
+   "build": 1011,
+   "commit": "69a5146",
+   "date": "2026-12-20",
+   "device": "emulator",
+   "image": "031c86c12212a637",
+   "texts": {
+    "back_discard": "‹  返回（放棄變更）",
+    "casualties": "傷患",
+    "hint_name": "姓名",
+    "hint_roster": "戰鬥名冊編號（例如 JS1234）",
+    "hint_unit": "單位",
+    "label_sex": "性別",
+    "new_casualty": "新增傷患",
+    "sex_labels[0]": "未填",
+    "view_card": "卡片",
+    "view_timeline": "時間軸"
+   },
+   "version": "0.7"
+  },
+  "flow1-4_roster_name_filled": {
+   "build": 1011,
+   "commit": "10537f0",
+   "date": "2026-12-20",
+   "device": "emulator",
+   "image": "5eec6281f633a14a",
+   "texts": {
+    "casualties": "傷患",
+    "hint_allergies": "過敏史",
+    "hint_blood": "血型",
+    "hint_unit": "單位",
+    "incident_line": "事故：%1$s",
+    "label_sex": "性別",
+    "label_type": "運送方式",
+    "patient_type_labels[1]": "可行走",
+    "section_evacuation": "後送",
+    "sex_labels[0]": "未填",
+    "timeline_precedence": "後送優先等級：%1$s"
+   },
+   "version": "0.7"
+  },
+  "flow1-5_precedence_picker": {
+   "build": 1011,
+   "commit": "10537f0",
+   "date": "2026-12-20",
+   "device": "emulator",
+   "image": "c6288aa8101e3a16",
+   "texts": {
+    "cancel": "取消",
+    "label_precedence": "後送優先等級",
+    "precedence_labels[0]": "緊急",
+    "precedence_labels[1]": "緊急手術",
+    "precedence_labels[2]": "優先",
+    "precedence_labels[3]": "一般"
+   },
+   "version": "0.7"
+  },
+  "flow1-7_injury_type_chooser": {
+   "build": 1011,
+   "commit": "69a5146",
+   "date": "2026-12-20",
+   "device": "emulator",
+   "image": "16cd3fbc25f688f3",
+   "texts": {
+    "body_upper_arm": "上臂",
+    "cancel": "取消",
+    "injury_type_labels[1]": "爆震／破片傷",
+    "injury_type_labels[2]": "穿刺傷",
+    "mechanism_labels[5]": "槍傷",
+    "mode_burns": "燒燙傷"
+   },
+   "version": "0.7"
+  },
+  "flow1-8_injury_marked": {
+   "build": 1011,
+   "commit": "69a5146",
+   "date": "2026-12-20",
+   "device": "emulator",
+   "image": "23050c9a239eba16",
+   "texts": {
+    "diagram_left": "左",
+    "diagram_right": "右"
+   },
+   "version": "0.7"
+  },
+  "flow2-1_list": {
+   "build": 1011,
+   "commit": "69a5146",
+   "date": "2026-12-20",
+   "device": "emulator",
+   "image": "e8c29bf29691b8c8",
+   "texts": {
+    "add_at_map_centre": "+ 在地圖中心",
+    "add_at_my_position": "+ 在我的位置",
+    "casualties": "傷患",
+    "filter_button": "篩選",
+    "map_button": "地圖",
+    "nine_line_request": "9-Line 醫療後送請求",
+    "recorded_with_dead": "已記錄 %1$d 人（死亡 %2$d）",
+    "requests_button": "後送請求（%1$d）"
+   },
+   "version": "0.7"
+  },
+  "flow2-3_casualties_ticked_1": {
+   "build": 1011,
+   "commit": "69a5146",
+   "date": "2026-12-20",
+   "device": "emulator",
+   "image": "5681672484fc3e35",
+   "texts": {
+    "patient_type_labels[1]": "可行走",
+    "precedence_labels[0]": "緊急",
+    "precedence_labels[1]": "緊急手術",
+    "section_to_evacuate": "要後送的傷患"
+   },
+   "version": "0.7"
+  },
+  "flow2-4_lines_filled_1": {
+   "build": 1011,
+   "commit": "69a5146",
+   "date": "2026-12-20",
+   "device": "emulator",
+   "image": "0aa5779f4cdd4e0b",
+   "texts": {
+    "extraction": "救出裝備",
+    "hint_other_equipment": "其他裝備",
+    "hoist": "吊掛裝備",
+    "my_position": "我的位置",
+    "pickup_site": "接運點",
+    "section_line12": "第 1–2 行：位置、頻率、呼號",
+    "section_line4": "第 4 行：特殊裝備",
+    "ventilator": "呼吸器"
+   },
+   "version": "0.7"
+  },
+  "flow2-4_lines_filled_2": {
+   "build": 1011,
+   "commit": "69a5146",
+   "date": "2026-12-20",
+   "device": "emulator",
+   "image": "442f9fe8fe58d78a",
+   "texts": {
+    "extraction": "救出裝備",
+    "hint_other_equipment": "其他裝備",
+    "hoist": "吊掛裝備",
+    "label_marking": "標示方式",
+    "label_security": "安全狀況",
+    "marking_labels[2]": "煙幕",
+    "section_line4": "第 4 行：特殊裝備",
+    "section_line67": "第 6–7 行：接運點安全狀況、標示方式",
+    "security_labels[0]": "無敵軍",
+    "ventilator": "呼吸器"
+   },
+   "version": "0.7"
+  },
+  "flow2-4_lines_filled_4": {
+   "build": 1011,
+   "commit": "69a5146",
+   "date": "2026-12-20",
+   "device": "emulator",
+   "image": "59e9f8971b556fc7",
+   "texts": {
+    "hint_nbc": "核生化污染（N、B、C 或留白）",
+    "hint_terrain_other": "其他地形／障礙物",
+    "loose": "鬆軟沙土",
+    "review_send": "檢查並送出",
+    "rough": "崎嶇地形",
+    "section_line9": "第 9 行：核生化／地形",
+    "slope": "坡地"
+   },
+   "version": "0.7"
+  },
+  "flow2-5_review_preview": {
+   "build": 1018,
+   "commit": "f57f823",
+   "date": "2026-12-22",
+   "device": "emulator",
+   "image": "995e48a57286c868",
+   "texts": {
+    "edit": "修改",
+    "send": "送出",
+    "send_title": "要把這份 9-Line 送給隊伍嗎？"
+   },
+   "version": "0.7.4"
+  },
+  "flow3-1_card_handover_section": {
+   "build": 1011,
+   "commit": "5d0f040",
+   "date": "2026-12-20",
+   "device": "emulator",
+   "image": "aa0acf8e8e15fa9f",
+   "texts": {
+    "handover_button": "交接給其他單位",
+    "handover_in_force": "［目前有效］",
+    "handover_note": "會立即送給所有安裝這一版的裝置。未安裝外掛套件的裝置看不到。",
+    "handover_to": "已交接給 %1$s",
+    "section_handover": "交接",
+    "section_notes": "備註"
+   },
+   "version": "0.7"
+  },
+  "flow3-2_handover_dialog": {
+   "build": 1011,
+   "commit": "69a5146",
+   "date": "2026-12-20",
+   "device": "emulator",
+   "image": "bce35c949f144fe2",
+   "texts": {
+    "add": "新增",
+    "cancel": "取消",
+    "handover_choose": "選擇 ▼",
+    "handover_replaces": "目前由：%1$s\n送出後由新的交接取代。",
+    "handover_title": "交接 %1$s",
+    "hint_handover_at": "地點（可不填）",
+    "hint_handover_to": "接手單位或呼號"
+   },
+   "version": "0.7"
+  },
+  "flow3-3_choose_team": {
+   "build": 1011,
+   "commit": "69a5146",
+   "date": "2026-12-20",
+   "device": "emulator",
+   "image": "3837a5a8d1af9084",
+   "texts": {
+    "cancel": "取消",
+    "chooser_search_hint": "搜尋",
+    "handover_pick_list": "設定的交接單位",
+    "handover_pick_title_team": "選擇接手單位"
+   },
+   "version": "0.7"
+  },
+  "flow3-4_choose_place": {
+   "build": 1011,
+   "commit": "69a5146",
+   "date": "2026-12-20",
+   "device": "emulator",
+   "image": "db22cd7cbbb41c9a",
+   "texts": {
+    "cancel": "取消",
+    "chooser_search_hint": "搜尋",
+    "handover_pick_places": "設定的地點",
+    "handover_pick_title_place": "選擇地點"
+   },
+   "version": "0.7"
+  },
+  "flow3-5_team_and_place_filled": {
+   "build": 1011,
+   "commit": "69a5146",
+   "date": "2026-12-20",
+   "device": "emulator",
+   "image": "35cb577fd34949c6",
+   "texts": {
+    "add": "新增",
+    "cancel": "取消",
+    "handover_choose": "選擇 ▼",
+    "handover_replaces": "目前由：%1$s\n送出後由新的交接取代。",
+    "handover_title": "交接 %1$s"
+   },
+   "version": "0.7"
+  },
+  "flow4-1_card_buttons": {
+   "build": 1011,
+   "commit": "69a5146",
+   "date": "2026-12-20",
+   "device": "emulator",
+   "image": "e74397383a89e67d",
+   "texts": {
+    "dd1380_export": "匯出 DD1380…",
+    "delete_card": "撤回傷患卡",
+    "mist_report": "MIST 報告",
+    "save_only": "只儲存",
+    "save_send": "儲存並送出",
+    "show_on_map": "在地圖上顯示"
+   },
+   "version": "0.7"
+  },
+  "flow4-2_notice": {
+   "build": 1011,
+   "commit": "69a5146",
+   "date": "2026-12-20",
+   "device": "emulator",
+   "image": "b64e2086de71ac6d",
+   "texts": {
+    "cancel": "取消",
+    "dd1380_notice": "檔案含傷患的健康資料，會以未加密的方式存在 atak/export/dd1380/。只分享給負責治療或後送這位傷患的人，用完請刪除。匯出不會修改或傳送傷患卡。",
+    "dd1380_title": "DD Form 1380（TCCC 傷患卡）",
+    "ok": "確定"
+   },
+   "version": "0.7"
+  },
+  "flow4-3_export_dialog": {
+   "build": 1011,
+   "commit": "69a5146",
+   "date": "2026-12-20",
+   "device": "emulator",
+   "image": "89163bb256168d3a",
+   "texts": {
+    "cancel": "取消",
+    "dd1380_dialog_note": "依目前畫面內容匯出，包含尚未儲存的修改。傷患卡不會被修改或傳送。",
+    "dd1380_do": "匯出",
+    "dd1380_format": "格式",
+    "dd1380_lang": "DD1380 表單語言",
+    "dd1380_page": "DD1380 紙張尺寸",
+    "dd1380_page_note": "紙張尺寸只影響 PDF；圖片只含卡片範圍。",
+    "dd1380_title_card": "DD1380：%1$s"
+   },
+   "version": "0.7"
+  },
+  "flow4-4_options_set": {
+   "build": 1011,
+   "commit": "10537f0",
+   "date": "2026-12-20",
+   "device": "emulator",
+   "image": "4f37ffb111911b47",
+   "texts": {
+    "cancel": "取消",
+    "dd1380_action": "完成後",
+    "dd1380_do": "匯出",
+    "dd1380_lang": "DD1380 表單語言",
+    "dd1380_lang_en": "英文（官方表單）",
+    "dd1380_lang_zh": "中文（非官方翻譯）",
+    "dd1380_last4": "傷患證號末 4 碼（選填）",
+    "dd1380_last4_hint": "4 位數字，只用於這個檔案，不會儲存或傳送",
+    "dd1380_page_note": "紙張尺寸只影響 PDF；圖片只含卡片範圍。",
+    "dd1380_send": "傳送（Mission Package）",
+    "dd1380_share": "分享",
+    "dd1380_title_card": "DD1380：%1$s",
+    "save_short": "儲存"
+   },
+   "version": "0.7"
+  },
+  "flow4-5_saved": {
+   "build": 1011,
+   "commit": "69a5146",
+   "date": "2026-12-20",
+   "device": "emulator",
+   "image": "eb02ef5e0f817802",
+   "texts": {
+    "dd1380_open": "開啟",
+    "dd1380_saved": "DD1380 已儲存",
+    "ok": "確定"
+   },
+   "version": "0.7"
+  },
+  "flow5-1_vitals_rows": {
+   "build": 1018,
+   "commit": "f57f823",
+   "date": "2026-12-22",
+   "device": "emulator",
+   "image": "c7e6243a85959356",
+   "texts": {
+    "add_vitals": "+ 生命徵象",
+    "alert_line": "警示  %1$s",
+    "section_signs": "症狀與徵候",
+    "time_tap_hint": "點時間可修改。"
+   },
+   "version": "0.7.4"
+  },
+  "flow5-2_time_picker": {
+   "build": 1011,
+   "commit": "69a5146",
+   "date": "2026-12-20",
+   "device": "emulator",
+   "image": "9ae2c89922f0b85c",
+   "texts": {
+    "cancel": "取消",
+    "edit_time_title": "修改時間",
+    "now": "現在",
+    "ok": "確定",
+    "time_today": "今天",
+    "time_yesterday": "昨天"
+   },
+   "version": "0.7"
+  },
+  "flow5-3_time_changed": {
+   "build": 1011,
+   "commit": "69a5146",
+   "date": "2026-12-20",
+   "device": "emulator",
+   "image": "b2130eade4cfd164",
+   "texts": {
+    "cancel": "取消",
+    "edit_time_title": "修改時間",
+    "now": "現在",
+    "ok": "確定",
+    "time_today": "今天",
+    "time_yesterday": "昨天"
+   },
+   "version": "0.7"
+  },
+  "flow5-4_corrected_row": {
+   "build": 1018,
+   "commit": "f57f823",
+   "date": "2026-12-22",
+   "device": "emulator",
+   "image": "32279e7f918171ca",
+   "texts": {
+    "add_vitals": "+ 生命徵象",
+    "alert_line": "警示  %1$s",
+    "section_signs": "症狀與徵候",
+    "time_tap_hint": "點時間可修改。"
+   },
+   "version": "0.7.4"
+  },
+  "flow5-6_corrected_row_after_save": {
+   "build": 1018,
+   "commit": "f57f823",
+   "date": "2026-12-22",
+   "device": "emulator",
+   "image": "b71b20f21fc27780",
+   "texts": {
+    "add_vitals": "+ 生命徵象",
+    "alert_line": "警示  %1$s",
+    "section_signs": "症狀與徵候",
+    "time_corrected": "時間已更正：原 %1$s，由 %2$s 更正",
+    "time_tap_hint": "點時間可修改。"
+   },
+   "version": "0.7.4"
+  },
+  "flow6-1_settings_share": {
+   "build": 1018,
+   "commit": "f57f823",
+   "date": "2026-12-22",
+   "device": "emulator",
+   "image": "4c26ca6ce94c0e55",
+   "texts": {
+    "catch_up_entries[1]": "預設（每 15 分鐘）",
+    "catch_up_every": "補齊頻率",
+    "catch_up_title": "漏收的傷患卡",
+    "share_export": "匯出…",
+    "share_import": "匯入…",
+    "share_note": "把目前事故、交接清單等設定匯出成 ATAK 偏好設定檔（.pref）或 DPK 資料集（.dpk）、從檔案匯入，或傳送給隊員。檔案裡的清單會整份取代本機清單。",
+    "share_send": "傳送給隊員…",
+    "share_title": "分享設定"
+   },
+   "version": "0.7.4"
+  },
+  "flow6-2_export_dialog": {
+   "build": 1011,
+   "commit": "10537f0",
+   "date": "2026-12-20",
+   "device": "emulator",
+   "image": "684b546fd1224242",
+   "texts": {
+    "cancel": "取消",
+    "handover_places": "交接地點",
+    "handover_teams": "交接單位",
+    "incident_current": "目前事故",
+    "nationality_default": "預設國籍",
+    "share_as_dpk": "存成 .dpk",
+    "share_as_pref": "存成 .pref",
+    "share_export": "匯出…",
+    "time_display": "時間顯示"
+   },
+   "version": "0.7"
+  },
+  "flow7-1_conflict_buttons": {
+   "build": 1011,
+   "commit": "69a5146",
+   "date": "2026-12-20",
+   "device": "emulator",
+   "image": "b00a837cdaea090a",
+   "texts": {
+    "casualties": "傷患",
+    "hint_blood": "血型",
+    "label_sex": "性別",
+    "sex_labels[1]": "男（M）",
+    "sync_conflict_hint": "點選要保留的值，或直接修改欄位，存檔後才會解決。沒有點選也沒有修改的欄位，會維持待確認。",
+    "sync_conflict_title": "待確認：這些欄位被同時修改",
+    "view_card": "卡片",
+    "view_timeline": "時間軸"
+   },
+   "version": "0.7"
+  },
+  "flow7-2_value_tapped": {
+   "build": 1011,
+   "commit": "69a5146",
+   "date": "2026-12-20",
+   "device": "emulator",
+   "image": "44975877b3d8fc0f",
+   "texts": {
+    "casualties": "傷患",
+    "hint_blood": "血型",
+    "label_sex": "性別",
+    "sex_labels[1]": "男（M）",
+    "sync_conflict_hint": "點選要保留的值，或直接修改欄位，存檔後才會解決。沒有點選也沒有修改的欄位，會維持待確認。",
+    "sync_conflict_picked": "存檔時保留：%1$s",
+    "sync_conflict_title": "待確認：這些欄位被同時修改",
+    "view_card": "卡片",
+    "view_timeline": "時間軸"
+   },
+   "version": "0.7"
+  },
+  "flow7-4_list_resolved": {
+   "build": 1011,
+   "commit": "69a5146",
+   "date": "2026-12-20",
+   "device": "emulator",
+   "image": "216fc4f7b916f655",
+   "texts": {
+    "elapsed_h_min": "%1$d 小時 %2$02d 分鐘",
+    "injury_count[other]": "%1$d 處傷勢",
+    "patient_type_labels[1]": "可行走",
+    "precedence_labels[1]": "緊急手術",
+    "precedence_labels[2]": "優先",
+    "status_labels[1]": "已請求後送"
+   },
+   "version": "0.7"
+  },
+  "tab1_half_pane": {
+   "build": 1012,
+   "commit": "55e9128",
+   "date": "2026-12-20",
+   "device": "tablet",
+   "image": "8980e36f453e637f",
+   "texts": {
+    "add_at_map_centre": "+ 在地圖中心",
+    "add_at_my_position": "+ 在我的位置",
+    "casualties": "傷患",
+    "filter_button": "篩選",
+    "full_screen": "全畫面",
+    "incident_button_unset": "設定事故",
+    "injured_unknown": "受傷時間不明",
+    "injury_count[other]": "%1$d 處傷勢",
+    "map_button": "地圖",
+    "nine_line_request": "9-Line 醫療後送請求",
+    "recorded": "已記錄 %1$d 人",
+    "requests_button": "後送請求（%1$d）",
+    "search_hint": "搜尋：編號、姓名、單位、事故、交接單位"
+   },
+   "version": "0.7"
+  },
+  "tab2_full_list": {
+   "build": 1012,
+   "commit": "55e9128",
+   "date": "2026-12-20",
+   "device": "tablet",
+   "image": "6382927e539df29b",
+   "texts": {
+    "casualties": "傷患",
+    "full_screen_exit": "離開全畫面",
+    "search_hint": "搜尋：編號、姓名、單位、事故、交接單位",
+    "select_casualty": "從清單選擇一位傷患。"
+   },
+   "version": "0.7"
+  },
+  "tab3_full_card": {
+   "build": 1018,
+   "commit": "f57f823",
+   "date": "2026-12-22",
+   "device": "emulator, tablet size",
+   "image": "21035d6728f11601",
+   "texts": {
+    "add_at_map_centre": "+ 在地圖中心",
+    "add_at_my_position": "+ 在我的位置",
+    "add_other_treatment": "+ 其他處置／藥物",
+    "add_vitals": "+ 生命徵象",
+    "casualties": "傷患",
+    "close_discard": "關閉（放棄變更）",
+    "filter_button": "篩選",
+    "full_screen_exit": "離開全畫面",
+    "hint_allergies": "過敏史",
+    "hint_blood": "血型",
+    "hint_moi_other": "其他受傷機轉（說明）",
+    "incident_button_unset": "設定事故",
+    "incident_line": "事故：%1$s",
+    "injured_unknown": "受傷時間不明",
+    "injury_count[other]": "%1$d 處傷勢",
+    "label_nationality": "國籍",
+    "label_sex": "性別",
+    "label_type": "運送方式",
+    "last_edited": "最後修改：%1$s・%2$s",
+    "map_button": "地圖",
+    "mechanism_labels[0]": "砲擊",
+    "mechanism_labels[10]": "其他",
+    "mechanism_labels[1]": "鈍性外傷",
+    "mechanism_labels[3]": "墜落",
+    "mechanism_labels[4]": "手榴彈",
+    "mechanism_labels[5]": "槍傷",
+    "mechanism_labels[6]": "土製炸彈",
+    "mechanism_labels[7]": "地雷",
+    "mechanism_labels[8]": "車禍",
+    "mechanism_labels[9]": "火箭彈",
+    "minus_5_min": "−5 分鐘",
+    "mode_all_injuries": "全部傷勢",
+    "mode_burns": "燒燙傷",
+    "nationality_line8_labels[3]": "非美國平民",
+    "nine_line_request": "9-Line 醫療後送請求",
+    "no_treatments": "尚無處置紀錄。",
+    "now": "現在",
+    "patient_type_labels[1]": "可行走",
+    "plus_5_min": "+5 分鐘",
+    "quick_add": "快速新增（使用上方的時間）",
+    "quick_chest_seal": "胸部封閉敷料",
+    "quick_hypothermia": "失溫預防包",
+    "quick_npa": "鼻咽呼吸道",
+    "quick_pressure_dressing": "加壓敷料",
+    "quick_tourniquet": "止血帶",
+    "quick_txa": "TXA",
+    "recorded_with_dead": "已記錄 %1$d 人（死亡 %2$d）",
+    "requests_button": "後送請求（%1$d）",
+    "section_evacuation": "後送",
+    "section_injuries": "傷勢",
+    "section_moi": "受傷機轉",
+    "section_signs": "症狀與徵候",
+    "section_treatments": "處置（MARCH）",
+    "sex_labels[0]": "未填",
+    "tap_body": "點選人體圖上的受傷部位。",
+    "tccc_card": "TCCC 傷患卡  %1$s",
+    "time_button": "時間…",
+    "time_of_injury_unknown": "受傷時間  不明",
+    "time_tap_hint": "點時間可修改。",
+    "timeline_precedence": "後送優先等級：%1$s",
+    "timeline_status": "狀態：%1$s",
+    "tx_entry_time": "新增處置的時間：%1$s",
+    "unknown_short": "不明",
+    "view_card": "卡片",
+    "view_timeline": "時間軸"
+   },
+   "version": "0.7.4"
+  },
+  "tab4_discard": {
+   "build": 1018,
+   "commit": "f57f823",
+   "date": "2026-12-22",
+   "device": "emulator, tablet size",
+   "image": "3b547bd319525099",
+   "texts": {
+    "discard": "放棄",
+    "discard_message": "開啟中的傷患卡有尚未儲存的變更。",
+    "discard_title": "放棄變更？",
+    "keep_editing": "繼續編輯"
+   },
+   "version": "0.7.4"
+  },
+  "tab5_full_card_bottom": {
+   "build": 1012,
+   "commit": "55e9128",
+   "date": "2026-12-20",
+   "device": "tablet",
+   "image": "167c6dd263c90b9b",
+   "texts": {
+    "add_injury_without_diagram": "+ 不用人體圖新增傷勢",
+    "add_other_treatment": "+ 其他處置／藥物",
+    "dd1380_export": "匯出 DD1380…",
+    "delete_card": "撤回傷患卡",
+    "handover_button": "交接給其他單位",
+    "mist_report": "MIST 報告",
+    "save_only": "只儲存",
+    "save_send": "儲存並送出",
+    "section_handover": "交接",
+    "section_notes": "備註",
+    "show_on_map": "在地圖上顯示"
+   },
+   "version": "0.7"
+  }
+ }
+}

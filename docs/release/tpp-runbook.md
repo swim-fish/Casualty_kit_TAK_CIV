@@ -63,6 +63,18 @@ character is in the subset. The screenshots and their numbered callouts are in
 run (`build/manual-shots`, see its `index.md`), run
 `python scripts/manual-figures.py` to refresh them.
 
+`docs/user_manual/img/FIGURES.md` lists the plugin version, commit, date and device of every
+figure (data: `figures.json`). Before a release, run
+
+```powershell
+python scripts/manual-figure-versions.py
+```
+
+It lists the figures that show a text worded differently now, or an older version number: retake
+those. `manual-figures.py` records the new ones by itself. The check compares texts only, so also
+look at the figures of every screen whose layout, icons or colors changed. *Settings*
+(`18_settings_1`) shows the version number, so it is on the list after every version change.
+
 ## 2. Submit to TPP
 
 Open https://tak.gov/user_builds and upload the zip from step 1. TPP emails

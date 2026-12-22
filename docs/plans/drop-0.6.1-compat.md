@@ -1,8 +1,8 @@
 # 0.7 without compatibility with 0.6.1: requirements and plan
 
-Status: planned (2026-12-20). Nothing changed yet. 0.7 is not uploaded to
-tak.gov yet, so this changes 0.7 itself: a new build, CHANGELOG, manuals,
-decks and TPP zip.
+Status: done, released in 0.7.1 (2026-12-20). The text below is the plan as
+written before the work: 0.7 was not uploaded to tak.gov yet, so it changed 0.7
+itself: a new build, CHANGELOG, manuals, decks and TPP zip.
 
 ## Goal
 

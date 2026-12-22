@@ -1,7 +1,6 @@
 # Open a 9-line request from its marker's radial menu
 
-Status: built and tested on a phone (2026-12-21) on branch `feat/nine-line-menu`, for 0.7.3.
-The version is not raised yet. Test results are under "Phone test results".
+Status: released in 0.7.3 (2026-12-21), after tests on a phone. Test results are under "Phone test results".
 
 ## Goal
 

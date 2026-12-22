@@ -1,7 +1,8 @@
 # Split view for tablets: requirements and plan
 
-Status: planned (2026-12-20). Nothing built yet. Target: 0.8, on a new branch
-from `feature/crdt-sync` after 0.7 (build 1012) is uploaded. 0.7 is frozen.
+Status: the side-by-side list and card, full screen and the two-column card are
+released in 0.7.1 (2026-12-20); see the CHANGELOG for what shipped. The text below
+is the plan as written before the work, when the target was 0.8.
 
 ## Goal
 

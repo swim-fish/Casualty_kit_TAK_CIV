@@ -9,10 +9,12 @@ with the position of every numbered callout ("marks") and tap ring ("taps") as f
 of the image, found by the text of the UI element in the dump. The manuals read that file,
 so a reshoot only needs this script run again.
 
-Images are written as <shot>.jpg next to marks.json.
+Images are written as <shot>.jpg next to marks.json, and the version each one was captured from
+is recorded in figures.json (see manual-figure-versions.py, which lists the figures to retake).
 
 The tablet shots (two columns, full screen) come from a separate capture on a 2800x1752
-tablet, in build/manual-shots-tablet/<en|zh-TW>/<shot>.png and .xml, cut by TABLET_CROPS.
+tablet, in build/manual-shots-tablet/<en|zh-TW>/<shot>.png and .xml, cut by TABLET_CROPS or, if that folder has one,
+by the crops of its own index.md.
 Either capture can be missing: the entries of shots not found are kept from marks.json.
 
 Usage:
@@ -21,6 +23,7 @@ Usage:
 Needs Pillow.
 """
 import argparse
+import importlib.util
 import json
 import os
 import re
@@ -265,11 +268,14 @@ MAP_MARKS = [(600, 500, 1), (410, 222, 2), (250, 548, 3), (770, 85, 4), (740, 32
 # 16b_request_menu, the radial menu of a 9-line marker, was made the same way from a test request
 # placed on the phone's map only (debug op "request"), and is left alone too.
 #
-# 06_card_burns_1, 06_card_burns_2 and 18_settings_1 were last taken on that phone (2340x1080,
-# the same screen as the emulator), cut to the pane below the toolbar, (1238, 225, 1102, 810).
-# The callouts of 06_card_burns_1 and 18_settings_1 follow the items above, except that the
-# version callout was moved by hand to just after its text; 06_card_burns_2 (the figures with a
-# partial thickness trunk and a full thickness left arm) has no entry here and is left alone.
+# 06_card_burns_1 and 06_card_burns_2 were last taken on that phone (2340x1080, the same screen as
+# the emulator), cut to the pane below the toolbar, (1238, 225, 1102, 810). 06_card_burns_2 (the
+# figures with a partial thickness trunk and a full thickness left arm) has no entry here and is
+# left alone. The version callout of 18_settings_1 was moved by hand in marks.json to just after
+# its text; do that again after a new capture.
+#
+# tab3_full_card and tab4_discard (zh) are from the phone emulator set to a tablet screen
+# (adb shell wm size 1752x2800, wm density 240, wm user-rotation lock 1, then restart ATAK).
 
 # Images are JPEG: the PDF keeps a JPEG as it is, while a PNG is stored decoded (several
 # times larger), and the manuals ship inside the APK.
@@ -284,7 +290,7 @@ def crops(shots):
     with open(os.path.join(shots, "index.md"), encoding="utf-8") as f:
         for line in f:
             cells = [c.strip() for c in line.split("|")]
-            if len(cells) < 6 or not re.match(r"^(\d\d_|flow)", cells[1]):
+            if len(cells) < 6 or not re.match(r"^(\d\d_|flow|tab\d)", cells[1]):
                 continue
             name, crop = cells[1], cells[4]
             per = {}
@@ -361,15 +367,31 @@ def save(img, path, width):
     img.save(path, "JPEG", quality=QUALITY, optimize=True)
 
 
+def versions():
+    """The sibling script with a hyphen in its name, as a module."""
+    path = os.path.join(ROOT, "scripts", "manual-figure-versions.py")
+    spec = importlib.util.spec_from_file_location("manual_figure_versions", path)
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--shots", default=os.path.join(ROOT, "build", "manual-shots"))
     ap.add_argument("--tablet-shots", default=os.path.join(ROOT, "build", "manual-shots-tablet"))
+    ap.add_argument("--device", default="emulator", help="device of the phone shots, for figures.json")
+    ap.add_argument("--tablet-device", default="tablet", help="device of the tablet shots")
     args = ap.parse_args()
     have_phone = os.path.exists(os.path.join(args.shots, "index.md"))
     crop_of = crops(args.shots) if have_phone else {}
     if not have_phone:
         print(f"{args.shots}: no capture; phone shots kept as they are")
+    tablet_crops = TABLET_CROPS
+    if os.path.exists(os.path.join(args.tablet_shots, "index.md")):
+        tablet_crops = {**TABLET_CROPS, **{k: v["en"] for k, v in crops(args.tablet_shots).items()}}
+    record = versions()
+    figures = record.load()
     errors = 0
     for lang, folder in LANGS.items():
         out_dir = os.path.join(OUT, lang)
@@ -379,14 +401,15 @@ def main():
         if os.path.exists(marks):
             with open(marks, encoding="utf-8") as f:
                 data = json.load(f)
-        groups = [(TABLET, TABLET_WIDTH, args.tablet_shots, TABLET_CROPS)]
+        skipped = 0
+        groups = [(TABLET, TABLET_WIDTH, args.tablet_shots, tablet_crops)]
         if have_phone:
             groups = [(UI, UI_WIDTH, args.shots, None), (FLOW, FLOW_WIDTH, args.shots, None)] + groups
         for group, width, shots, fixed in groups:
             for shot, items in group.items():
                 png = os.path.join(shots, folder, shot + ".png")
                 if not os.path.exists(png):
-                    print(f"{lang}: {shot}: no capture, skipped")
+                    skipped += 1
                     continue
                 crop = fixed[shot] if fixed else crop_of[shot][folder]
                 dump = nodes(os.path.join(shots, folder, shot + ".xml"))
@@ -410,18 +433,23 @@ def main():
                     x, y, w, h = crop
                     img = img.crop((x, y, x + w, y + h))
                 save(img, os.path.join(out_dir, shot + ".jpg"), width)
-        # The map, cut to the map area.
-        if have_phone:
+                device = args.tablet_device if fixed else args.device
+                texts = record.screen_texts(os.path.join(shots, folder, shot + ".xml"), crop)
+                record.record(lang, shot, device, texts, figures)
+        # The map, cut to the map area. A capture of some shots only leaves it as it is.
+        if os.path.exists(os.path.join(args.shots, MAP_SOURCE, "03_map.png")):
             x, y, w, h = MAP_CROP
             img = Image.open(os.path.join(args.shots, MAP_SOURCE, "03_map.png")).crop((x, y, x + w, y + h))
             save(img, os.path.join(out_dir, "03_map.jpg"), 640)
+            record.record(lang, "03_map", args.device, [], figures)
             data["03_map"] = {"marks": [[round((mx - x) / w, 4), round((my - y) / h, 4), n]
                                         for mx, my, n in MAP_MARKS], "taps": []}
         with open(marks, "w", encoding="utf-8", newline="\n") as f:
             json.dump(data, f, ensure_ascii=False, indent=1, sort_keys=True)
             f.write("\n")
         size = sum(os.path.getsize(os.path.join(out_dir, n)) for n in os.listdir(out_dir))
-        print(f"{lang}: {len(data)} images, {size // 1024} KB")
+        print(f"{lang}: {len(data)} images, {size // 1024} KB, {skipped} without a new capture kept as they are")
+    record.store(figures)
     return 1 if errors else 0
 
 
