@@ -80,6 +80,9 @@
     <string name="hint_unit">單位</string>
     <string name="hint_allergies">過敏史</string>
     <string name="hint_blood">血型</string>
+    <string name="blood_choose">選擇血型</string>
+    <string name="blood_note">其他內容請直接在欄位輸入。</string>
+    <string name="blood_clear">清除</string>
     <string name="label_sex">性別</string>
     <string name="section_evacuation">後送</string>
     <string name="label_precedence">後送優先等級</string>
@@ -518,15 +521,25 @@
     </string-array>
     <string name="mode_all_injuries">全部傷勢</string>
     <string name="mode_burns">燒燙傷</string>
-    <string name="tap_body_burn">點選部位以標記或編輯燒燙傷，各部位會顯示占全身的百分比。</string>
+    <string name="tap_body_burn">點部位開啟燒燙傷選單，可設定面積與深度，或移除燒燙傷。</string>
     <!-- burn brush: marks burns with one tap, see docs/plans/burn-brush.md -->
     <string-array name="burn_brush_labels">
         <item>二度</item>
         <item>三度</item>
         <item>一度</item>
         <item>未記錄</item>
-        <item>擦除</item>
+        <item>選單</item>
     </string-array>
+    <!-- setting: what a tap does when the pane opens, see BurnMarking -->
+    <string name="burn_marking">燒燙傷標記方式</string>
+    <string-array name="burn_marking_entries">
+        <item>點部位直接標記</item>
+        <item>點部位開啟選單</item>
+    </string-array>
+    <string name="burn_marking_note">每次開啟面板時，燒燙傷畫面使用的方式。人形圖上方的深度按鈕與「選單」可隨時切換。</string>
+    <string name="burn_tools">標記工具：先選擇，再點人形圖</string>
+    <string name="burn_tools_depth">深度</string>
+    <string name="burn_tools_scope">範圍</string>
     <string name="burn_scope_region">單區</string>
     <string name="burn_scope_limb">整肢</string>
     <string-array name="burn_brush_marks">
@@ -535,15 +548,13 @@
         <item>部分皮層（二度）</item>
         <item>全層（三度）</item>
     </string-array>
-    <string name="tap_body_brush">點部位即標為%1$s；再點同一部位依序改為 1/2、1/4、移除。長按部位開啟燒燙傷對話框。</string>
-    <string name="tap_body_brush_limb">點手臂或腿，整肢（該側該面）標為%1$s；再點依序改為 1/2、1/4、移除。長按部位開啟燒燙傷對話框。</string>
-    <string name="tap_body_erase">點已標記的部位即移除其燒燙傷。</string>
+    <string name="tap_body_brush">點部位即標為%1$s；再點同一部位改為 1/2，第三次則移除。長按部位開啟燒燙傷選單。</string>
+    <string name="tap_body_brush_limb">點手臂或腿，整肢（該側該面）標為%1$s；再點改為 1/2，第三次則移除。長按部位開啟燒燙傷選單。</string>
     <string name="brush_marked">%1$s：%2$s%% %3$s</string>
     <string name="brush_marked_more">%1$s（另 %4$d 處）：%2$s%% %3$s</string>
     <string name="brush_removed">%1$s：已移除燒燙傷</string>
     <string name="brush_removed_more">%1$s（另 %2$d 處）：已移除燒燙傷</string>
     <string name="brush_kept">%1$s 已是%2$s；要調低深度請長按該部位。</string>
-    <string name="brush_nothing">%1$s 沒有燒燙傷。</string>
     <string name="no_burns">尚未標記燒燙傷。</string>
     <string-array name="burn_depth_short">
         <item>表淺</item>

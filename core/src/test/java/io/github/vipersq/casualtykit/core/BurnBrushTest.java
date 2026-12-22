@@ -44,14 +44,12 @@ class BurnBrushTest {
         assertTrue(BodyMap.regionAt(F, i.x * BodyMap.WIDTH, i.y * BodyMap.HEIGHT) == region(F, "Chest"));
     }
 
-    @Test void tappingAgainWithTheSameDepthStepsDownThenRemoves() {
+    @Test void tappingAgainWithTheSameDepthHalvesThenRemoves() {
         Casualty c = new Casualty();
         tap(c, B, "R hand (back)", FT, Scope.REGION);
         assertEquals(1.25, burnOn(c, "R hand (back)").burnPct, 1e-9);
         tap(c, B, "R hand (back)", FT, Scope.REGION);
         assertEquals(0.625, burnOn(c, "R hand (back)").burnPct, 1e-9);
-        tap(c, B, "R hand (back)", FT, Scope.REGION);
-        assertEquals(0.3125, burnOn(c, "R hand (back)").burnPct, 1e-9);
         BurnBrush.Result r = tap(c, B, "R hand (back)", FT, Scope.REGION);
         assertNull(burnOn(c, "R hand (back)"));
         assertNull(r.changes.get(0).burn);
@@ -64,7 +62,11 @@ class BurnBrushTest {
         Injury i = CoreTest.burn("L hand", 0.63, BurnDepth.PARTIAL);
         c.injuries.add(i);
         tap(c, F, "L hand", PT, Scope.REGION);
-        assertEquals(0.3125, i.burnPct, 1e-9);
+        assertNull(burnOn(c, "L hand"));
+        // A quarter marked with 0.7.4 or earlier is below the last step, so the next tap removes it.
+        c.injuries.add(CoreTest.burn("Chest", 1.75, BurnDepth.PARTIAL));
+        tap(c, F, "Chest", PT, Scope.REGION);
+        assertNull(burnOn(c, "Chest"));
         // An area typed in the dialog goes to the next step below it.
         Injury f = CoreTest.burn("R forearm", 0.8, BurnDepth.PARTIAL);
         c.injuries.add(f);
@@ -103,15 +105,14 @@ class BurnBrushTest {
         assertFalse(tap(c, F, "Chest", NR, Scope.REGION).changed());
     }
 
-    @Test void eraseRemovesWhateverTheDepth() {
+    @Test void removingABurnLeavesAWoundInTheSameRegion() {
         Casualty c = new Casualty();
         tap(c, F, "Chest", FT, Scope.REGION);
         c.injuries.add(new Injury("Chest", "GSW"));
-        BurnBrush.Result r = tap(c, F, "Chest", Brush.ERASE, Scope.REGION);
-        assertTrue(r.changed());
+        tap(c, F, "Chest", FT, Scope.REGION);
+        assertTrue(tap(c, F, "Chest", FT, Scope.REGION).changed());
         assertNull(burnOn(c, "Chest"));
-        assertEquals(1, c.injuries.size(), "a wound in the same region stays");
-        assertFalse(tap(c, F, "Chest", Brush.ERASE, Scope.REGION).changed());
+        assertEquals(1, c.injuries.size());
     }
 
     @Test void wholeLimbMarksTheThreePartsOfThatSideAndView() {
@@ -142,7 +143,6 @@ class BurnBrushTest {
         assertEquals(0.75, burnOn(c, "R forearm").burnPct, 1e-9);
         assertEquals(0.625, burnOn(c, "R hand").burnPct, 1e-9);
         tap(c, F, "R hand", PT, Scope.LIMB);
-        tap(c, F, "R hand", PT, Scope.LIMB);
         assertNull(burnOn(c, "R upper arm"));
         assertNull(burnOn(c, "R forearm"));
         assertNull(burnOn(c, "R hand"));
@@ -159,10 +159,11 @@ class BurnBrushTest {
         tap(d, F, "R hand", FT, Scope.REGION);
         assertFalse(tap(d, F, "R hand", PT, Scope.LIMB).changed());
         assertNull(burnOn(d, "R forearm"));
-        // Erase removes the whole limb whatever the depth.
-        tap(c, F, "R upper arm", Brush.ERASE, Scope.LIMB);
-        assertNull(burnOn(c, "R hand"));
+        // Stepping the limb down to removed leaves it too.
+        tap(c, F, "R upper arm", PT, Scope.LIMB);
+        tap(c, F, "R upper arm", PT, Scope.LIMB);
         assertNull(burnOn(c, "R upper arm"));
+        assertEquals(1.25, burnOn(c, "R hand").burnPct, 1e-9);
     }
 
     @Test void trunkRegionsIgnoreTheLimbScope() {
@@ -224,9 +225,8 @@ class BurnBrushTest {
         Casualty c = new Casualty();
         c.uid = "CASKIT-BRUSH";
         Card seen = new Card(c.uid);
-        tap(c, F, "R forearm", PT, Scope.LIMB);
-        tap(c, F, "R forearm", PT, Scope.LIMB);
-        tap(c, F, "R forearm", PT, Scope.LIMB);
+        // Whole, 1/2, removed, whole, 1/2.
+        for (int n = 0; n < 5; n++) tap(c, F, "R forearm", PT, Scope.LIMB);
         tap(c, F, "R hand", FT, Scope.REGION);
         Card saved = new Card(c.uid);
         CardBridge.applyEdit(saved, seen, c, "devA", "MEDIC-A", 1765332900000L);

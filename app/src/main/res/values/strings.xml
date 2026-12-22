@@ -83,6 +83,9 @@
     <string name="hint_unit">Unit</string>
     <string name="hint_allergies">Allergies</string>
     <string name="hint_blood">Blood type</string>
+    <string name="blood_choose">Choose the blood type</string>
+    <string name="blood_note">For anything else, type it in the field.</string>
+    <string name="blood_clear">Clear</string>
     <string name="label_sex">Sex</string>
     <string name="section_evacuation">EVACUATION</string>
     <string name="label_precedence">Precedence</string>
@@ -549,15 +552,29 @@
     </string-array>
     <string name="mode_all_injuries">All injuries</string>
     <string name="mode_burns">Burns</string>
-    <string name="tap_body_burn">Tap a region to mark or edit a burn. Each burn shows its share of the whole body.</string>
+    <string name="tap_body_burn">Tap a region for its burn menu: set the area and depth, or remove the burn.</string>
     <!-- burn brush: marks burns with one tap, see docs/plans/burn-brush.md -->
     <string-array name="burn_brush_labels">
         <item>2nd PT</item>
         <item>3rd FT</item>
         <item>1st SF</item>
         <item>No depth</item>
-        <item>Erase</item>
+        <item>Menu</item>
     </string-array>
+    <!-- setting: what a tap does when the pane opens, see BurnMarking -->
+    <string name="burn_marking">Marking burns</string>
+    <string-array name="burn_marking_entries">
+        <item>Tap marks the region</item>
+        <item>Tap opens a menu</item>
+    </string-array>
+    <string-array name="burn_marking_values" translatable="false">
+        <item>tap</item>
+        <item>menu</item>
+    </string-array>
+    <string name="burn_marking_note">How the Burns view starts each time the pane opens. The depth buttons and Menu above the figures switch at any time.</string>
+    <string name="burn_tools">Marking tools: pick, then tap the figures</string>
+    <string name="burn_tools_depth">Depth</string>
+    <string name="burn_tools_scope">Area</string>
     <string name="burn_scope_region">Region</string>
     <string name="burn_scope_limb">Whole limb</string>
     <string-array name="burn_brush_marks">
@@ -566,15 +583,13 @@
         <item>partial thickness (2nd degree)</item>
         <item>full thickness (3rd degree)</item>
     </string-array>
-    <string name="tap_body_brush">Tap a region to mark it %1$s; tap it again for 1/2, 1/4, then to remove it. Hold a region for the burn dialog.</string>
-    <string name="tap_body_brush_limb">Tap an arm or a leg to mark the whole limb on that side %1$s; tap it again for 1/2, 1/4, then to remove it. Hold a region for the burn dialog.</string>
-    <string name="tap_body_erase">Tap a burned region to remove its burn.</string>
+    <string name="tap_body_brush">Tap a region to mark it %1$s; tap it again for 1/2, then to remove it. Hold a region for the burn menu.</string>
+    <string name="tap_body_brush_limb">Tap an arm or a leg to mark the whole limb on that side %1$s; tap it again for 1/2, then to remove it. Hold a region for the burn menu.</string>
     <string name="brush_marked">%1$s: %2$s%% %3$s</string>
     <string name="brush_marked_more">%1$s and %4$d more: %2$s%% %3$s</string>
     <string name="brush_removed">%1$s: burn removed</string>
     <string name="brush_removed_more">%1$s and %2$d more: burns removed</string>
     <string name="brush_kept">%1$s is already %2$s; hold it to lower the depth.</string>
-    <string name="brush_nothing">No burn on %1$s.</string>
     <string name="no_burns">No burns marked.</string>
     <string-array name="burn_depth_short">
         <item>SF</item>

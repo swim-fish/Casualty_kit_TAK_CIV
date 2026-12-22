@@ -137,16 +137,23 @@ class Ui {
     private Runnable cardChanged;
     /** Injury diagram shows burns only; kept while the pane is open so it survives redraws. */
     private boolean burnMode;
-    /** Burn view brush: a depth to mark with, the eraser, or null for the burn dialog. Reset when the pane opens. */
+    /** Burn view brush: a depth to mark with, or null for the burn menu. Reset when the pane opens, see {@link BurnMarking}. */
     private BurnBrush.Brush burnBrush = DEFAULT_BRUSH;
     private BurnBrush.Scope burnScope = BurnBrush.Scope.REGION;
     private static final BurnBrush.Brush DEFAULT_BRUSH = BurnBrush.Brush.of(Tccc.BurnDepth.PARTIAL);
-    /** Brushes in the order of their buttons; labels in {@code burn_brush_labels}. */
+    /** Brushes in the order of their buttons, null for the burn menu; labels in {@code burn_brush_labels}. */
     private static final BurnBrush.Brush[] BRUSHES = { DEFAULT_BRUSH, BurnBrush.Brush.of(Tccc.BurnDepth.FULL),
-            BurnBrush.Brush.of(Tccc.BurnDepth.SUPERFICIAL), BurnBrush.Brush.of(null), BurnBrush.Brush.ERASE };
+            BurnBrush.Brush.of(Tccc.BurnDepth.SUPERFICIAL), BurnBrush.Brush.of(null), null };
 
-    /** The pane was opened: the burn brush starts again on 2nd degree, one region at a time. */
-    void resetBurnBrush() { burnBrush = DEFAULT_BRUSH; burnScope = BurnBrush.Scope.REGION; }
+    /** Restyles the burn buttons of the card on screen; null when no card is open. */
+    private Runnable burnBarChanged;
+
+    /** The pane was opened or the setting changed: start again on the burn menu or on 2nd degree, one region at a time. */
+    void resetBurnBrush() {
+        burnBrush = BurnMarking.menu() ? null : DEFAULT_BRUSH;
+        burnScope = BurnBrush.Scope.REGION;
+        if (burnBarChanged != null) burnBarChanged.run();
+    }
     /** True while the 9-line request list is on screen, so it can follow changes on the map. */
     private boolean requestsVisible;
     /** Whether a 9-line request shows its lines spelled out rather than as the 9-line itself; kept while ATAK runs. */
@@ -248,6 +255,7 @@ class Ui {
     private final SharedPreferences.OnSharedPreferenceChangeListener prefListener = new SharedPreferences.OnSharedPreferenceChangeListener() {
         @Override public void onSharedPreferenceChanged(SharedPreferences p, String key) {
             if (key == null || !key.startsWith("casualtykit.")) return;
+            if (BurnMarking.KEY.equals(key)) resetBurnBrush();
             root.removeCallbacks(redrawForSettings);
             root.postDelayed(redrawForSettings, 300);
         }
@@ -1689,6 +1697,12 @@ class Ui {
         natCard.addView(text(s(R.string.nationality_default_note), 12, false, Style.MUTED));
         col.addView(natCard);
 
+        LinearLayout burnCard = card(s(R.string.burn_marking));
+        // Changes in place, so the screen keeps where it was scrolled to.
+        burnCard.addView(picker(s(R.string.burn_marking), arr(R.array.burn_marking_entries), BurnMarking.index(), BurnMarking::set));
+        burnCard.addView(text(s(R.string.burn_marking_note), 12, false, Style.MUTED));
+        col.addView(burnCard);
+
         LinearLayout incCard = card(s(R.string.incident_current));
         String curInc = ListFilter.incident();
         incCard.addView(text(curInc.isEmpty() ? s(R.string.incident_none) : curInc, 15, true, Style.TEXT));
@@ -2346,7 +2360,7 @@ class Ui {
         final EditText blood = edit(s(R.string.hint_blood), c.bloodType, CAPS);
         final Button sex = picker(s(R.string.label_sex), arr(R.array.sex_labels),
                 Math.max(0, java.util.Arrays.asList(SEX_VALUES).indexOf(c.sex)), i -> c.sex = SEX_VALUES[i]);
-        id.addView(row(roster, sex)); id.addView(row(name, unit)); id.addView(row(allergies, blood));
+        id.addView(row(roster, sex)); id.addView(row(name, unit)); id.addView(row(allergies, withBloodMenu(blood)));
         fieldEdits.put(CardBridge.ROSTER, roster); fieldEdits.put(CardBridge.NAME, name); fieldEdits.put(CardBridge.UNIT, unit);
         fieldEdits.put(CardBridge.ALLERGIES, allergies); fieldEdits.put(CardBridge.BLOOD, blood);
         // The incident is chosen when the card is created and is fixed afterwards.
@@ -2406,49 +2420,53 @@ class Ui {
         modeRow.addView(modeBtn[0], new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1));
         modeRow.addView(modeBtn[1], new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1));
         inj.addView(modeRow);
-        // Burn view: depth brush and scope, so one tap marks a region or a whole limb.
+        // Burn view: depth brush and scope, so one tap marks a region or a whole limb; or the burn menu.
+        // One framed group with a title and a name for each row, so the buttons read as the tools
+        // for the figures under them.
         final LinearLayout brushBar = column();
+        brushBar.setBackground(Style.round(Style.FIELD, Style.GREY, px(8), px(1)));
+        brushBar.setPadding(px(6), px(6), px(6), px(8));
         final Button[] brushBtn = new Button[BRUSHES.length];
         final Button[] scopeBtn = new Button[2];
         final Runnable[] styleBrush = new Runnable[1];
         final TextView tapHint = text(s(R.string.tap_body), 12, false, Style.MUTED);
         if (!readOnly) {
             String[] brushNames = arr(R.array.burn_brush_labels);
-            LinearLayout depthRow = new LinearLayout(ctx);
+            brushBar.addView(text(s(R.string.burn_tools), 13, true, Style.TEXT));
+            LinearLayout depthRow = toolRow(s(R.string.burn_tools_depth));
             for (int k = 0; k < BRUSHES.length; k++) {
                 final BurnBrush.Brush b = BRUSHES[k];
                 brushBtn[k] = button(brushNames[k], Style.CARD, Style.GREY, Style.TEXT, () -> {
-                    burnBrush = b.equals(burnBrush) ? null : b;
+                    burnBrush = b;
                     styleBrush[0].run();
                 });
-                brushBtn[k].setTextSize(13);
-                brushBtn[k].setPadding(px(2), px(6), px(2), px(6));
-                brushBtn[k].setMinHeight(px(48)); brushBtn[k].setMinimumHeight(px(48));
+                toolSize(brushBtn[k]);
                 LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1);
-                lp.setMargins(px(2), px(4), px(2), 0);
+                // The burn menu is no depth: a wider gap sets it apart.
+                lp.setMargins(px(b == null ? 10 : 2), px(2), px(2), px(2));
                 depthRow.addView(brushBtn[k], lp);
             }
             brushBar.addView(depthRow);
-            LinearLayout scopeRow = new LinearLayout(ctx);
+            LinearLayout scopeRow = toolRow(s(R.string.burn_tools_scope));
             final BurnBrush.Scope[] scopes = { BurnBrush.Scope.REGION, BurnBrush.Scope.LIMB };
             String[] scopeNames = { s(R.string.burn_scope_region), s(R.string.burn_scope_limb) };
             for (int k = 0; k < 2; k++) {
                 final BurnBrush.Scope sc = scopes[k];
                 scopeBtn[k] = button(scopeNames[k], Style.CARD, Style.GREY, Style.TEXT, () -> { burnScope = sc; styleBrush[0].run(); });
-                scopeBtn[k].setMinHeight(px(48)); scopeBtn[k].setMinimumHeight(px(48));
+                toolSize(scopeBtn[k]);
                 LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1);
-                lp.setMargins(px(2), px(4), px(2), 0);
+                lp.setMargins(px(2), px(2), px(2), px(2));
                 scopeRow.addView(scopeBtn[k], lp);
             }
             brushBar.addView(scopeRow);
-            inj.addView(brushBar);
+            inj.addView(brushBar, margins(0, 6, 0, 4));
             inj.addView(tapHint);
         }
         styleBrush[0] = () -> {
             if (readOnly) return;
             for (int k = 0; k < BRUSHES.length; k++) {
-                boolean on = BRUSHES[k].equals(burnBrush);
-                int fill = !on ? Style.CARD : BRUSHES[k].erase ? Style.BLUE : BodyMapView.burnColour(BRUSHES[k].depth);
+                boolean on = java.util.Objects.equals(BRUSHES[k], burnBrush);
+                int fill = !on ? Style.CARD : BRUSHES[k] == null ? Style.BLUE : BodyMapView.burnColour(BRUSHES[k].depth);
                 brushBtn[k].setBackground(Style.pressable(fill, on ? 0 : Style.GREY, px(8), on ? 0 : px(1)));
                 brushBtn[k].setTextColor(on ? Style.on(fill) : Style.TEXT);
             }
@@ -2456,10 +2474,14 @@ class Ui {
                 boolean on = (k == 1) == (burnScope == BurnBrush.Scope.LIMB);
                 scopeBtn[k].setBackground(Style.pressable(on ? Style.BLUE : Style.CARD, on ? 0 : Style.GREY, px(8), on ? 0 : px(1)));
                 scopeBtn[k].setTextColor(on ? Style.on(Style.BLUE) : Style.TEXT);
+                // The burn menu is for one region at a time.
+                scopeBtn[k].setEnabled(burnBrush != null);
+                scopeBtn[k].setAlpha(burnBrush != null ? 1 : 0.45f);
             }
             brushBar.setVisibility(burnMode ? View.VISIBLE : View.GONE);
             tapHint.setText(burnMode ? brushHint() : s(R.string.tap_body));
         };
+        burnBarChanged = styleBrush[0];
         final BodyMapView body = new BodyMapView(ctx);
         body.setInjuries(c.injuries);
         body.setTreatments(c.treatments);
@@ -2482,7 +2504,7 @@ class Ui {
                 if (burnMode && !i.isBurn()) continue;
                 String who = by(seen, injRecs.of(i));
                 View row = removable((burnMode ? injuryLabel(i) : (n + 1) + ".  " + injuryLabel(i)) + who, () -> { c.injuries.remove(i); drawInj[0].run(); });
-                // In the burn view a row opens the same dialog as tapping its region.
+                // In the burn view a row opens the burn menu of its region.
                 if (burnMode) row.setOnClickListener(v -> burnDialog(c, i.location, i.view, i.x, i.y, drawInj[0]));
                 injBox.addView(row);
             }
@@ -2518,7 +2540,7 @@ class Ui {
             });
         };
         body.setListener(onBody);
-        // A long press in the burn view opens the dialog whatever the brush; elsewhere it is a tap.
+        // A long press in the burn view opens the burn menu whatever the brush; elsewhere it is a tap.
         body.setLongPressListener((view, region, nx, ny) -> {
             if (burnMode) burnDialog(c, region.name, view, nx, ny, drawInj[0]);
             else onBody.onTap(view, region, nx, ny);
@@ -3129,10 +3151,28 @@ class Ui {
         return sb.toString();
     }
 
+    /** A row of tool buttons with its name before them. */
+    private LinearLayout toolRow(String name) {
+        LinearLayout l = new LinearLayout(ctx);
+        l.setGravity(Gravity.CENTER_VERTICAL);
+        l.setBaselineAligned(false);
+        TextView t = text(name, 12, true, Style.MUTED);
+        t.setSingleLine(true);
+        l.addView(t, new LinearLayout.LayoutParams(px(40), ViewGroup.LayoutParams.WRAP_CONTENT));
+        return l;
+    }
+
+    /** Tool buttons are smaller than the card's own, to leave room for the figures. */
+    private void toolSize(Button b) {
+        b.setTextSize(12);
+        b.setPadding(px(2), px(3), px(2), px(3));
+        b.setMinHeight(px(36)); b.setMinimumHeight(px(36));
+        b.setMinWidth(0); b.setMinimumWidth(0);
+    }
+
     /** What a tap in the burn view will do with the brush selected. */
     private String brushHint() {
         if (burnBrush == null) return s(R.string.tap_body_burn);
-        if (burnBrush.erase) return s(R.string.tap_body_erase);
         String mark = arr(R.array.burn_brush_marks)[BurnBrush.severity(burnBrush.depth)];
         return s(burnScope == BurnBrush.Scope.LIMB ? R.string.tap_body_brush_limb : R.string.tap_body_brush, mark);
     }
@@ -3140,7 +3180,7 @@ class Ui {
     /** What a brush tap did, for the line above the diagram. */
     private String brushText(BurnBrush.Result r, String tapped) {
         if (r.kept != null) return s(R.string.brush_kept, place(tapped), depthShort(r.kept.burnDepth));
-        if (!r.changed()) return s(R.string.brush_nothing, place(tapped));
+        if (!r.changed()) return brushHint();
         BurnBrush.Change first = r.changes.get(0);
         int more = r.changes.size() - 1;
         if (first.burn == null)
@@ -3169,8 +3209,8 @@ class Ui {
         if (existing != null && existing.burnPct >= 0) pct.setText(Burns.fmt(existing.burnPct));
         LinearLayout extent = new LinearLayout(dc);
         extent.setOrientation(LinearLayout.HORIZONTAL);
-        String[] names = { s(R.string.burn_whole), "1/2", "1/4" };
-        double[] frac = { 1, 0.5, 0.25 };
+        String[] names = { s(R.string.burn_whole), "1/2" };
+        double[] frac = { 1, 0.5 };
         for (int i = 0; i < names.length; i++) {
             final double f = frac[i];
             Button b = new Button(dc);
@@ -3191,7 +3231,7 @@ class Ui {
         // Short labels from the brush bar, whose order is 2nd, 3rd, 1st, no depth.
         String[] brushNames = arr(R.array.burn_brush_labels);
         final String[] shortNames = { brushNames[3], brushNames[2], brushNames[0], brushNames[1] };
-        final int[] chosen = { existing == null ? BurnBrush.severity(burnBrush == null || burnBrush.erase ? null : burnBrush.depth)
+        final int[] chosen = { existing == null ? BurnBrush.severity(burnBrush == null ? null : burnBrush.depth)
                 : BurnBrush.severity(existing.burnDepth) };
         LinearLayout depthRow = new LinearLayout(dc);
         final Button[] depthBtn = new Button[depthValues.length];
@@ -3693,6 +3733,7 @@ class Ui {
         settingsVisible = false;
         cardChanged = null;
         cardDirty = null;
+        burnBarChanged = null;
         detailUid = null;
         detailBack = null;
         clocks.clear();
@@ -3884,6 +3925,65 @@ class Ui {
         final Button b = secondary(s(R.string.picker_value, label, items[current]), () -> { });
         b.setOnClickListener(v -> choose(label, items, i -> { b.setText(s(R.string.picker_value, label, items[i])); cb.on(i); }));
         return b;
+    }
+
+    /** The blood type field with a button beside it that opens the eight types; the field still takes any text. */
+    private View withBloodMenu(final EditText blood) {
+        LinearLayout l = new LinearLayout(ctx);
+        l.setOrientation(LinearLayout.HORIZONTAL);
+        l.setGravity(Gravity.CENTER_VERTICAL);
+        l.addView(blood, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1));
+        Button b = secondary("▼", () -> bloodDialog(blood));
+        b.setContentDescription(s(R.string.blood_choose));
+        b.setMinWidth(0); b.setMinimumWidth(0);
+        // As high as the field, so the field stays level with the one beside it.
+        b.setMinHeight(0); b.setMinimumHeight(0);
+        b.setPadding(0, 0, 0, 0);
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(px(48), ViewGroup.LayoutParams.MATCH_PARENT);
+        lp.setMargins(px(4), 0, 0, 0);
+        l.addView(b, lp);
+        return l;
+    }
+
+    /** ABO and Rh in one tap: Rh positive in the first row, negative in the second. */
+    private void bloodDialog(final EditText blood) {
+        Context dc = dialogContext();
+        LinearLayout l = new LinearLayout(dc);
+        l.setOrientation(LinearLayout.VERTICAL);
+        l.setPadding(px(16), px(8), px(16), px(8));
+        final AlertDialog[] dlg = new AlertDialog[1];
+        String now = str(blood).trim();
+        for (String rh : new String[] { "+", "-" }) {
+            LinearLayout r = new LinearLayout(dc);
+            for (String abo : new String[] { "A", "B", "AB", "O" }) {
+                final String type = abo + rh;
+                boolean on = type.equalsIgnoreCase(now);
+                Button b = new Button(dc);
+                b.setText(type);
+                b.setAllCaps(false);
+                b.setTextSize(18);
+                b.setTypeface(Typeface.DEFAULT_BOLD);
+                b.setMinHeight(px(56)); b.setMinimumHeight(px(56));
+                b.setMinWidth(0); b.setMinimumWidth(0);
+                b.setBackground(Style.pressable(on ? Style.BLUE : Style.CARD, on ? 0 : Style.GREY, px(8), on ? 0 : px(1)));
+                b.setTextColor(on ? Style.on(Style.BLUE) : Style.TEXT);
+                b.setOnClickListener(v -> { blood.setText(type); dlg[0].dismiss(); });
+                LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1);
+                lp.setMargins(px(3), px(3), px(3), px(3));
+                r.addView(b, lp);
+            }
+            l.addView(r);
+        }
+        TextView note = new TextView(dc);
+        note.setText(s(R.string.blood_note));
+        note.setTextSize(13);
+        note.setPadding(px(3), px(6), 0, 0);
+        l.addView(note);
+        dlg[0] = new AlertDialog.Builder(dc).setTitle(s(R.string.hint_blood)).setView(l)
+                .setNegativeButton(s(R.string.cancel), null)
+                .setNeutralButton(s(R.string.blood_clear), (d, w) -> blood.setText(""))
+                .create();
+        dlg[0].show();
     }
 
     private void choose(String title, String[] items, final Pick cb) {

@@ -32,6 +32,15 @@
         android:title="@string/nationality_default"
         android:summary="@string/nationality_default_note" />
 
+    <!-- Same key and values as BurnMarking; kept on the device, not in settings files. -->
+    <com.atakmap.android.gui.PanListPreference
+        android:key="casualtykit.burn_marking"
+        android:defaultValue="tap"
+        android:entries="@array/burn_marking_entries"
+        android:entryValues="@array/burn_marking_values"
+        android:title="@string/burn_marking"
+        android:summary="@string/burn_marking_note" />
+
     <!-- Same key as ListFilter.KEY_INCIDENT. -->
     <com.atakmap.android.gui.PanEditTextPreference
         android:key="casualtykit.incident"

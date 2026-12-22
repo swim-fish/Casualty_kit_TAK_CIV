@@ -9,7 +9,7 @@ import java.util.List;
  * one dialog per region. See {@code docs/plans/burn-brush.md}.
  *
  * Rules: a tap on a region not burned marks it whole at the brush depth; a tap with the depth it
- * already has steps its area whole, 1/2, 1/4, then removes it; a more severe brush raises its depth
+ * already has makes it 1/2, then removes it; a more severe brush raises its depth
  * and keeps its area; a less severe one changes nothing, so a brush never lowers a depth and the
  * order of marking does not matter. With {@link Scope#LIMB} a tap on an arm or a leg applies the
  * result for the tapped part to the upper arm, forearm and hand (or thigh, lower leg and foot) of
@@ -22,17 +22,13 @@ public final class BurnBrush {
 
     public enum Scope { REGION, LIMB }
 
-    /** A depth to mark with (null for a depth not recorded), or the eraser. */
+    /** A depth to mark with; null for a depth not recorded. */
     public static final class Brush {
         public final Tccc.BurnDepth depth;
-        public final boolean erase;
-        private Brush(Tccc.BurnDepth depth, boolean erase) { this.depth = depth; this.erase = erase; }
-        public static final Brush ERASE = new Brush(null, true);
-        public static Brush of(Tccc.BurnDepth depth) { return new Brush(depth, false); }
-        @Override public boolean equals(Object o) {
-            return o instanceof Brush && ((Brush) o).erase == erase && ((Brush) o).depth == depth;
-        }
-        @Override public int hashCode() { return (erase ? 7 : 0) + (depth == null ? 1 : depth.ordinal() + 2); }
+        private Brush(Tccc.BurnDepth depth) { this.depth = depth; }
+        public static Brush of(Tccc.BurnDepth depth) { return new Brush(depth); }
+        @Override public boolean equals(Object o) { return o instanceof Brush && ((Brush) o).depth == depth; }
+        @Override public int hashCode() { return severity(depth); }
     }
 
     /** One region a tap changed: its burn after the tap, or null when the burn was removed. */
@@ -53,7 +49,7 @@ public final class BurnBrush {
     }
 
     /** Areas a repeated tap steps through, as shares of the region. */
-    private static final double[] STEPS = { 1, 0.5, 0.25 };
+    private static final double[] STEPS = { 1, 0.5 };
     /** Stored areas are rounded to two decimals; a step this close to the area counts as the area. */
     private static final double EPS = 0.01;
 
@@ -74,15 +70,6 @@ public final class BurnBrush {
         List<BodyMap.Region> parts = scope == Scope.LIMB ? limb(view, tapped) : null;
         if (parts == null) parts = Collections.singletonList(tapped);
         List<Change> changes = new ArrayList<>();
-        if (brush.erase) {
-            for (BodyMap.Region p : parts) {
-                Injury ex = Burns.find(c, p.name);
-                if (ex == null) continue;
-                c.injuries.remove(ex);
-                changes.add(new Change(p.name, null));
-            }
-            return new Result(changes, null);
-        }
         // The tapped region decides the share and depth; every part of a limb then takes them.
         Injury here = Burns.find(c, tapped.name);
         double share;

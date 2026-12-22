@@ -186,6 +186,15 @@ Phone (test cards with a test prefix only, removed afterwards):
 - In the burn dialog the depth is a row of buttons, not a radio list; the selected one is
   filled with the colour of that depth on the figures (asked during the phone test).
 
+## Changes in 0.7.5 (user, 2026-12-22)
+
+- 1/4 is dropped from the tap cycle and the dialog: whole → 1/2 → removed.
+- *Erase* is replaced by *Menu*, which opens the dialog on a tap, as 0.7.1 did. The next tap of
+  the cycle and the dialog's *Remove* cover erasing. Tapping the selected depth no longer clears it.
+- The setting *Marking burns* chooses whether the view starts with a depth or with *Menu*.
+- The brush bar is framed and titled *Marking tools*, its rows labelled *Depth* and *Area*, with
+  smaller buttons, so that it reads as the controls of the figures.
+
 ## Not part of this plan
 
 - Dragging a finger across regions to paint them: it fights the scrolling screen around
