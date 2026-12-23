@@ -83,8 +83,8 @@ namespace CasualtyKit.Interop
         // ------------------------------------------------------------ read
 
         /// <summary>
-        /// The card in a CoT event, or null when it has none that this code can read. After null for a
-        /// higher version, neither merge the event nor send it on.
+        /// The card in a CoT event, or null when it has none that this code can read. After null,
+        /// neither merge the event nor send it on.
         /// </summary>
         public static Card FromEvent(string xml)
         {
@@ -125,6 +125,7 @@ namespace CasualtyKit.Interop
                 {
                     Dot dot = x.HasAttribute("d") ? Dot.Parse(x.GetAttribute("d")) : null;
                     if (x.HasAttribute("d") && dot == null) continue;
+                    if (!PlainNames(x)) return null;
                     var e = new Record { Dot = dot, Kind = x.Name, Time = Long(x, "t") };
                     foreach (XmlAttribute a in x.Attributes) if (a.Name != "d" && a.Name != "t") e.Attrs[a.Name] = a.Value;
                     c.Put(e);
@@ -134,6 +135,14 @@ namespace CasualtyKit.Interop
             foreach (Record e in c.Records.Values) if (e.Dot != null) c.SawUpTo(e.Dot.Device, e.Dot.N);
             foreach (var f in c.Fields.Values) foreach (Dot d in f.Keys) c.SawUpTo(d.Device, d.N);
             return c;
+        }
+
+        // CasualtyKit writes no namespaces. A record with one cannot be written back the same, and leaving
+        // it out would change the card, so the whole card is refused, like one of a higher version.
+        static bool PlainNames(XmlElement x)
+        {
+            return x.Name.IndexOf(':') < 0
+                && x.Attributes.OfType<XmlAttribute>().All(a => a.Name.IndexOf(':') < 0 && a.Name != "xmlns");
         }
 
         // ------------------------------------------------------------ merge
@@ -190,7 +199,13 @@ namespace CasualtyKit.Interop
 
         // ------------------------------------------------------------ compare
 
-        public long Revision() { return Rev0 + Seen.Values.Sum(); }
+        /// <summary>Wraps on overflow as the plugin's does; Sum() would throw on a card with absurd counters.</summary>
+        public long Revision()
+        {
+            long r = Rev0;
+            foreach (long n in Seen.Values) r = unchecked(r + n);
+            return r;
+        }
 
         /// <summary>The same text on every device that holds the same card.</summary>
         public string Canonical()

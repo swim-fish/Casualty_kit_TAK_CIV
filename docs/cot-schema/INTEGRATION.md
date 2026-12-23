@@ -75,6 +75,14 @@ Three rules hold at every level:
 Skip an `f` without a valid dot, and a record whose `d` is present but not valid. Afterwards raise
 `vv` so that it covers every dot in the card.
 
+CasualtyKit never writes XML namespaces inside the card. If a record's element or attribute name
+holds a colon, or the record has an `xmlns` attribute, treat the card like one with a higher `v`: a
+namespace-aware XML library cannot write it back unchanged. The ATAK plugin itself does not refuse
+such a card.
+
+Do not trust the numbers either. A counter can be any positive 64-bit integer, so a sum of counters
+can overflow; the plugin lets it wrap. An event can come from anyone on the network.
+
 Times `t` are milliseconds since 1970 in UTC, from the clock of the device that wrote them. Do not
 use them to decide which copy of a card is newer.
 
@@ -362,7 +370,8 @@ Photos on cards. `v` stays 2, so a reader that follows section 2 needs no change
 
 - [ ] All vectors pass, merged in both orders
 - [ ] A card with an unknown record kind, or unknown attributes on a record, comes out unchanged
-- [ ] A card with `v="3"` is neither merged nor sent
+- [ ] A card with `v="3"`, or with a namespace in a record, is neither merged nor sent
+- [ ] A card with `n="9223372036854775807"` does not stop your program
 - [ ] Reordered attributes and added details such as `_flow-tags_` change nothing
 - [ ] An old copy that arrives late does not undo an edit
 - [ ] A withdrawn card stays withdrawn when an old copy arrives
