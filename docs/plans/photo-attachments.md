@@ -1,9 +1,9 @@
 # Photo attachments on casualty cards: requirements and plan
 
-Status: planned (2026-12-20; rebased and checked against 0.7.3 on
-2026-12-21; step 0 run on 2026-12-22, see Step 0 results). Only debug probes
+Status: planned (2026-12-20; step 0 run on 0.7.3 on 2026-12-22, see Step 0
+results; rebased and checked against 0.7.6 on 2026-12-23). Only debug probes
 are built. Target: 0.8, on branch `feature/attachments`
-from `main` (0.7.3, `1382fff`, build 1017). The 0.7.x releases are not
+from `main` (0.7.6, `fffce8e`, build 1020). The 0.7.x releases are not
 changed.
 
 Research behind this plan (zh-TW, with source references):
@@ -39,7 +39,7 @@ Not in 0.8 (each gets its own plan when wanted):
 - A photo page in the DD1380 export.
 - Export of a photo to the stock ATAK marker attachments.
 
-## Decisions (user, 2026-12-21: accepted as proposed)
+## Decisions (user: accepted as proposed, D1-D6 on 2026-12-21, D7-D9 on 2026-12-23)
 
 - D1 Photos only; video later.
 - D2 Long edge 1600 px, JPEG quality 80; at most 10 live photos per card.
@@ -50,6 +50,16 @@ Not in 0.8 (each gets its own plan when wanted):
 - D5 Before the first photo on a device, a one-time reminder to avoid faces,
   name tapes and tattoos unless needed; it can be turned off in Settings.
 - D6 Each photo may have a caption of at most 80 characters.
+- D7 A photo taken or picked is an edit of the card, like a vital sign: it
+  stays in the draft, and becomes an `att` record only when the card is saved.
+  A new card can so get a photo before its first save. (The plan for 0.7.3
+  saved and sent the card at once, which would now send a card its user has
+  not saved.)
+- D8 Giving up a draft deletes the photos only that draft has. A draft whose
+  card someone else withdrew keeps its own photos until it is discarded, as it
+  keeps its text; the photos already on the card go at once (D4).
+- D9 The caption of a saved photo can be changed. Like any edit it waits in the
+  draft and reaches others when the card is saved.
 
 ## What the code and ATAK do today
 
@@ -93,18 +103,47 @@ Facts from the research note; paths in ATAK are in ATAK-CIV 5.5.1.10
   (`A/android/image/ExifHelper.java:762`-`939`) and keeps EXIF when it resizes
   for sending.
 - Since 0.7.2 the plugin's storage work runs on one background thread,
-  `ioExecutor` (`casualtykit-io`, `atak/Repo.java:179`, `236`): removing many
-  cards and full removal are queued there, and a card saved again before its
-  delete runs is kept. Full removal writes a `wipe_pending` marker first
-  (`Repo.java:184`-`185`, `1259`-`1292`) so `finishPendingWipe` completes an
-  interrupted wipe on the next start; the files go in `wipeStorageFiles`
-  (`Repo.java:1315`). Markers are restored on a second queue,
-  `casualtykit-markers` (`Repo.java:235`).
-- Checked against 0.7.3: the 0.7.2 changes to `Card`, `Entry` and
-  `FieldValue` only cache ids and compare fields directly; unknown record
-  kinds are still kept, and 0.7.2's input bounds (`.pref` files up to 256 KB,
-  PDF inflation up to 16 MB, no external entities in CoT) put no limit on the
+  `ioExecutor` (`casualtykit-io`, `atak/Repo.java:180`, `237`): removing many
+  cards, full removal and, since 0.7.6, draft writes (`draftIo`, `566`) are
+  queued there, and a card saved again before its delete runs is kept. Full
+  removal (`removeEverything`, `1340`) writes a `wipe_pending` marker first
+  (`186`) so `finishPendingWipe` (`1386`) completes an interrupted wipe on the
+  next start, before any card is loaded. The files go in `wipeStorageFiles`
+  (`1402`), which skips folders and spares what was saved after the wipe
+  began. Markers are restored on a second queue, `casualtykit-markers` (`236`).
+- `CardCodec` is the same in 0.7.6 as in 0.7.3, and unknown record kinds are
+  still kept. The input bounds of 0.7.2 (`.pref` files up to 256 KB, PDF
+  inflation up to 16 MB, no external entities in CoT) put no limit on the
   number or size of records.
+
+New in 0.7.4 to 0.7.6, and what it means for photos
+(`docs/plans/card-drafts.md`):
+
+- Edits are kept as a `Draft` in the table `drafts` of `cards.sqlite`
+  (database version 3) and are never sent. A draft holds the form as the
+  `__casualtykit` text of `CotCodec` (`Draft.textOf`) and the card it started
+  from as a card event (`base`).
+- **Every form goes through that text.** `Ui.copy` (`atak/Ui.java:2499`) makes
+  the form of a card with `CotCodec.toCot` and `casualtyFromCot`, draft or not.
+  `CardBridge.applyEdit` then takes a record that is on the card and not on
+  the form as removed by the user. So if `project` gives a casualty its photos
+  and `CotCodec` does not write them, opening a card and saving it would void
+  all its photos on every device.
+- An edit is noticed by `CardBridge.held`, built from `fieldsOf` and
+  `recordsOf`. A record missing from `recordsOf` makes no draft.
+- `Rebase` moves a draft onto the card as it is now. It names what others
+  changed from a fixed list of kinds (`VITALS`, `TX`, `WOUND`, `BURN`).
+- Drafts go in `Repo.dropDraft` (`538`), `dropDrafts` (`545`) and
+  `removeEverything`: on save, discard, local withdraw, removal of a card or an
+  incident, and *Remove all drafts*. A received withdrawal keeps the draft.
+- Without the database, drafts are in memory only. A draft or a card that
+  cannot be read is left where it is and logged.
+- The list starts from summaries; a card is decoded only when it is needed, so
+  asking all cards "who names this photo" would decode every one of them.
+- The DD1380 images are recycled when their dialog closes, and
+  `scripts/smoke_test.py` measures bitmap memory. App unit tests, instrumented
+  tests that run inside ATAK and the smoke test are described in
+  `docs/testing/android-test-plan.md`.
 
 ## Design
 
@@ -126,15 +165,52 @@ Facts from the research note; paths in ATAK are in ATAK-CIV 5.5.1.10
 | `cap` | optional caption, trimmed, at most 80 characters; never a file name |
 
 - Never changed once written (like `vitals` and `tx`). A caption edit is a new
-  `att` with the same `sha` that names the old one in `over`, the old one is
-  then not shown. (Or no caption edits in 0.8; see Q2.)
-- Removing a photo: `void target="<att id>" reason="removed"`.
-- A card shows the live `att` records (not voided, not replaced), oldest
-  first. Two live records with the same `sha` show once.
-- The schema version stays `v="2"`. 0.7.1 to 0.7.3 keep and forward `att`
-  (confirmed on 0.7.3 by step 0, AT1). Bumping `v` would make the 0.7.x releases
-  drop the whole card from merging and forwarding.
+  `att` with the same `sha` that names the old one in `over`; the old one is
+  voided with `reason="caption"`, much as a corrected time is voided with
+  `retime` (D9). The new record keeps the
+  time of the photo, so the order of the photos does not change. The file is
+  the same one and is not sent again.
+- Two devices that change the same caption without sight of each other leave
+  two live records. The caption written last shows, the same on every device;
+  the card is not marked *TO CONFIRM*. "Written last" goes by the time of the
+  `void` that came with the change, as for two corrections of one time
+  (`Card.writtenAt`).
+- Removing a photo: `void target="<att id>" reason="removed"` for every live
+  `att` with that `sha`, or the photo would show again from the other record.
+- Removing wins over a caption change made meanwhile on another device: an
+  `att` is gone when it, or any record it replaced through `over`, was voided
+  as `removed`. By the rules for vitals and treatments it would stay, as a
+  time corrected on one side outlives a removal on the other. Adding the same
+  photo again later is a new `att` without `over`, and shows.
+- A card shows the live `att` records (not voided), oldest first. Live records
+  with the same `sha` show once.
+- The schema version stays `v="2"`. 0.7.1 to 0.7.6 keep and forward `att`
+  (between devices on 0.7.3 in step 0, AT1; `AttachmentCompatTest` also passes
+  on 0.7.6). Bumping `v` would make the 0.7.x releases drop the whole card from
+  merging and forwarding.
 - About 250 bytes per record: ten photos add about 2.5 KB to every send.
+
+### Photos in the form and in a draft
+
+- `Casualty` gets a list of photos. `CardBridge.project`, `recordsOf` and
+  `applyEdit`, `CotCodec` in both directions and the list of kinds in `Rebase`
+  must all know it, in one commit (step 1).
+- `CotCodec` writes them as `<att>` children of `__casualtykit`, with the
+  attributes of the record. That text has not been sent since 0.7, so this
+  changes nothing on the network. The time is kept, as it is part of what
+  tells one record from another (`Card.recordKey`).
+- `applyEdit` compares photos by `sha`, not by the whole record: a new `sha` is
+  added, a missing one removed, and another caption on the same `sha` is a
+  caption edit.
+- Merging a draft needs no question to the user: photos added on both sides
+  stay, and one removed on either side is removed. *Also updated meanwhile*
+  names photos.
+- The text of a photo is about 250 bytes, so ten do not slow down the
+  comparison after each tap. The image itself is never in the draft.
+- *Discard edits* and *Remove all drafts* say how many photos go.
+- The draft is kept before the camera or picker opens (`Ui.keepEdits`). A new
+  card with nothing else on it has no draft at that point, and is in the open
+  form only.
 
 ### Files on the device
 
@@ -143,15 +219,34 @@ Facts from the research note; paths in ATAK are in ATAK-CIV 5.5.1.10
   Content-addressed: one file per `sha`, however many cards name it.
 - Received files wait in `attachments/incoming/` until a card names their
   `sha`; unclaimed ones are deleted after 24 hours.
-- A file is deleted when no live `att` on a stored, not withdrawn card names
-  it: on `void`, on withdraw (local or received), on local delete, and on a
-  sweep at start.
+- A file is kept while something holds it:
+  - a live `att` on a stored card that is not withdrawn;
+  - a draft, for the photos on its form that are not on its `base`. Those on
+    its `base` belong to the card: when the card loses one, the draft does not
+    keep it;
+  - the open form, from the moment the file is in place until the form is saved
+    or discarded. This one is in memory only.
+- Otherwise it is deleted: on `void`, on withdraw (local or received), on local
+  delete, when a draft goes, and by a sweep at start.
+- Which cards name a photo is looked up in a new table `photos (uid, sha)` in
+  `cards.sqlite`, written in the transaction that writes the card (database
+  version 4). The upgrade fills it from the stored cards, as a 0.7.x device
+  may hold `att` records it received. Without the database the cards in
+  memory are read instead.
 - Deletions are queued on `ioExecutor` with the card deletes, and the check
-  "does any live `att` still name this `sha`" runs on that thread when the
-  task runs, not when it is queued. So a card saved again before its delete
-  runs keeps its photos, as it keeps the card.
-- Full removal deletes the whole folder inside `wipeStorageFiles`, so an
-  interrupted wipe also finishes deleting photos on the next start.
+  runs on that thread when the task runs, not when it is queued. So a card
+  saved again before its delete runs keeps its photos, as it keeps the card,
+  and a save, which stores the card and then drops the draft, never leaves a
+  photo without a holder.
+- The start sweep runs after the cards and drafts are loaded (`openAndLoad`,
+  `loadDrafts`). For a card or draft that could not be read, and for a card in
+  a newer format, it looks for the `sha` in the stored text, so their photos
+  are not taken for unused. It does not run when the database did not open.
+- Full removal deletes the photos inside `wipeStorageFiles`, by its rules:
+  photos of cards saved after the wipe began stay, and on the next start only
+  files older than the wipe go. A file that is already there and is added
+  again gets a new modification time for this reason. `tmp/` and `incoming/`
+  are emptied.
 - Nothing goes to the Android gallery, shared storage or `atak/attachments`.
   `attachments/` holds an empty `.nomedia`: ATAK has none above it, so a later
   media scan could otherwise list the photos in the gallery.
@@ -170,8 +265,11 @@ Facts from the research note; paths in ATAK are in ATAK-CIV 5.5.1.10
    On a thread of its own (`casualtykit-photo`), one photo at a time, not on
    `ioExecutor`: shrinking took 0.14-0.18 s on the test phone and may take
    longer on older ones; it must not hold up card saves.
-4. Hash, move to `<sha>.jpg`, delete the temporary file, write the `att`
-   record and save the card (the usual commit and send of the card).
+4. Hash, move to `<sha>.jpg`, delete the temporary file and add the photo to
+   the form (D7). *Save + Send* and *Save only* wait while a photo is being
+   made. If its card is no longer the open one, the photo goes to the draft of
+   that card, which is made when there is none; if the card is gone, the file
+   is deleted.
 5. Find out by starting the camera and catching `SecurityException` (ATAK has
    no camera permission) and `ActivityNotFoundException` (no camera app).
    `resolveActivity` is no guide: it returned null once while the camera
@@ -180,15 +278,24 @@ Facts from the research note; paths in ATAK are in ATAK-CIV 5.5.1.10
 6. Errors: camera permission denied for ATAK, no camera app, cancelled,
    unreadable image, not enough space (keep 50 MB free): a message, nothing
    written.
+7. Android may stop ATAK while the camera is open. The draft is then still
+   there, the photo is not: the result goes to an ATAK that has not loaded the
+   plugin yet. `tmp/` is emptied at start.
 
 ### Card screen
 
-- A Photos section on the card: a row of thumbnails (made on the fly from the
-  file, cached in memory, not stored), Take photo, Pick photo, and the count.
+- A Photos section on the card: a row of thumbnails, Take photo, Pick photo,
+  and the count. Thumbnails are made from the file at thumbnail size, off the
+  UI thread, and not stored. They and the full-screen image are given back
+  when the card or the pane closes, as the DD1380 images are.
+- A photo not saved yet has a mark in the draft colour.
+- A read-only card, and a draft whose card was withdrawn, show photos without
+  Take, Pick, Edit caption and Remove.
 - A photo the device does not hold shows as a grey tile "not on this device"
   with the author's callsign.
-- Tap opens a full-screen view inside the pane with the caption, author, time
-  and Remove (with a confirmation).
+- Tap opens a full-screen view inside the pane with the caption, author, time,
+  Edit caption, and Remove (with a confirmation). Both are edits too: they
+  reach others when the card is saved, and *Discard edits* undoes them.
 - Works in the 0.5 pane, full screen and split view.
 - Strings in English and zh-TW.
 
@@ -197,9 +304,11 @@ Facts from the research note; paths in ATAK are in ATAK-CIV 5.5.1.10
 - Send photos on the card: `prepareSend` with a manifest made by
   `new MissionPackageManifest(name, <datapackage>/transfer/<random>)` and
   `setImportInstructions(false, true, ACTION_RECEIVED)`, one entry per
-  photo file the device holds, plus manifest parameters `casualtykit=1` and
+  saved photo the device holds, plus manifest parameters `casualtykit=1` and
   `card=<uid>`. ATAK shows its contact and server choice. The card itself is
-  not in the package; it travels as usual.
+  not in the package; it travels as usual. Photos still in a draft are left
+  out and the dialog says so: a draft is never sent, and the receiver would
+  have no `att` for them.
 - Not `CreateTempManifest`: it writes the zip to `datapackage/incoming/`, which
   ATAK watches, so the sender's own ATAK unpacked it and kept a second copy of
   the photo in `datapackage/files/` and the zip in `incoming/` (step 0). D4
@@ -223,9 +332,9 @@ One commit per step, after the user's review.
 | Step | Content | Done when |
 |---|---|---|
 | 0 Check | Debug ops only, no shipped behaviour: AT1, AT2, AT13 and the size measurement (see Tests) | results recorded in this file |
-| 1 Core | `Entry.ATT`, `Card` add and live-attachments lookup, caption replace rule, `CardBridge` projection; COT-SPEC, XSD and example `.cot` | core tests pass, including the round trip of a card with `att` through the 0.7.x codec rules |
-| 2 Store | `AttachmentStore`: shrink, strip, hash, file layout, deletion rules on `ioExecutor`, photos in the full-removal wipe, and start sweep | debug op `att` adds a test photo to a card on the emulator; files appear and go as the rules say |
-| 3 UI | Photos section, capture and pick, full-screen view, remove, reminder (D5), strings en + zh-TW | used end to end on the phone R5CX12QZWLR, in pane, full screen and split view |
+| 1 Core | `Entry.ATT`, `Card` add and live-attachments lookup, caption replace rule and removal over it; photos in `Casualty`, `CardBridge`, `CotCodec` and `Rebase` (see Photos in the form and in a draft); COT-SPEC, XSD (`__casualtykit_crdt`, `__casualtykit`) and example `.cot` | core tests pass, including the round trip of a card with `att` through the 0.7.x codec rules, and AT16 |
+| 2 Store | `AttachmentStore`: shrink, strip, hash, file layout; table `photos` and database version 4; holders and deletion rules on `ioExecutor`, drafts included; photos in the full-removal wipe; start sweep | debug op `att` adds a test photo to a card on the emulator; files appear and go as the rules say; instrumented tests for the upgrade from versions 2 and 3 and for AT17 |
+| 3 UI | Photos section, capture and pick, draft photos, full-screen view, remove, reminder (D5), strings en + zh-TW | used end to end on the test phone, in pane, full screen and split view; AT18; `scripts/smoke_test.py` passes with bitmap memory back to where it was after closing a card with ten photos |
 | 4 Send | Send photos, `ACTION_RECEIVED` handler, incoming folder | AT5 and AT6 pass on two emulators, mesh and TAK Server |
 | 5 Large data | 2,000 cards with photos on some; list and card stay responsive; digest unaffected | numbers recorded here |
 | 6 Docs | User manual page "Photos" in English and zh-TW with screenshots, CHANGELOG, the CasualtyKit guide in atak_docs | manuals build; guide built with the other pages |
@@ -236,20 +345,31 @@ Numbers follow the research note.
 
 | # | Setup | Check |
 |---|---|---|
-| AT1 | core test, then a 0.7.3 emulator between two 0.8 emulators | `att` survives decode, merge, encode and forwarding by 0.7.3; digests agree |
+| AT1 | core test, then a 0.7.6 emulator between two 0.8 emulators | `att` survives decode, merge, encode and forwarding by 0.7.6, also when 0.7.6 edits the card in a draft and saves it; digests agree |
 | AT2 | emulator | camera via ATAK's activity and `ACTIVITY_FINISHED`; ATAK camera permission denied in system settings; no camera app |
 | AT3 | emulator | output JPEG has no EXIF (checked with exiftool); orientation right for all eight EXIF orientations |
 | AT5 | two emulators, same LAN | package received without Import Manager touching the JPEGs; zip deleted; where ATAK extracted the files; whether it stays in the data package list or notifications |
 | AT6 | two emulators and a TAK Server | as AT5 through the server; who can download the package hash from Enterprise Sync |
-| AT10 | phone R5CX12QZWLR | real camera app: does it also save to the gallery; size and time to shrink a 12 MP photo |
+| AT10 | test phone | real camera app: does it also save to the gallery; size and time to shrink a 12 MP photo |
 | AT13 | emulator | `CreateTempManifest(name, false, true, action)` behaviour on the receiver (part of step 0) |
 | AT14 | three emulators | remove a photo on A: B and C delete the file; withdraw on B: A and C delete all files of the card |
-| AT15 | emulator | full removal deletes the attachments folder; force-stop ATAK during a full removal: the next start finishes it, photos included; start sweep removes unreferenced files; a card saved again before its queued delete runs keeps its photos |
+| AT15 | emulator | full removal deletes the photos, `tmp/` and `incoming/`; force-stop ATAK during a full removal: the next start finishes it, photos included; start sweep removes unreferenced files; a card saved again before its queued delete runs keeps its photos; a photo added after the wipe began stays |
+| AT16 | core test | a card with photos, opened and saved with no change, writes nothing; the same after a draft round trip (`Draft.textOf`, `casualty()`); a draft with a new photo, `Rebase` onto a card that got or lost one meanwhile; removing a photo two records name; a caption changed, also on two devices at once and in both merge orders: one photo, one caption, the same on both; a caption changed on one side and the photo removed on the other: the photo is gone on both |
+| AT17 | emulator | a photo in a draft: force-stop ATAK, the photo is there; discard, *Remove all drafts* and removal of the incident delete the file, unless another card names it; save keeps it; a draft row that cannot be read keeps its photos through the start sweep |
+| AT18 | emulator | take a photo on a new card before its first save; leave the card or select another while the photo is made; the card changes, or is withdrawn, while the camera is open; nothing is sent before Save |
+
+Before each step is reviewed, run the checks of
+`docs/testing/android-test-plan.md` that apply: core and app unit tests, lint,
+the instrumented tests and the smoke test. The instrumented tests run on
+emulators only (`ANDROID_SERIAL=emulator-...`), one at a time.
 
 After every TAK Server test, delete the test rows and files it left on the
 server.
 
 ## Step 0 results (2026-12-22)
+
+Run on 0.7.3. On 0.7.6 only the core part was run again (2026-12-23,
+`AttachmentCompatTest` 7 of 7); the device checks were not repeated.
 
 The test phone and emulator `supply-tablet` (needs
 `-gpu swiftshader_indirect`), ATAK 5.8.0.12, plugin 0.7.3 with the debug ops of
@@ -276,10 +396,12 @@ from the emulator to the phone, and anything through a TAK Server (AT6).
 
 ## Open questions
 
-- Q1 D1-D6: decided 2026-12-21, see Decisions.
-- Q2 Caption edits in 0.8, or caption only when the photo is added?
+- Q1 D1-D8: decided, see Decisions.
+- Q2 Caption edits: decided, see D9.
 - Q3 Should a device that receives a withdrawn card's photos later (a late
   package) drop them at once? (Proposed: yes.)
-- Q4 Max photos per card: refuse the 11th, or allow more with a warning?
+- Q4 Max photos per card: refuse the 11th, or allow more with a warning? Two
+  devices that each add photos can go over ten when their cards merge; all are
+  then shown, and only adding more is refused.
 - Q5 WinTAK plugin: planned only (README). When it comes, it must keep and
   pass on `att` even before it shows photos.
