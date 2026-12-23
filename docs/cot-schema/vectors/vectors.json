@@ -1,0 +1,75 @@
+{
+  "cards": [
+    {
+      "file": "merge-a.cot",
+      "uid": "CASKIT-EXAMPLE-0101",
+      "revision": 11,
+      "state": 1040940154,
+      "bucketOf16": 8,
+      "canonicalSha256": "7ca01a8f949f3c0e36cf131dbcbcdf68fcf0a9e7a51a0a891e230ec6f4692f57",
+      "shown": {"status": "ACTIVE", "precedence": "PRIORITY", "blood": "O+", "name": "EXAMPLE, ONE", "pos": "25.0341200,121.5650100", "conflictingFields": "", "vitals": 2, "withdrawn": false},
+      "canonical": "CASKIT-EXAMPLE-0101\nrev 0\nvv a1b2c3d4e5 11\ncs a1b2c3d4e5 MEDIC-1\nf blood a1b2c3d4e5:9|1797161364949|2:O+|\nf name a1b2c3d4e5:3|1797161304949|12:EXAMPLE, ONE|\nf nat a1b2c3d4e5:4|1797161304949|17:NONUS_CIVILIAN|TW|\nf notes a1b2c3d4e5:10|1797161365949|25:\u5de6\u624b\u81c2 \u6b62\u8840\u5e36 \ud83d\ude91\n2nd line | a=b|\nf pos a1b2c3d4e5:1|1797161304949|22:25.0341200,121.5650100|\nf ptype a1b2c3d4e5:5|1797161304949|6:LITTER|\nf roster a1b2c3d4e5:2|1797161304949|5:A1240|\ne a1b2c3d4e5:11 a1b2c3d4e5:11|vitals|1797161366949|4:avpu=5:ALERT|3:dia=2:64|5:pulse=3:104|3:sys=3:100\ne a1b2c3d4e5:6 a1b2c3d4e5:6|assess|1797161305949|1:v=8:PRIORITY|4:what=10:precedence\ne a1b2c3d4e5:7 a1b2c3d4e5:7|tx|1797161306949|4:code=12:TQ-EXTREMITY|6:detail=5:R arm|5:group=1:M\ne a1b2c3d4e5:8 a1b2c3d4e5:8|vitals|1797161307949|4:avpu=5:ALERT|3:dia=2:60|5:pulse=3:118|3:sys=2:92\n"
+    },
+    {
+      "file": "merge-b.cot",
+      "uid": "CASKIT-EXAMPLE-0101",
+      "revision": 12,
+      "state": -931492541,
+      "bucketOf16": 8,
+      "canonicalSha256": "341ab53538217cec706b7776ca61859f46ac22cb67b0fe5759d281f401c588a7",
+      "shown": {"status": "ACTIVE", "precedence": "URGENT", "blood": "A+", "name": "EXAMPLE, TWO", "pos": "25.0342000,121.5651000", "conflictingFields": "", "vitals": 0, "withdrawn": false},
+      "canonical": "CASKIT-EXAMPLE-0101\nrev 0\nvv 0f9e8d7c6b 4\nvv a1b2c3d4e5 8\ncs 0f9e8d7c6b MEDIC-2\ncs a1b2c3d4e5 MEDIC-1\nf blood 0f9e8d7c6b:2|1797161370949|2:A+|\nf name 0f9e8d7c6b:1|1797161369949|12:EXAMPLE, TWO|\nf nat a1b2c3d4e5:4|1797161304949|17:NONUS_CIVILIAN|TW|\nf pos a1b2c3d4e5:1|1797161304949|22:25.0341200,121.5650100|\nf ptype a1b2c3d4e5:5|1797161304949|6:LITTER|\nf roster a1b2c3d4e5:2|1797161304949|5:A1240|\ne 0f9e8d7c6b:3 0f9e8d7c6b:3|assess|1797161371949|4:over=12:a1b2c3d4e5:6|1:v=6:URGENT|4:what=10:precedence\ne 0f9e8d7c6b:4 0f9e8d7c6b:4|void|1797161372949|6:reason=7:removed|6:target=12:a1b2c3d4e5:8\ne a1b2c3d4e5:6 a1b2c3d4e5:6|assess|1797161305949|1:v=8:PRIORITY|4:what=10:precedence\ne a1b2c3d4e5:7 a1b2c3d4e5:7|tx|1797161306949|4:code=12:TQ-EXTREMITY|6:detail=5:R arm|5:group=1:M\ne a1b2c3d4e5:8 a1b2c3d4e5:8|vitals|1797161307949|4:avpu=5:ALERT|3:dia=2:60|5:pulse=3:118|3:sys=2:92\ne x27965055a8b43b86 -|fobs|1797161374949|1:n=3:pos|1:v=22:25.0342000,121.5651000\n"
+    },
+    {
+      "file": "merge-result.cot",
+      "uid": "CASKIT-EXAMPLE-0101",
+      "revision": 15,
+      "state": -807415497,
+      "bucketOf16": 8,
+      "canonicalSha256": "f0e50d162a2782cca659acba89f7cd49715eaab6687e02a54ceca96c8bb6e3fe",
+      "shown": {"status": "ACTIVE", "precedence": "URGENT", "blood": "A+", "name": "EXAMPLE, TWO", "pos": "25.0342000,121.5651000", "conflictingFields": "blood", "vitals": 1, "withdrawn": false},
+      "canonical": "CASKIT-EXAMPLE-0101\nrev 0\nvv 0f9e8d7c6b 4\nvv a1b2c3d4e5 11\ncs 0f9e8d7c6b MEDIC-2\ncs a1b2c3d4e5 MEDIC-1\nf blood 0f9e8d7c6b:2|1797161370949|2:A+|\nf blood a1b2c3d4e5:9|1797161364949|2:O+|\nf name 0f9e8d7c6b:1|1797161369949|12:EXAMPLE, TWO|\nf nat a1b2c3d4e5:4|1797161304949|17:NONUS_CIVILIAN|TW|\nf notes a1b2c3d4e5:10|1797161365949|25:\u5de6\u624b\u81c2 \u6b62\u8840\u5e36 \ud83d\ude91\n2nd line | a=b|\nf pos a1b2c3d4e5:1|1797161304949|22:25.0341200,121.5650100|\nf ptype a1b2c3d4e5:5|1797161304949|6:LITTER|\nf roster a1b2c3d4e5:2|1797161304949|5:A1240|\ne 0f9e8d7c6b:3 0f9e8d7c6b:3|assess|1797161371949|4:over=12:a1b2c3d4e5:6|1:v=6:URGENT|4:what=10:precedence\ne 0f9e8d7c6b:4 0f9e8d7c6b:4|void|1797161372949|6:reason=7:removed|6:target=12:a1b2c3d4e5:8\ne a1b2c3d4e5:11 a1b2c3d4e5:11|vitals|1797161366949|4:avpu=5:ALERT|3:dia=2:64|5:pulse=3:104|3:sys=3:100\ne a1b2c3d4e5:6 a1b2c3d4e5:6|assess|1797161305949|1:v=8:PRIORITY|4:what=10:precedence\ne a1b2c3d4e5:7 a1b2c3d4e5:7|tx|1797161306949|4:code=12:TQ-EXTREMITY|6:detail=5:R arm|5:group=1:M\ne a1b2c3d4e5:8 a1b2c3d4e5:8|vitals|1797161307949|4:avpu=5:ALERT|3:dia=2:60|5:pulse=3:118|3:sys=2:92\ne x27965055a8b43b86 -|fobs|1797161374949|1:n=3:pos|1:v=22:25.0342000,121.5651000\n"
+    },
+    {
+      "file": "clash-a.cot",
+      "uid": "CASKIT-EXAMPLE-0102",
+      "revision": 2,
+      "state": -2115753088,
+      "bucketOf16": 1,
+      "canonicalSha256": "6e6c0e9276e78a8af64018c756cb9556f68545b77ba8144e0bb511d13ab22b73",
+      "shown": {"status": "ACTIVE", "precedence": "ROUTINE", "blood": "", "name": "", "pos": "25.0300000,121.5600000", "conflictingFields": "", "vitals": 0, "withdrawn": false},
+      "canonical": "CASKIT-EXAMPLE-0102\nrev 0\nvv a1b2c3d4e5 2\nf pos a1b2c3d4e5:1|1797161304949|22:25.0300000,121.5600000|\ne a1b2c3d4e5:2 a1b2c3d4e5:2|tx|1797161309949|4:code=3:NPA|6:detail=0:|5:group=1:A\n"
+    },
+    {
+      "file": "clash-b.cot",
+      "uid": "CASKIT-EXAMPLE-0102",
+      "revision": 2,
+      "state": -1452233581,
+      "bucketOf16": 1,
+      "canonicalSha256": "34c819f2fd9748f5a612f52d3128140f1ea984d194b0c409c95433c31aac2b06",
+      "shown": {"status": "ACTIVE", "precedence": "ROUTINE", "blood": "", "name": "", "pos": "25.0300000,121.5600000", "conflictingFields": "", "vitals": 0, "withdrawn": false},
+      "canonical": "CASKIT-EXAMPLE-0102\nrev 0\nvv a1b2c3d4e5 2\nf pos a1b2c3d4e5:1|1797161304949|22:25.0300000,121.5600000|\ne a1b2c3d4e5:2 a1b2c3d4e5:2|tx|1797161310949|4:code=10:CHEST-SEAL|6:detail=0:|5:group=1:R\n"
+    },
+    {
+      "file": "clash-result.cot",
+      "uid": "CASKIT-EXAMPLE-0102",
+      "revision": 2,
+      "state": -1452233581,
+      "bucketOf16": 1,
+      "canonicalSha256": "34c819f2fd9748f5a612f52d3128140f1ea984d194b0c409c95433c31aac2b06",
+      "shown": {"status": "ACTIVE", "precedence": "ROUTINE", "blood": "", "name": "", "pos": "25.0300000,121.5600000", "conflictingFields": "", "vitals": 0, "withdrawn": false},
+      "canonical": "CASKIT-EXAMPLE-0102\nrev 0\nvv a1b2c3d4e5 2\nf pos a1b2c3d4e5:1|1797161304949|22:25.0300000,121.5600000|\ne a1b2c3d4e5:2 a1b2c3d4e5:2|tx|1797161310949|4:code=10:CHEST-SEAL|6:detail=0:|5:group=1:R\n"
+    },
+    {
+      "file": "unknown-record.cot",
+      "uid": "CASKIT-EXAMPLE-0103",
+      "revision": 2,
+      "state": 1482331425,
+      "bucketOf16": 10,
+      "canonicalSha256": "69d9bb93259017b965bc23885a95524d6944aaa7bd55ac82002ecdfe13952dc4",
+      "shown": {"status": "ACTIVE", "precedence": "ROUTINE", "blood": "", "name": "", "pos": "25.0300000,121.5600000", "conflictingFields": "", "vitals": 0, "withdrawn": false},
+      "canonical": "CASKIT-EXAMPLE-0103\nrev 0\nvv a1b2c3d4e5 2\nf pos a1b2c3d4e5:1|1797161304949|22:25.0300000,121.5600000|\ne a1b2c3d4e5:2 a1b2c3d4e5:2|futurekind|1797161309949|1:a=1:2|1:z=1:1\n"
+    }
+  ],
+  "digest": {"of": ["merge-result.cot", "clash-result.cot", "unknown-record.cot"], "n": 16, "h": "00009789000000000000000000000000951e0000659f00000000000000000000"}
+}

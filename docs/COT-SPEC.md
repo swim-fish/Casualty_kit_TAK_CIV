@@ -125,7 +125,8 @@ Merge of two cards with the same uid:
 
 1. `vv`: per device the greater `n`. `rev0`: the greater. `cs`: the greater string.
 2. Records: the union by id. Two different records under one id: keep the one whose content hash
-   (SHA-256 of the canonical text) is smaller.
+   (SHA-256 of the canonical text, defined in
+   [cot-schema/INTEGRATION.md](cot-schema/INTEGRATION.md), section 5) is smaller.
 3. Each field: a value is kept if both cards hold it, or if the card that does not hold it has not
    seen its dot (`vv` of that card is below the dot's counter). A value one card has seen and no
    longer holds was replaced there.

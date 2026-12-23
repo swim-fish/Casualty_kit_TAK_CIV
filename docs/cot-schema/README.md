@@ -13,6 +13,9 @@ schema per detail element under `xsd/details/`, and examples under `examples/`.
 | Settings file (`.pref`) | `xsd/CasualtyKit - Settings Preferences.xsd` | `casualtykit-settings.pref` |
 | `MANIFEST/manifest.xml` of a settings data package | `xsd/CasualtyKit - Settings Data Package Manifest.xsd` | `casualtykit-settings-manifest.xml` |
 
+Building an integration for TAK Server, WinTAK or TAKX: start with [`INTEGRATION.md`](INTEGRATION.md).
+`vectors/` holds inputs with known results, `samples/CaskitCard.cs` a C# implementation.
+
 [`../COT-SPEC.md`](../COT-SPEC.md) states the meaning of the CoT formats and the merge rules; these
 schemas state their shape. Every attribute is documented in the schema's `xs:documentation`.
 
