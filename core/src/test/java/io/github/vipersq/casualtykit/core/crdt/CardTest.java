@@ -46,6 +46,33 @@ class CardTest {
         assertEquals("O+", settled.field("blood"));
     }
 
+    @Test void aCardWithTheLastPossibleCounterCanStillBeEdited() {
+        Card a = shared(), b = a.copy();
+        // Someone sends the card with no counter left for A, nor for A's first spare id.
+        b.sawUpTo(A, Long.MAX_VALUE); b.sawUpTo(A + "-2", Long.MAX_VALUE);
+        a = Card.merge(a, CardCodec.decode(CardCodec.encode(b)));
+        Entry first = vitals(a, A, T + 60_000, "118"), second = vitals(a, A, T + 70_000, "120");
+        a.set(A, T + 80_000, "blood", "O+");
+        a.callsign(A, "MEDIC-1");
+        assertEquals(new Dot(A + "-3", 1), first.dot);
+        assertEquals(new Dot(A + "-3", 2), second.dot);
+        assertEquals("MEDIC-1", a.callsignOf(first.dot.device));
+        // The edits survive storing and sending, and reach a device that had the same card.
+        Card stored = CardCodec.decode(CardCodec.encode(a));
+        assertEquals(a, stored);
+        Card m = Card.merge(b, stored);
+        assertEquals(m, Card.merge(stored, b));
+        assertEquals(second, m.entries.get(second.id()));
+        assertEquals("O+", m.field("blood"));
+    }
+
+    @Test void theLastCounterItselfIsUsedOnce() {
+        Card a = shared();
+        a.sawUpTo(A, Long.MAX_VALUE - 1);
+        assertEquals(new Dot(A, Long.MAX_VALUE), vitals(a, A, T + 60_000, "118").dot);
+        assertEquals(new Dot(A + "-2", 1), vitals(a, A, T + 70_000, "120").dot);
+    }
+
     @Test void scenario2_updateArrivesWhileTheCardIsBeingEdited() {
         Card a = shared(), b = shared();
         b.add(B, T + 60_000, Entry.TX, attrs("group", "C", "code", "TXA"));

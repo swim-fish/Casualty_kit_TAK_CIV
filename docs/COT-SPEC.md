@@ -151,7 +151,9 @@ What every device shows:
 
 Editing: an edit made from a screen replaces what that screen showed. A field write removes only the
 values the screen had; an assessment names in `over` only the assessments the screen had in force.
-The next dot of a device on a card is its `n` in that card's `vv` plus one.
+The next dot of a device on a card is its `n` in that card's `vv` plus one. When `n` is already the
+largest 64-bit integer, which only a faulty or hostile sender writes, the device goes on as
+`<device id>-2`, then `-3` and so on, each counting from 1.
 
 Revision: the card's revision is `rev0` plus the sum of `n` over `vv`, so it grows with every edit
 and every merge that brings one in. A card made on a device from a casualty an earlier version

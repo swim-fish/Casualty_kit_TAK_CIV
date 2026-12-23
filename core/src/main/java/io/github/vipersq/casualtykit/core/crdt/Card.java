@@ -112,15 +112,26 @@ public final class Card {
     /**
      * The next dot of {@code device} on this card. Taken from the card itself, not from a counter
      * kept elsewhere, so a card that was removed from the device and came back continues correctly.
+     *
+     * A card can arrive that claims the last possible counter for this device. No dot is left under
+     * that id, so the device goes on under a spare one; otherwise it could never edit the card again.
      */
     private Dot next(String device) {
-        long n = vv.containsKey(device) ? vv.get(device) + 1 : 1;
-        vv.put(device, n);
-        return new Dot(device, n);
+        String id = device;
+        for (int i = 2; vv.containsKey(id) && vv.get(id) == Long.MAX_VALUE; i++) id = spare(device, i);
+        long n = vv.containsKey(id) ? vv.get(id) + 1 : 1;
+        vv.put(id, n);
+        return new Dot(id, n);
     }
 
+    /** The {@code i}th id of a device, from 2; the first is the device id itself. */
+    private static String spare(String device, int i) { return device + "-" + i; }
+
     /** Remember the callsign a device edits under. */
-    public void callsign(String device, String callsign) { name(device, callsign); }
+    public void callsign(String device, String callsign) {
+        name(device, callsign);
+        for (int i = 2; vv.containsKey(spare(device, i)); i++) name(spare(device, i), callsign);
+    }
 
     public Entry add(String device, long time, String kind, Map<String, String> attrs) {
         check(kind, attrs);

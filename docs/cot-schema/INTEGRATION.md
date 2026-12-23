@@ -182,8 +182,8 @@ an old copy from bringing the casualty back.
 Test all of section 6 first. Then:
 
 - Use your own device id, from your own TAK uid. Two programs under one id break the card.
-- The next dot is your `n` in the card's `vv` plus 1. Save the card before you send it, so that a
-  crash cannot reuse the dot.
+- The next dot is your `n` in the card's `vv` plus 1. Do not let it overflow: see COT-SPEC for the
+  id to go on with. Save the card before you send it, so that a crash cannot reuse the dot.
 - **Set a field:** remove the values your screen showed, add one `f` with the new dot, and list in
   `over` the ids of the `fobs` records for that field that the screen had, plus the ids in the
   `over` of the values you removed. A value that arrived while the screen was open stays, as a

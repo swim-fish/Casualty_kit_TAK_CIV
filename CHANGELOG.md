@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+### Cards from the network
+
+- A card that arrives with the largest possible edit counter for this device can still be edited. Before,
+  every edit of that card failed on this device. Only a faulty or hostile sender writes such a card.
+
 ### Drafts
 
 - What is saved in a dialog of a card, such as the burn menu, is in the draft within about a second also
