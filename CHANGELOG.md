@@ -1,5 +1,14 @@
 # Changelog
 
+## Unreleased
+
+### Drafts
+
+- What is saved in a dialog of a card, such as the burn menu, is in the draft within about a second also
+  when a window of the system has the focus: the notification shade, or a notice that an app does not
+  respond. Before, it was on the screen but not in the draft until the next touch, and was lost if ATAK
+  was stopped before that.
+
 ## 0.7.6 (2026-12-23)
 
 Works with 0.7.1 to 0.7.5 on the network; stored cards are unchanged. The card database gets a table

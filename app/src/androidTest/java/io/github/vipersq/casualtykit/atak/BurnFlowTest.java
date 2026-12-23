@@ -185,7 +185,7 @@ public class BurnFlowTest {
         Live.type(R.string.hint_burn_pct, "22.5");
         Live.tap(R.string.save_short);
         waitTotal(22.5);
-        assertEquals(22.5, now().tbsaEstimate, 1e-9);
+        InAtak.waitFor("the area entered is in the draft", 8, () -> now().tbsaEstimate == 22.5);
         Live.tap(R.string.tbsa_button);
         assertEquals("22.5", Live.typed(R.string.hint_burn_pct));
         Live.type(R.string.hint_burn_pct, "250");
@@ -200,6 +200,19 @@ public class BurnFlowTest {
         waitTotal(7);
         save();
         assertTrue(Live.casualty(UID).tbsaEstimate < 0);
+    }
+
+    /** A notice of the system can have the focus while a dialog closes, and keep it. */
+    @Test public void aDialogIsKeptThoughTheFocusDoesNotComeBack() throws Exception {
+        brush(MENU);
+        Live.touch(BodyMap.FRONT, "Chest", false);
+        Live.waitText(InAtak.texts(R.string.save_short));
+        Live.withoutFocus(() -> {
+            brush(FULL);
+            Live.tap(R.string.save_short);
+            waitBurns("{Chest=7FT}");
+        });
+        save();
     }
 
     @Test public void aBurnOfTheInjuryListIsOneToo() throws Exception {

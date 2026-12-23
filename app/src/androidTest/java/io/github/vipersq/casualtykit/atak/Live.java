@@ -1,6 +1,7 @@
 package io.github.vipersq.casualtykit.atak;
 
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertTrue;
 
@@ -552,6 +553,34 @@ final class Live {
     /** The OK button of the dialog on top can be pressed. */
     static boolean canConfirm() throws Exception {
         return InAtak.onUi(() -> InAtak.windows().get(0).findViewById(android.R.id.button1).isEnabled());
+    }
+
+    // ------------------------------------------------------------------ the focus
+
+    interface Step { void run() throws Exception; }
+
+    /** Whether any window of ATAK has the focus. */
+    static boolean focused() throws Exception {
+        return InAtak.onUi(() -> { for (View w : InAtak.windows()) if (w.hasWindowFocus()) return true; return false; });
+    }
+
+    /**
+     * Runs {@code then} with the notification shade down, which takes the focus from ATAK. A notice
+     * that an app does not respond may have had it before, and then has it after too.
+     */
+    static void withoutFocus(Step then) throws Exception {
+        boolean had = focused();
+        statusBar("expand-notifications");
+        try {
+            InAtak.waitFor("ATAK without the focus", 15, () -> !focused());
+            then.run();
+            assertFalse("ATAK got the focus back too early", focused());
+        } finally { statusBar("collapse"); }
+        if (had) InAtak.waitFor("ATAK with the focus again", 15, Live::focused);
+    }
+
+    private static void statusBar(String what) throws Exception {
+        InAtak.instrumentation().getUiAutomation().executeShellCommand("cmd statusbar " + what).close();
     }
 
     // ------------------------------------------------------------------ short messages

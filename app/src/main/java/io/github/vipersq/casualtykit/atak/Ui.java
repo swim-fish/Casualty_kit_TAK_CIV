@@ -131,6 +131,8 @@ class Ui {
     /** How long after the last key the text is kept in the draft. */
     private static final long TEXT_SETTLE_MS = 500;
     private final Runnable checkEdits = this::keepEdits;
+    /** How often the edits are checked while another window has the focus. */
+    private static final long UNFOCUSED_CHECK_MS = 1000;
     /** Whether {@link #detailHost} holds a screen; in one column it is then the host on screen. */
     private boolean detailShown;
     private final Repo repo;
@@ -435,7 +437,32 @@ class Ui {
      * each would be easy to forget in the next one.
      */
     private final class Watched extends LinearLayout {
+        /**
+         * What a dialog saves is on the form, but the focus does not come back when a window of the
+         * system has it: a notice over ATAK, the notification shade. So the edits are looked at
+         * meanwhile. Not once ATAK is out of sight: no dialog of it can be used then.
+         */
+        private final Runnable whileUnfocused = new Runnable() {
+            @Override public void run() {
+                if (hasWindowFocus() || getWindowVisibility() != VISIBLE) return;
+                keepEdits();
+                watchUnfocused();
+            }
+        };
         Watched(Context c) { super(c); }
+        private void watchUnfocused() {
+            removeCallbacks(whileUnfocused);
+            postDelayed(whileUnfocused, UNFOCUSED_CHECK_MS);
+        }
+        /** Also when the pane opens. */
+        @Override protected void onWindowVisibilityChanged(int to) {
+            super.onWindowVisibilityChanged(to);
+            if (to == VISIBLE) watchUnfocused();
+        }
+        @Override protected void onDetachedFromWindow() {
+            removeCallbacks(whileUnfocused);
+            super.onDetachedFromWindow();
+        }
         @Override public boolean dispatchTouchEvent(MotionEvent e) {
             boolean taken = super.dispatchTouchEvent(e);
             // Posted, so that it runs after the click this touch makes, which is posted too.
@@ -446,6 +473,7 @@ class Ui {
             super.onWindowFocusChanged(has);
             // Got back: a dialog closed. Lost: a dialog opened, or ATAK went to the background.
             if (editing != null) root.post(checkEdits);
+            if (has) removeCallbacks(whileUnfocused); else watchUnfocused();
         }
     }
 
