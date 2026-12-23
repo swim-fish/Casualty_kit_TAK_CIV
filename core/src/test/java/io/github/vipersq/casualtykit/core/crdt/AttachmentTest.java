@@ -186,6 +186,33 @@ class AttachmentTest {
         assertEquals(Collections.singletonList("2:"), shown(RebaseTest.save(r, now)));
     }
 
+    // ------------------------------------------------------------ whose file it is
+
+    @Test void aCardNeedsItsPhotosUntilItIsWithdrawn() {
+        Card c = edit(base(), A, T + 50, remove(S2));
+        assertEquals(new java.util.HashSet<>(Arrays.asList(S1)), Summary.of(c).photos());
+        c.voidCard(A, T + 60, "withdrawn");
+        assertTrue(Summary.of(c).photos().isEmpty());
+    }
+
+    @Test void aDraftNeedsOnlyThePhotosTheCardDidNotHave() {
+        Card c = base();
+        Casualty form = RebaseTest.form(c, x -> { x.photos.add(photo(T + 40, S3, "new")); x.photos.remove(1); });
+        assertEquals(Collections.singleton(S3), DraftTest.keep(c, form, DraftTest.NONE).photos());
+        assertTrue(DraftTest.keep(c, CardBridge.project(c), DraftTest.NONE).photos().isEmpty());
+        // Never saved: all of them. The card it started from cannot be read: none is given up.
+        String text = Draft.textOf(form);
+        assertEquals(2, new Draft(form.uid, "", text, DraftTest.NONE, true, T, T).photos().size());
+        assertEquals(2, new Draft(form.uid, "<damaged", text, DraftTest.NONE, false, T, T).photos().size());
+    }
+
+    @Test void theHashesInATextThatCannotBeReadAreFound() {
+        assertEquals(new java.util.HashSet<>(Arrays.asList(S1, S2)), Photo.shasIn("<x v='9' a=\"" + S1 + "\"/>" + S2));
+        assertTrue(Photo.shasIn(S1 + "1 " + S1.substring(1) + " " + sha('A')).isEmpty());
+        String all = CardCodec.encode(base());
+        assertEquals(new java.util.HashSet<>(Arrays.asList(S1, S2)), Photo.shasIn(all.substring(0, all.length() - 5)));
+    }
+
     // ------------------------------------------------------------ what others may send
 
     @Test void aKindOfFileThisVersionDoesNotKnowIsKeptAndNotShown() {

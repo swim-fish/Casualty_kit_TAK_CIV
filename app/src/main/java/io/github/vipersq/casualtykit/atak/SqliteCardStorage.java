@@ -151,6 +151,17 @@ final class SqliteCardStorage implements CardStorage {
         return out;
     }
 
+    /** The events of stored cards of a kind this version does not know, by uid; they are not listed. */
+    synchronized java.util.Map<String, String> eventsOfUnknownKinds() {
+        StringBuilder known = new StringBuilder();
+        for (Kind k : Kind.values()) known.append(known.length() == 0 ? "'" : ", '").append(k.name()).append('\'');
+        java.util.Map<String, String> out = new java.util.HashMap<>();
+        try (CursorIface c = open().query("SELECT uid, event FROM cards WHERE kind NOT IN (" + known + ")", null)) {
+            while (c.moveToNext()) out.put(c.getString(0), c.getString(1));
+        }
+        return out;
+    }
+
     /** Debug: removes every summary, so they are all made again at the next start. */
     synchronized void clearSummaries() { open().execute("UPDATE cards SET summary = NULL", null); }
 
@@ -233,7 +244,10 @@ final class SqliteCardStorage implements CardStorage {
     // ------------------------------------------------------------------ drafts: edits not saved yet
 
     /** Every draft that can be read; one that cannot is left where it is. */
-    synchronized List<Draft> drafts() {
+    List<Draft> drafts() { return drafts(new java.util.HashMap<>()); }
+
+    /** As {@link #drafts()}; puts the text of each that cannot be read into {@code unreadable}, by uid. */
+    synchronized List<Draft> drafts(java.util.Map<String, String> unreadable) {
         List<Draft> out = new ArrayList<>();
         try (CursorIface c = open().query("SELECT uid, base, form, picks, is_new, created, updated FROM drafts", null)) {
             while (c.moveToNext()) {
@@ -244,6 +258,7 @@ final class SqliteCardStorage implements CardStorage {
                     out.add(d);
                 } catch (RuntimeException e) {
                     com.atakmap.coremap.log.Log.e("CasualtyKit", "could not read the draft of " + c.getString(0), e);
+                    unreadable.put(c.getString(0), c.getString(1) + " " + c.getString(2));
                 }
             }
         }

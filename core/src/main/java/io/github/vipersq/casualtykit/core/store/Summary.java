@@ -80,6 +80,13 @@ public final class Summary {
         this.state = state;
     }
 
+    /** The photos this card needs the files of, by hash; none for a withdrawn one. */
+    public Set<String> photos() {
+        Set<String> out = new HashSet<>();
+        if (casualty != null) for (Photo p : casualty.photos) out.add(p.sha);
+        return out;
+    }
+
     /** The summary of a card that merges. */
     public static Summary of(Card card) {
         int state = io.github.vipersq.casualtykit.core.crdt.Digest.state(card);

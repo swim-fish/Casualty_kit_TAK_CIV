@@ -1,5 +1,8 @@
 package io.github.vipersq.casualtykit.core;
 
+import java.util.HashSet;
+import java.util.Set;
+
 /**
  * What a card says about one photo: which file it is, not the image itself. Immutable, as the
  * record on the card is. The file is named by its hash, so {@link #sha} is only ever 64 hex digits:
@@ -37,6 +40,22 @@ public final class Photo {
         if (s == null || s.length() != 64) return false;
         for (int i = 0; i < 64; i++) { char c = s.charAt(i); if ((c < '0' || c > '9') && (c < 'a' || c > 'f')) return false; }
         return true;
+    }
+
+    /**
+     * Every hash named anywhere in {@code text}: for a card or draft this version cannot read, so
+     * that its photos are not taken for unused.
+     */
+    public static Set<String> shasIn(String text) {
+        Set<String> out = new HashSet<>();
+        int from = 0;
+        for (int i = 0; i <= text.length(); i++) {
+            char c = i < text.length() ? text.charAt(i) : ' ';
+            if (c >= '0' && c <= '9' || c >= 'a' && c <= 'f') continue;
+            if (i - from == 64) out.add(text.substring(from, i));
+            from = i + 1;
+        }
+        return out;
     }
 
     /** A caption as it is kept: one line, no control characters, trimmed, at most {@link #MAX_CAPTION} characters. */

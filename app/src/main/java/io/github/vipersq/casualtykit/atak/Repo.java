@@ -49,6 +49,7 @@ import io.github.vipersq.casualtykit.core.CasualtyStore;
 import io.github.vipersq.casualtykit.core.CotCodec;
 import io.github.vipersq.casualtykit.core.Nationalities;
 import io.github.vipersq.casualtykit.core.NineLine;
+import io.github.vipersq.casualtykit.core.Photo;
 import io.github.vipersq.casualtykit.core.SendLog;
 import io.github.vipersq.casualtykit.core.Vitals;
 import io.github.vipersq.casualtykit.core.VitalsAlerts;
@@ -159,6 +160,18 @@ class Repo implements CotServiceRemote.CotEventListener {
     private static final String DB_NAME = "cards.sqlite";
     /** Where the card files go once they are in the database: a backup, never loaded again. */
     private static final String MIGRATED = "migrated";
+    /** The photo files; what cards and drafts need of them is in {@link #photosHeld}. */
+    private AttachmentStore photos;
+    /**
+     * Whether every stored card and draft is known, so that a photo none of them names is not
+     * needed. False while they load, and for a run that could not open the database: photos are
+     * only added then, and the next start that reads it all deletes what is not needed.
+     */
+    private volatile boolean photosKnown;
+    /** The photos named by stored cards this version cannot read or shows as a newer version wrote them, by uid. */
+    private final Map<String, java.util.Set<String>> photosOfUnread = new java.util.concurrent.ConcurrentHashMap<>();
+    /** As {@link #photosOfUnread}, for stored drafts that cannot be read. */
+    private final Map<String, java.util.Set<String>> photosOfUnreadDrafts = new java.util.concurrent.ConcurrentHashMap<>();
     /** Set by the UI; called on the UI thread when a record arrives from the network. */
     Runnable onRemoteChange;
     /** Set by the plugin; called on the UI thread whenever the set of cards changes, e.g. to recolour the tool icon. */
@@ -236,6 +249,11 @@ class Repo implements CotServiceRemote.CotEventListener {
         markerExecutor = java.util.concurrent.Executors.newSingleThreadExecutor(r -> new Thread(r, "casualtykit-markers"));
         ioExecutor = java.util.concurrent.Executors.newSingleThreadExecutor(r -> new Thread(r, "casualtykit-io"));
         dir = FileSystemUtils.getItem("tools/casualtykit");
+        photos = new AttachmentStore(new File(dir, "attachments"), this::photosHeld);
+        photosKnown = false;
+        final long startedAt = System.currentTimeMillis();
+        final AttachmentStore files = photos;
+        onIo(() -> files.tidy(startedAt));
         synchronized (whileLoading) { loaded = false; whileLoading.clear(); markerEvents.clear(); }
         // Listen from the start, so nothing that arrives while the cards load is missed; what
         // arrives is held until they are loaded (see whenLoaded).
@@ -301,7 +319,9 @@ class Repo implements CotServiceRemote.CotEventListener {
                 rows.addAll(adoptLeftovers(db, rows));
                 moveToMigrated();
                 int n = loadRows(db, rows);
-                loadDrafts(db);
+                for (Map.Entry<String, String> e : db.eventsOfUnknownKinds().entrySet()) photosOfUnread.put(e.getKey(), Photo.shasIn(e.getValue()));
+                // Without every card and draft it is not known which photos are not needed.
+                if (loadDrafts(db)) { photosKnown = true; sweepPhotos(); }
                 compactLater();
                 return n;
             }
@@ -434,11 +454,16 @@ class Repo implements CotServiceRemote.CotEventListener {
                     // Kept as it is, never dropped or written over: logged and left out of the list.
                     Log.e(TAG, "stored card " + row.uid + " could not be read; it is kept but not listed");
                     unreadable.add(row.uid);
+                    if (event != null) photosOfUnread.put(row.uid, Photo.shasIn(event));
                     if (row.kind == CardStorage.Kind.CRDT) synchronized (this) { cards.known(row.uid); }
                     broken++;
                     continue;
                 }
                 remade.put(row.uid, sum.encode());
+            }
+            if (row.kind == CardStorage.Kind.NEWER) {
+                String event = row.event != null ? row.event : db.event(row.uid);
+                if (event != null) photosOfUnread.put(row.uid, Photo.shasIn(event));
             }
             take(row.uid, row.kind, sum);
         }
@@ -476,17 +501,24 @@ class Repo implements CotServiceRemote.CotEventListener {
             Summary again = Summary.fromEvent(kind, event);
             if (again != null) sum = again;
         }
-        summaries.put(uid, sum);
+        Summary was = summaries.put(uid, sum);
+        java.util.Set<String> lost = was == null ? new java.util.HashSet<>() : was.photos();
+        java.util.Set<String> named = kind == CardStorage.Kind.NEWER ? photosOfUnread.put(uid, Photo.shasIn(event)) : photosOfUnread.remove(uid);
+        if (named != null) lost.addAll(named);
+        lost.removeAll(sum.photos());
         synchronized (deleteLock) {
             pendingDeletes.remove(uid);
             SqliteCardStorage db = storage;
-            if (db == null) { write(new File(dir, safe(uid) + ".cot"), event); return; }
-            try {
+            if (db == null) write(new File(dir, safe(uid) + ".cot"), event);
+            else try {
                 db.put(new CardStorage.Row(uid, kind, event, System.currentTimeMillis(), sum.encode()));
             } catch (Exception e) {
                 Log.e(TAG, "could not save card " + uid, e);
+                // The card stored still names them.
+                lost.clear();
             }
         }
+        checkPhotos(lost);
     }
 
     /** Removes a card's stored event. */
@@ -509,14 +541,21 @@ class Repo implements CotServiceRemote.CotEventListener {
     /** Edits not saved yet, by card; see {@link Draft}. All of them are held: there are as many as cards left half edited. */
     private final Map<String, Draft> drafts = new java.util.concurrent.ConcurrentHashMap<>();
 
-    /** Takes up the stored drafts, and stores those kept while the database was not open yet. Loader thread. */
-    private void loadDrafts(SqliteCardStorage db) {
+    /**
+     * Takes up the stored drafts, and stores those kept while the database was not open yet. False
+     * when they could not be read. Loader thread.
+     */
+    private boolean loadDrafts(SqliteCardStorage db) {
         try {
-            List<Draft> stored = db.drafts();
-            for (Draft d : drafts.values()) db.putDraft(d);
+            Map<String, String> unread = new HashMap<>();
+            List<Draft> stored = db.drafts(unread);
+            for (Map.Entry<String, String> e : unread.entrySet()) photosOfUnreadDrafts.put(e.getKey(), Photo.shasIn(e.getValue()));
+            for (Draft d : drafts.values()) { db.putDraft(d); photosOfUnreadDrafts.remove(d.uid); }
             for (Draft d : stored) if (!drafts.containsKey(d.uid)) drafts.put(d.uid, d);
+            return true;
         } catch (Exception e) {
             Log.e(TAG, "could not read the drafts", e);
+            return false;
         }
     }
 
@@ -530,24 +569,112 @@ class Repo implements CotServiceRemote.CotEventListener {
 
     /** Keeps a draft on this device, replacing the card's earlier one. */
     void keepDraft(final Draft d) {
-        drafts.put(d.uid, d);
+        Draft was = drafts.put(d.uid, d);
         draftIo(db -> db.putDraft(d));
+        if (was != null) checkPhotosOf(java.util.Collections.singletonList(was));
+        java.util.Set<String> named = photosOfUnreadDrafts.remove(d.uid);
+        if (named != null) checkPhotos(named);
     }
 
     /** Removes the draft of a card; true when there was one. */
     boolean dropDraft(final String uid) {
-        if (drafts.remove(uid) == null) return false;
+        Draft was = drafts.remove(uid);
+        if (was == null) return false;
         draftIo(db -> db.removeDraft(uid));
+        checkPhotosOf(java.util.Collections.singletonList(was));
         return true;
     }
 
     /** Removes every draft and returns how many there were. Saved cards stay as they are. */
     int dropDrafts() {
         int n = drafts.size();
+        java.util.Set<String> lost = new java.util.HashSet<>();
+        for (java.util.Set<String> named : photosOfUnreadDrafts.values()) lost.addAll(named);
+        List<Draft> gone = drafts();
         drafts.clear();
         // Also those that could not be read.
+        photosOfUnreadDrafts.clear();
         draftIo(SqliteCardStorage::removeDrafts);
+        checkPhotos(lost);
+        checkPhotosOf(gone);
         return n;
+    }
+
+    // ------------------------------------------------------------------ photos
+
+    /**
+     * Makes a photo of the picture in {@code picture} for the open form of {@code card}. The form
+     * puts it on its casualty; the file stays until the form is done with ({@link #releasePhotos})
+     * and no card or draft names it. Slow: not on the UI thread.
+     */
+    Photo addPhoto(String card, File picture, long time) throws AttachmentStore.Refused { return photos.add(card, picture, time); }
+
+    /** The open form of {@code card} was saved, kept as a draft or given up. */
+    void releasePhotos(String card) { checkPhotos(photos.release(card)); }
+
+    /** Every photo a card or a draft on this device needs the file of. */
+    private java.util.Set<String> photosHeld() {
+        java.util.Set<String> out = new java.util.HashSet<>();
+        for (Summary s : summaries.values()) if (s.casualty != null && !s.casualty.photos.isEmpty()) out.addAll(s.photos());
+        for (Draft d : drafts.values()) out.addAll(d.photos());
+        for (java.util.Set<String> named : photosOfUnread.values()) out.addAll(named);
+        for (java.util.Set<String> named : photosOfUnreadDrafts.values()) out.addAll(named);
+        return out;
+    }
+
+    /**
+     * Deletes the files of these photos unless something still needs them, on the storage thread:
+     * asked there and then, so a card saved or received again meanwhile keeps its photos.
+     */
+    private void checkPhotos(java.util.Set<String> shas) {
+        if (shas.isEmpty()) return;
+        final List<String> check = new ArrayList<>(shas);
+        final AttachmentStore files = photos;
+        onIo(() -> deleteUnheld(files, check));
+    }
+
+    /** As {@link #checkPhotos}, for drafts that were removed or replaced; they are read on the storage thread too. */
+    private void checkPhotosOf(final List<Draft> gone) {
+        final AttachmentStore files = photos;
+        onIo(() -> {
+            java.util.Set<String> lost = new java.util.HashSet<>();
+            for (Draft d : gone) lost.addAll(d.photos());
+            deleteUnheld(files, lost);
+        });
+    }
+
+    private void deleteUnheld(AttachmentStore files, java.util.Collection<String> shas) {
+        if (shas.isEmpty() || !photosKnown) return;
+        int n = files.deleteUnheld(shas);
+        if (n > 0) Log.i(TAG, "deleted " + n + " photos no card or draft has any more");
+    }
+
+    private void sweepPhotos() {
+        final AttachmentStore files = photos;
+        onIo(() -> {
+            // Everything was removed meanwhile, which takes care of the photos too.
+            if (storage == null) return;
+            int n = files.sweep();
+            Log.i(TAG, "photos at start: " + files.stats() + (n > 0 ? ", deleted " + n + " not needed" : ""));
+        });
+    }
+
+    /** Debug: the photo files here; see {@link AttachmentStore#stats}. */
+    String photoStats() { return photos.stats(); }
+
+    boolean hasPhoto(String sha) { return photos.has(sha); }
+
+    /** Runs a change of stored files on the storage thread, in the order asked for; here when that is stopped. */
+    private void onIo(Runnable io) {
+        java.util.concurrent.ExecutorService ex = ioExecutor;
+        if (ex != null && !ex.isShutdown()) {
+            try { ex.execute(guarded(io)); return; } catch (java.util.concurrent.RejectedExecutionException ignored) { }
+        }
+        guarded(io).run();
+    }
+
+    private static Runnable guarded(Runnable io) {
+        return () -> { try { io.run(); } catch (Exception e) { Log.e(TAG, "a storage task failed", e); } };
     }
 
     /** The drafts of cards in an incident, or all of them when {@code incident} is null. */
@@ -566,16 +693,11 @@ class Repo implements CotServiceRemote.CotEventListener {
     private void draftIo(final DraftIo change) {
         final SqliteCardStorage db = storage;
         if (db == null) return;
-        Runnable io = () -> {
+        onIo(() -> {
             // Removed with everything else meanwhile: opening it again would bring the file back.
             if (storage != db) return;
             try { change.on(db); } catch (Exception e) { Log.e(TAG, "could not store a draft", e); }
-        };
-        java.util.concurrent.ExecutorService ex = ioExecutor;
-        if (ex != null && !ex.isShutdown()) {
-            try { ex.execute(io); return; } catch (java.util.concurrent.RejectedExecutionException ignored) { }
-        }
-        io.run();
+        });
     }
 
     /**
@@ -1263,7 +1385,8 @@ class Repo implements CotServiceRemote.CotEventListener {
         if (uids.isEmpty()) return;
         final List<String> toDelete = new ArrayList<>(uids);
         if (stored) synchronized (deleteLock) { pendingDeletes.addAll(toDelete); }
-        for (String uid : toDelete) forgetHere(uid, false);
+        final java.util.Set<String> lost = new java.util.HashSet<>();
+        for (String uid : toDelete) lost.addAll(forgetHere(uid, false));
         removeMarkers(toDelete);
         final SqliteCardStorage db = storage;
         Runnable io = () -> {
@@ -1292,11 +1415,9 @@ class Repo implements CotServiceRemote.CotEventListener {
                 if (!running.get() && db != null) db.close();
             }
         };
-        java.util.concurrent.ExecutorService ex = ioExecutor;
-        if (ex != null && !ex.isShutdown()) {
-            try { ex.execute(io); return; } catch (java.util.concurrent.RejectedExecutionException ignored) { }
-        }
-        io.run();
+        onIo(io);
+        // After the cards: stopped in between, a card must not come back without its photos.
+        checkPhotos(lost);
     }
 
     /** Wait before compacting so startup or an interactive burst is not stalled by SQLite maintenance. */
@@ -1330,7 +1451,7 @@ class Repo implements CotServiceRemote.CotEventListener {
 
     /**
      * Full removal (Settings, after two confirmations): every card on this device, withdrawn ones
-     * included, the send log, the card database and the files kept in {@link #MIGRATED}. Their
+     * included, the send log, the card database, the photos and the files kept in {@link #MIGRATED}. Their
      * markers leave the map, as for {@link #delete}. Nothing is sent. The rest of the run keeps
      * files; the next start makes a new database. {@code onDone}, if non-null, runs on the UI
      * thread once disk removal has finished, with the number of cards removed.
@@ -1352,6 +1473,10 @@ class Repo implements CotServiceRemote.CotEventListener {
         summaries.clear();
         unreadable.clear();
         drafts.clear();
+        photosOfUnread.clear();
+        photosOfUnreadDrafts.clear();
+        photos.releaseAll();
+        photosKnown = true;
         final SqliteCardStorage db = storage;
         storage = null;
         // Files from now on; every card left in memory is held there.
@@ -1394,7 +1519,7 @@ class Repo implements CotServiceRemote.CotEventListener {
     }
 
     /**
-     * Deletes the card database, {@link #MIGRATED}, the send log and {@code .cot} files in {@link #dir}.
+     * Deletes the card database, {@link #MIGRATED}, the send log, {@code .cot} files in {@link #dir} and the photos.
      * When {@code keepLive} is true, any {@code .cot} belonging to a card saved after the wipe began
      * (present in {@link #summaries}) is spared; during startup recovery, files newer than {@code wipeAt}
      * are spared.
@@ -1425,24 +1550,30 @@ class Repo implements CotServiceRemote.CotEventListener {
                 if (old != null) for (File f : old) IOProviderFactory.delete(f);
                 IOProviderFactory.delete(kept);
             }
+            photos.wipe(wipeAt, keepLive);
         } catch (Exception e) {
             Log.e(TAG, "could not remove all card data", e);
         }
     }
 
     private void forget(String uid) {
-        forgetHere(uid);
+        java.util.Set<String> lost = forgetHere(uid, true);
         unpersist(uid);
         saveSendLog();
+        checkPhotos(lost);
     }
 
-    /** {@link #forget} without the stored event and the send log write. */
-    private void forgetHere(String uid) { forgetHere(uid, true); }
-
-    /** {@code marker}: also take its marker off the map now; false when the caller does it for many at once. */
-    private void forgetHere(String uid, boolean marker) {
+    /**
+     * {@link #forget} without the stored event and the send log write. {@code marker}: also take its
+     * marker off the map now; false when the caller does it for many at once. Returns the photos it
+     * had, to be checked once the stored event is gone.
+     */
+    private java.util.Set<String> forgetHere(String uid, boolean marker) {
         synchronized (this) { cards.remove(uid); newer.remove(uid); receivedOld.remove(uid); }
-        summaries.remove(uid);
+        Summary was = summaries.remove(uid);
+        java.util.Set<String> lost = was == null ? new java.util.HashSet<>() : was.photos();
+        java.util.Set<String> named = photosOfUnread.remove(uid);
+        if (named != null) lost.addAll(named);
         dropDraft(uid);
         markerSeen.remove(uid);
         oldCopySeen.remove(uid);
@@ -1452,9 +1583,10 @@ class Repo implements CotServiceRemote.CotEventListener {
         Runnable pending;
         synchronized (pendingRemovals) { pending = pendingRemovals.remove(uid); }
         if (pending != null) MapView.getMapView().removeCallbacks(pending);
-        if (!marker) return;
+        if (!marker) return lost;
         MapItem mi = MapView.getMapView().getRootGroup().deepFindUID(uid);
         if (mi != null) mi.removeFromGroup();
+        return lost;
     }
 
     /** Markers taken off the map per pass of the UI thread; see {@link #removeMarkers}. */

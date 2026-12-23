@@ -39,6 +39,7 @@ import io.github.vipersq.casualtykit.core.BodyMap;
 import io.github.vipersq.casualtykit.core.Casualty;
 import io.github.vipersq.casualtykit.core.CotCodec;
 import io.github.vipersq.casualtykit.core.NineLine;
+import io.github.vipersq.casualtykit.core.Photo;
 import io.github.vipersq.casualtykit.core.Tccc;
 import io.github.vipersq.casualtykit.core.crdt.Card;
 import io.github.vipersq.casualtykit.core.crdt.CardBridge;
@@ -201,6 +202,58 @@ final class Live {
 
     /** The uid of the card on the form that is open, saved or not. */
     static String openUid() throws Exception { return (String) get(get(get(get(plugin(), "ui"), "editing"), "c"), "uid"); }
+
+    // ------------------------------------------------------------------ photos
+
+    /** A photo of the picture in {@code in}, for the open form of {@code uid}. */
+    static Photo addPhoto(String uid, java.io.File in) throws Exception {
+        Object p = call(repo(), "addPhoto", uid, in, System.currentTimeMillis());
+        return new Photo((Long) get(p, "time"), (String) get(p, "sha"), (Long) get(p, "size"), (Integer) get(p, "width"), (Integer) get(p, "height"), "");
+    }
+
+    static void releasePhotos(String uid) throws Exception { call(repo(), "releasePhotos", uid); }
+    static boolean hasPhoto(String sha) throws Exception { return (Boolean) call(repo(), "hasPhoto", sha); }
+
+    /** Whether the file is still there once everything asked of the storage thread is done. */
+    static boolean keepsPhoto(String sha) throws Exception {
+        ((java.util.concurrent.ExecutorService) get(repo(), "ioExecutor")).submit(() -> { }).get(20, java.util.concurrent.TimeUnit.SECONDS);
+        return hasPhoto(sha);
+    }
+
+    static void photosKnown(boolean yes) throws Exception {
+        Object repo = repo();
+        Field f = repo.getClass().getDeclaredField("photosKnown");
+        f.setAccessible(true);
+        f.set(repo, yes);
+    }
+
+    static void deleteIncident(final String incident) throws Exception {
+        final Object repo = repo();
+        InAtak.onUi(() -> call(repo, "deleteIncident", incident));
+    }
+
+    static void dropSummaries() throws Exception { call(repo(), "dropSummaries"); }
+
+    /** The draft as an object of the running plugin. */
+    private static Object theirs(Draft d) throws Exception {
+        return repo().getClass().getClassLoader().loadClass(Draft.class.getName())
+                .getConstructor(String.class, String.class, String.class, Map.class, boolean.class, long.class, long.class)
+                .newInstance(d.uid, d.base, d.form, d.picks, d.isNew, d.created, d.updated);
+    }
+
+    static void keepDraft(Draft d) throws Exception { call(repo(), "keepDraft", theirs(d)); }
+    static void dropDraft(String uid) throws Exception { call(repo(), "dropDraft", uid); }
+
+    /** Straight into the database, also what cannot be read. */
+    static void storeDraft(Draft d) throws Exception { call(get(repo(), "storage"), "putDraft", theirs(d)); }
+    static void removeStoredDraft(String uid) throws Exception { call(get(repo(), "storage"), "removeDraft", uid); }
+
+    /** Stops the plugin and starts it again, and waits for its cards. */
+    static void restart() throws Exception {
+        assertTrue(InAtak.onUi(() -> AtakPluginRegistry.get().unloadPlugin(InAtak.PLUGIN)));
+        assertTrue(InAtak.onUi(() -> AtakPluginRegistry.get().loadPlugin(InAtak.PLUGIN)));
+        InAtak.waitFor("the stored cards", 60, () -> (Boolean) call(repo(), "loaded"));
+    }
 
     // ------------------------------------------------------------------ other devices
 

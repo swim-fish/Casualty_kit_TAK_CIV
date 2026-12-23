@@ -36,14 +36,19 @@ import java.io.OutputStream;
 import java.security.MessageDigest;
 import java.util.Locale;
 
+import io.github.vipersq.casualtykit.core.Casualty;
+import io.github.vipersq.casualtykit.core.CotCodec;
+import io.github.vipersq.casualtykit.core.Photo;
 import io.github.vipersq.casualtykit.core.crdt.Card;
 import io.github.vipersq.casualtykit.core.crdt.CardCot;
 import io.github.vipersq.casualtykit.core.crdt.Digest;
 import io.github.vipersq.casualtykit.core.crdt.Entry;
+import io.github.vipersq.casualtykit.core.store.Draft;
 
 /**
- * Debug builds only, from {@code app/build-types/debug}: step 0 of {@code docs/plans/photo-attachments.md}. Nothing here ships as a
- * feature; it answers the questions the plan needs answered before step 1.
+ * Debug builds only, from {@code app/build-types/debug}: photos of {@code docs/plans/photo-attachments.md} from adb. The
+ * first ops are of step 0, which asked what ATAK does; the {@code att}, {@code atts} and
+ * {@code wipe} ones work the real photo store.
  *
  * <pre>
  * op attinject --es uid U [--es cap TEXT]   a card with an att record from a "0.8 device" arrives (AT1)
@@ -53,6 +58,11 @@ import io.github.vipersq.casualtykit.core.crdt.Entry;
  * op shrink    --es path FILE               1600 px, JPEG 80, no EXIF; logs size and time (AT10)
  * op mpsend    --es to CONTACT_UID [--es path FILE]   CreateTempManifest(name, false, true, action) (AT13)
  * op whoami                               this device's uid and callsign, and the contacts ATAK knows
+ * op att       --es uid U [--es path FILE] [--es cap TEXT] [--ez draft true] [--ez send true]
+ *                                        a photo on a card, of FILE or a made-up picture; kept in the card's draft or saved
+ * op attremove --es uid U --es sha S     takes a photo off a card, saved and not sent
+ * op atts                                 the photo files, and the photos of every card and draft
+ * op wipe      --es uid PREFIX           full removal, refused unless every card and draft here starts with PREFIX
  * </pre>
  *
  * Results go to logcat under tag {@value #TAG}. Files go to {@code atak/tools/casualtykit/probe/}.
@@ -150,6 +160,18 @@ final class AttachmentProbe implements DebugCommands.Extra {
                     Log.i(TAG, "contact uid=" + c.getUID() + " name=" + c.getName());
                 return true;
             }
+            case "att": att(uid, i); return true;
+            case "attremove": {
+                Casualty c = form(uid);
+                String sha = i.getStringExtra("sha");
+                boolean had = false;
+                for (java.util.Iterator<Photo> at = c.photos.iterator(); at.hasNext(); ) if (at.next().sha.equals(sha)) { at.remove(); had = true; }
+                repo.save(c, repo.snapshot(uid), false);
+                Log.i(TAG, "attremove " + uid + " removed=" + had);
+                return true;
+            }
+            case "atts": atts(); return true;
+            case "wipe": wipe(uid); return true;
             case "mpsend": mpSend(i.getStringExtra("to"), i.getStringExtra("path")); return true;
             default: return false;
         }
@@ -159,6 +181,54 @@ final class AttachmentProbe implements DebugCommands.Extra {
         File d = FileSystemUtils.getItem("tools/casualtykit/probe");
         if (!d.exists() && !d.mkdirs()) Log.w(TAG, "could not make " + d);
         return d;
+    }
+
+    private Casualty form(String uid) {
+        Casualty c = repo.store.get(uid);
+        if (c == null) throw new IllegalArgumentException("no card " + uid);
+        return CotCodec.casualtyFromCot(CotCodec.toCot(c, System.currentTimeMillis(), Repo.STALE_MS));
+    }
+
+    private void att(final String uid, final Intent i) throws Exception {
+        final String path = i.getStringExtra("path");
+        final long now = System.currentTimeMillis();
+        form(uid);
+        new Thread(() -> {
+            try {
+                final File in = path != null ? new File(path) : testJpeg();
+                final Photo p = repo.addPhoto(uid, in, now).withCaption(i.getStringExtra("cap"));
+                Log.i(TAG, "att " + uid + " made " + p.sha + " " + p.width + "x" + p.height + " " + p.size + " bytes in " + (System.currentTimeMillis() - now) + " ms");
+                MapView.getMapView().post(() -> {
+                    Draft had = repo.draft(uid);
+                    Casualty c = had == null ? form(uid) : had.casualty();
+                    c.photos.add(p);
+                    boolean draft = i.getBooleanExtra("draft", false);
+                    if (draft) repo.keepDraft(new Draft(uid, had == null ? CardCot.toCot(repo.snapshot(uid), 0L, 0L) : had.base, Draft.textOf(c),
+                            new java.util.HashMap<>(), false, now, now));
+                    else { repo.save(c, had == null ? repo.snapshot(uid) : had.baseCard(), i.getBooleanExtra("send", false)); repo.dropDraft(uid); }
+                    repo.releasePhotos(uid);
+                    Log.i(TAG, "att " + uid + (draft ? " kept in the draft" : " saved"));
+                });
+            } catch (Exception e) { Log.e(TAG, "att failed for " + uid, e); }
+        }, "casualtykit-photo").start();
+    }
+
+    private void atts() {
+        Log.i(TAG, "atts " + repo.photoStats());
+        for (Casualty c : repo.store.sorted()) for (Photo p : c.photos) Log.i(TAG, "atts card " + c.uid + " " + p.sha + " file=" + repo.hasPhoto(p.sha) + " cap=" + p.caption);
+        for (Draft d : repo.drafts()) for (Photo p : d.shown().photos)
+            Log.i(TAG, "atts draft " + d.uid + " " + p.sha + " file=" + repo.hasPhoto(p.sha) + " own=" + d.photos().contains(p.sha));
+    }
+
+    private void wipe(String prefix) throws Exception {
+        if (prefix == null || !prefix.startsWith("CASKIT-") || prefix.length() < 11) { Log.i(TAG, "wipe needs a test prefix"); return; }
+        java.util.List<String> uids = new java.util.ArrayList<>();
+        for (Casualty c : repo.store.sorted()) uids.add(c.uid);
+        for (Draft d : repo.drafts()) uids.add(d.uid);
+        // Withdrawn and unread ones too, which the list does not have.
+        for (String row : repo.storedHashes()) uids.add(row.substring(0, row.indexOf(' ')));
+        for (String uid : uids) if (!uid.startsWith(prefix)) { Log.i(TAG, "wipe refused: there is a card that is not of this test"); return; }
+        repo.removeEverything(n -> Log.i(TAG, "wipe done: " + n + " cards; " + repo.photoStats()));
     }
 
     // AT1: a card that carries att arrives through the normal receive path, as from a 0.8 device.

@@ -2,7 +2,8 @@
 
 Status: planned (2026-12-20; step 0 run on 0.7.3 on 2026-12-22, see Step 0
 results; rebased and checked against 0.7.6 on 2026-12-23; step 1 built on
-2026-12-23, see Step 1 results). Nothing shows on a screen yet. Target: 0.8, on branch `feature/attachments`
+2026-12-23, see Step 1 results; step 2 built on 2026-12-23, see Step 2
+results). Nothing shows on a screen yet. Target: 0.8, on branch `feature/attachments`
 from `main` (0.7.6, `fffce8e`, build 1020). The 0.7.x releases are not
 changed.
 
@@ -246,7 +247,10 @@ New in 0.7.4 to 0.7.6, and what it means for photos
 - The start sweep runs after the cards and drafts are loaded (`openAndLoad`,
   `loadDrafts`). For a card or draft that could not be read, and for a card in
   a newer format, it looks for the `sha` in the stored text, so their photos
-  are not taken for unused. It does not run when the database did not open.
+  are not taken for unused. It does not run when the database did not open;
+  no photo is deleted in such a run, as cards and drafts not seen may need it,
+  and the next start that reads the database deletes what is not needed. The
+  same goes for a card that could not be written.
 - Full removal deletes the photos inside `wipeStorageFiles`, by its rules:
   photos of cards saved after the wipe began stay, and on the next start only
   files older than the wipe go. A file that is already there and is added
@@ -264,9 +268,11 @@ New in 0.7.4 to 0.7.6, and what it means for photos
    request code of our own.
 2. Pick: `ACTION_GET_CONTENT` (or the Android 13 photo picker) for `image/*`;
    the stream is read through the returned `Uri`. No storage permission.
-3. Shrink: read the EXIF orientation, decode with `inSampleSize` to the
-   nearest power of two above 1600 px, scale to 1600 px on the long edge,
-   rotate the pixels, `Bitmap.compress(JPEG, 80)`. The output has no EXIF.
+3. Shrink: from Android 9 `ImageDecoder` decodes at the wanted size, at most
+   1600 px on the long edge, and upright, whatever the format (HEIC too).
+   Before, `BitmapFactory` with `inSampleSize`, turned as EXIF says. The result
+   is drawn anew on white and written with `Bitmap.compress(JPEG, 80)`, so it
+   has no EXIF or XMP, and no second image as in Ultra HDR.
    On a thread of its own (`casualtykit-photo`), one photo at a time, not on
    `ioExecutor`: shrinking took 0.14-0.18 s on the test phone and may take
    longer on older ones; it must not hold up card saves.
@@ -415,6 +421,33 @@ the next field added cannot be lost the way photos would have been.
   to a card, of the 65,536 an event may have.
 - Not run: anything on a device or emulator. An update from 0.7.6 with stored
   cards is checked in step 2.
+
+## Step 2 results (2026-12-23)
+
+New: `atak/AttachmentStore.java` (make small, write, delete); `Repo` says what
+cards, drafts and open forms need (`photosHeld`). Step 3 calls `addPhoto` off the UI
+thread, puts the photo on the form, and calls `releasePhotos` when the form is
+saved, kept or given up. The debug ops `att`, `attremove`, `atts` and `wipe`
+are in debug builds only. `wipe` refuses when any card or draft is not of the
+test.
+
+On emulator `supply-tablet`, ATAK 5.8.0.12:
+
+| # | Result | Seen |
+|---|---|---|
+| Update | pass | four cards stored by 0.7.6, one of them with an `att` it received: all summaries made again (131 ms), stored events the same by SHA-256, the photo record known |
+| AT3 | pass | all eight orientations upright, by `ImageDecoder` and by the way used before Android 9; place, make and time gone. Checked by reading the JPEG segments, not with exiftool |
+| AT15 | pass | full removal leaves no photo or folder; one stopped half way (made up: marker and older files put there with ATAK stopped) is finished at the next start, and a card saved after it began keeps its photo |
+| AT17 | pass | a draft's photo is there after a force-stop; discard and removal of the incident delete it unless a card names it; a draft that cannot be read keeps its photo. *Remove all drafts* was not run, as it takes every draft on the device |
+| AT14 | partly | one device, the other's edits given to ATAK as received events: removal and withdrawal delete the files. Three devices: with step 4 |
+
+All 92 instrumented tests pass, 19 of them new (`AttachmentStoreTest`,
+`AttachmentFlowTest`); so do the core tests (289), app unit tests, lint, both
+builds and the smoke test. Three faults put in on purpose were each caught by
+`AttachmentFlowTest`.
+
+Not run: the test phone, a real HEIC picture, an IO provider that encrypts,
+and a full disk.
 
 ## Open questions
 

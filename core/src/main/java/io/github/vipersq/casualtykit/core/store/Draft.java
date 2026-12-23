@@ -1,12 +1,16 @@
 package io.github.vipersq.casualtykit.core.store;
 
 import java.util.Collections;
+import java.util.HashSet;
 import java.util.Map;
+import java.util.Set;
 import java.util.TreeMap;
 
 import io.github.vipersq.casualtykit.core.Casualty;
 import io.github.vipersq.casualtykit.core.CotCodec;
+import io.github.vipersq.casualtykit.core.Photo;
 import io.github.vipersq.casualtykit.core.crdt.Card;
+import io.github.vipersq.casualtykit.core.crdt.CardBridge;
 import io.github.vipersq.casualtykit.core.crdt.CardCot;
 
 /**
@@ -26,6 +30,7 @@ public final class Draft {
     public final boolean isNew;
     public final long created, updated;
     private Casualty shown;
+    private Set<String> photos;
 
     public Draft(String uid, String base, String form, Map<String, String> picks, boolean isNew, long created, long updated) {
         this.uid = uid; this.base = base; this.form = form;
@@ -65,6 +70,23 @@ public final class Draft {
         Card c = CardCot.fromCot(base);
         if (c == null || !c.uid.equals(uid)) throw new IllegalStateException("the card of the draft of " + uid + " cannot be read");
         return c;
+    }
+
+    /**
+     * The photos only this draft needs the files of, by hash: those on its form that the card did
+     * not have when the edit started. The others belong to the card, and go when it loses them.
+     */
+    public synchronized Set<String> photos() {
+        if (photos != null) return photos;
+        // Asked at every change of a form, most of which have no photo: then nothing is read.
+        if (!form.contains("<att ")) return photos = Collections.emptySet();
+        Set<String> out = new HashSet<>();
+        for (Photo p : shown().photos) out.add(p.sha);
+        if (!out.isEmpty() && !isNew) {
+            // Without the card it is not known whose they are, so they are kept.
+            try { for (Photo p : CardBridge.project(baseCard()).photos) out.remove(p.sha); } catch (RuntimeException ignored) { }
+        }
+        return photos = Collections.unmodifiableSet(out);
     }
 
     /** Picks as text: every name and value with its length in front, so any text can be in them. */
