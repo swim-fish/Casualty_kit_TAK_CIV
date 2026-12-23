@@ -337,10 +337,11 @@ public final class Card {
         return false;
     }
 
-    private static boolean isCorrectable(Entry e) { return e.kind.equals(Entry.VITALS) || e.kind.equals(Entry.TX); }
+    private static boolean isCorrectable(Entry e) { return e.kind.equals(Entry.VITALS) || e.kind.equals(Entry.TX) || e.kind.equals(Entry.ATT); }
 
-    /** Records of one kind that have not been voided, oldest first. */
+    /** Records of one kind that have not been voided, oldest first. Of attachments, those shown: one for each file. */
     public List<Entry> live(String kind) {
+        if (kind.equals(Entry.ATT)) return shownAttachments();
         Map<String, List<String>> copies = copies();
         Set<String> voided = voided(copies);
         List<Entry> out = new ArrayList<>();
@@ -364,7 +365,7 @@ public final class Card {
             String root = original(e).id();
             Entry other = kept.get(root);
             if (other == null) { kept.put(root, e); continue; }
-            if (retimeVoidTimes == null) retimeVoidTimes = indexRetimeVoids();
+            if (retimeVoidTimes == null) retimeVoidTimes = indexCorrectionVoids();
             long we = writtenAt(e, retimeVoidTimes), wo = writtenAt(other, retimeVoidTimes);
             boolean eWins = we != wo ? we > wo : e.id().compareTo(other.id()) > 0;
             out.add(eWins ? other : e);
@@ -373,11 +374,78 @@ public final class Card {
         return out;
     }
 
-    /** Single-pass index of RETIME voids: (device, target) -> latest void time. */
-    private Map<String, Long> indexRetimeVoids() {
+    /**
+     * The attachments of this card that were not removed, with those a caption change replaced when
+     * {@code replaced}. Removing wins over a caption changed meanwhile on another device: an
+     * attachment is gone when it, or any it replaced, was removed. A corrected time outlives a
+     * removal instead, but a photo someone took off a card must not come back.
+     */
+    private List<Entry> attachments(boolean replaced) {
+        Set<String> recaptioned = new TreeSet<>(), removed = new TreeSet<>();
+        for (Entry e : entries.values())
+            if (Entry.VOID.equals(e.kind)) (Entry.CAPTION.equals(e.get("reason")) ? recaptioned : removed).add(e.get("target"));
+        List<Entry> out = new ArrayList<>();
+        for (Entry e : entries.values()) {
+            if (!e.kind.equals(Entry.ATT) || !replaced && recaptioned.contains(e.id())) continue;
+            if (!removed.contains(e.id()) && !correctsAny(e, removed)) out.add(e);
+        }
+        return out;
+    }
+
+    /** True when {@code e} replaced one of the records {@code ids}, directly or through others. */
+    private boolean correctsAny(Entry e, Set<String> ids) {
+        Set<String> walked = new TreeSet<>();
+        List<Entry> todo = new ArrayList<>(Collections.singletonList(e));
+        while (!todo.isEmpty()) {
+            Entry at = todo.remove(todo.size() - 1);
+            if (at == null || !walked.add(at.id())) continue;
+            for (String o : at.get(Entry.OVER).split(" ")) {
+                if (ids.contains(o)) return true;
+                if (!o.isEmpty()) todo.add(entries.get(o));
+            }
+        }
+        return false;
+    }
+
+    /** The attachments of one file that were not removed; those a caption change replaced too when {@code replaced}. */
+    List<Entry> attachmentsOf(String sha, boolean replaced) {
+        List<Entry> out = new ArrayList<>();
+        for (Entry e : attachments(replaced)) if (e.get("sha").equals(sha)) out.add(e);
+        return out;
+    }
+
+    /**
+     * One attachment for each file, oldest first. A file has two when two devices added it, or
+     * changed its caption without sight of each other. The one whose caption was written last is
+     * shown, the same on every device; one never given a caption gives way to one that was.
+     */
+    private List<Entry> shownAttachments() {
+        Map<String, Entry> of = new TreeMap<>();
+        Map<String, Long> voidTimes = indexCorrectionVoids();
+        for (Entry e : attachments(false)) {
+            // One without a hash names no file; it is kept apart rather than hiding another.
+            String file = e.get("sha").isEmpty() ? "?" + e.id() : e.get("sha");
+            Entry other = of.get(file);
+            if (other == null || captionedAfter(e, other, voidTimes)) of.put(file, e);
+        }
+        List<Entry> out = new ArrayList<>(of.values());
+        Collections.sort(out, BY_TIME);
+        return out;
+    }
+
+    private boolean captionedAfter(Entry a, Entry b, Map<String, Long> voidTimes) {
+        boolean ca = !a.get("cap").isEmpty() || !a.get(Entry.OVER).isEmpty(), cb = !b.get("cap").isEmpty() || !b.get(Entry.OVER).isEmpty();
+        if (ca != cb) return ca;
+        long wa = writtenAt(a, voidTimes), wb = writtenAt(b, voidTimes);
+        return wa != wb ? wa > wb : a.id().compareTo(b.id()) > 0;
+    }
+
+    /** Single-pass index of the voids that came with a correction: (device, target) -> latest void time. */
+    private Map<String, Long> indexCorrectionVoids() {
         Map<String, Long> map = new java.util.HashMap<>();
         for (Entry v : entries.values()) {
-            if (!Entry.VOID.equals(v.kind) || !Entry.RETIME.equals(v.get("reason")) || v.dot == null) continue;
+            if (!Entry.VOID.equals(v.kind) || v.dot == null) continue;
+            if (!Entry.RETIME.equals(v.get("reason")) && !Entry.CAPTION.equals(v.get("reason"))) continue;
             String k = v.dot.device + "\u0000" + v.get("target");
             Long prev = map.get(k);
             if (prev == null || v.time > prev) map.put(k, v.time);
@@ -398,7 +466,7 @@ public final class Card {
         return t == Long.MIN_VALUE ? correction.time : t;
     }
 
-    /** The record whose time {@code e} corrected; null when {@code e} is not a correction. */
+    /** The record whose time, or for an attachment whose caption, {@code e} changed; null when it changed none. */
     public Entry correctedFrom(Entry e) {
         if (!isCorrectable(e)) return null;
         for (String o : e.get(Entry.OVER).split(" ")) {
@@ -408,7 +476,7 @@ public final class Card {
         return null;
     }
 
-    /** The first record of a chain of time corrections: {@code e} itself when it corrects nothing. */
+    /** The first record of a chain of corrections: {@code e} itself when it corrects nothing. For an attachment, who added it. */
     public Entry original(Entry e) {
         Set<String> walked = new TreeSet<>();
         Entry at = e;

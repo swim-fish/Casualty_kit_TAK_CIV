@@ -97,7 +97,7 @@ order of elements or attributes: stock ATAK reorders attributes when it sends an
 | root | `v` schema, `uid` must equal the event uid, `rev0` see Revision below. A reader that finds a higher `v` must neither merge the card nor send it on |
 | `vv` / `d` | Version vector: device `id` has made `n` edits on this card, all of which this card has seen. `cs` is the callsign the device edits under, for display |
 | `f` | One value of field `n`, written as edit `d` (`device:counter`) at clock time `t`. Two `f` with the same `n` are values written without sight of each other. `over` lists `fobs` ids this value replaces |
-| any other element | A record. The element name is its kind: `vitals`, `tx`, `wound`, `burn`, `assess`, `void`, `handover`, `fobs`. `d` is its dot, `t` its time; a record without `d` is identified by a hash of its content |
+| any other element | A record. The element name is its kind: `vitals`, `tx`, `wound`, `burn`, `assess`, `void`, `handover`, `att`, `fobs`. `d` is its dot, `t` its time; a record without `d` is identified by a hash of its content |
 
 Fields: `pos` (`lat,lon[,hae]`), `roster`, `name`, `unit`, `allergies`, `blood`, `nat`
 (`NATIONALITY|country`), `ptype`, `toi`, `moi` (`A,B|other`), `notes`, `responder`, `incident`,
@@ -117,6 +117,14 @@ Records:
   the team was picked from the online contacts), and `over`, the ids of the handovers it replaces.
   Two not replaced by another were made at the same time; the next handover replaces both. Not part
   of `__casualtykit`.
+- `att` (plugin v0.8): a reference to a photo, never the image. `sha` is the SHA-256 of the file (64
+  lower-case hex digits), `size` its bytes, `mime` `image/jpeg`, `kind` `photo`, `w` and `h` its
+  pixels, `cap` an optional caption of one line and at most 80 characters, `t` when it was taken or
+  picked. A reader keeps an `att` of another `kind` or `mime`, or with a `sha` it cannot use, and
+  does not show it. Never changed once written. A new caption is a new `att` with the same `sha` and
+  `t` that names the old one in `over`, which is voided with `reason="caption"`. Removing a photo
+  voids every `att` of its `sha` on the card, also those a caption change replaced, with
+  `reason="removed"`. 0.7 keeps `att` and passes it on.
 - `fobs`: a field value taken over without a dot: `n` field, `v` value. Written when a card is taken
   over from a version without `__casualtykit_crdt`, and for a marker found away from the card's
   position.
@@ -148,6 +156,12 @@ What every device shows:
   wrote with it, else its own `t`; then the greater id) is shown, on every device; the
   other is not shown and makes no conflict. Decided 2026-12-19: corrections of one record at the
   same time are rare, and the original time stays visible on the record.
+- Photos: the `att` in force, oldest first. One is not in force when it, or any `att` it replaced
+  through `over`, was voided with a reason other than `caption`: removing a photo wins over a caption
+  changed meanwhile, or the photo would come back. Two in force with the same `sha` are shown once.
+  One whose caption was given or changed goes before one never given a caption; then the caption
+  written last counts, as for a corrected time (the latest `t` of the `void` with `reason="caption"`
+  the same device wrote with it, else its own `t`; then the greater id). It makes no conflict.
 
 Editing: an edit made from a screen replaces what that screen showed. A field write removes only the
 values the screen had; an assessment names in `over` only the assessments the screen had in force.

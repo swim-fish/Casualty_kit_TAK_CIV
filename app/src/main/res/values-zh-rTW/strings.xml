@@ -260,6 +260,7 @@
     <string name="sync_f_responder">首位救護者</string>
     <string name="sync_f_incident">事故</string>
     <string name="sync_f_wounds">傷勢</string>
+    <string name="sync_f_photos">照片</string>
     <string name="sync_f_pos">位置</string>
     <string name="voided_by">%1$s 作廢，%2$s</string>
     <string name="section_handover">交接</string>

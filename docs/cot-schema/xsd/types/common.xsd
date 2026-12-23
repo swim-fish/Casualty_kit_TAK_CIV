@@ -149,6 +149,18 @@
     </xs:restriction>
   </xs:simpleType>
 
+  <!-- Photos (plugin 0.8) -->
+
+  <xs:simpleType name="ck_sha256">
+    <xs:annotation><xs:documentation>SHA-256 of a file, 64 lower-case hex digits. Readers ignore a reference with anything else: the file is named by it.</xs:documentation></xs:annotation>
+    <xs:restriction base="xs:string"><xs:pattern value="[0-9a-f]{64}"/></xs:restriction>
+  </xs:simpleType>
+
+  <xs:simpleType name="ck_caption">
+    <xs:annotation><xs:documentation>One line, trimmed, at most 80 characters; left out when empty.</xs:documentation></xs:annotation>
+    <xs:restriction base="xs:string"><xs:minLength value="1"/><xs:maxLength value="80"/></xs:restriction>
+  </xs:simpleType>
+
   <!-- Merged card (schema v2) -->
 
   <xs:simpleType name="ck_device">

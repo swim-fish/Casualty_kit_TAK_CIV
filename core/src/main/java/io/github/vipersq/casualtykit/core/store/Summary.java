@@ -11,6 +11,7 @@ import java.util.Set;
 import io.github.vipersq.casualtykit.core.Casualty;
 import io.github.vipersq.casualtykit.core.Injury;
 import io.github.vipersq.casualtykit.core.Nationalities;
+import io.github.vipersq.casualtykit.core.Photo;
 import io.github.vipersq.casualtykit.core.Tccc;
 import io.github.vipersq.casualtykit.core.Treatment;
 import io.github.vipersq.casualtykit.core.Vitals;
@@ -25,11 +26,12 @@ import io.github.vipersq.casualtykit.core.crdt.Entry;
  * <p>
  * A summary is only ever made from a full card or casualty, by {@link #of(Card)} or
  * {@link #of(Casualty)}, and stored in the same write as its event. It is for listing, counting
- * and searching; a card that is opened, merged, edited or sent is decoded from its event.
+ * and searching; a card that is opened, merged, edited or sent is decoded from its event. The
+ * form of an opened card is a copy of the casualty here, so it has to hold all of it.
  */
 public final class Summary {
     /** Raised whenever the encoding or what a summary holds changes; older summaries are made again. */
-    public static final int VERSION = 3;
+    public static final int VERSION = 4;
 
     /** How every encoded summary of this {@link #VERSION} begins. */
     public static String prefix() { W w = new W(); w.s("S" + VERSION); return w.out.toString(); }
@@ -175,6 +177,8 @@ public final class Summary {
             }
             w.i(c.treatments.size());
             for (Treatment t : c.treatments) { w.l(t.time); w.e(t.group); w.s(t.code); w.s(t.detail); }
+            w.i(c.photos.size());
+            for (Photo p : c.photos) { w.l(p.time); w.s(p.sha); w.l(p.size); w.i(p.width); w.i(p.height); w.s(p.caption); }
             w.s(c.notes); w.s(c.firstResponder);
         }
         return w.out.toString();
@@ -233,6 +237,8 @@ public final class Summary {
                     t.time = r.l(); t.group = r.e(Tccc.March.class); t.code = r.s(); t.detail = r.s();
                     c.treatments.add(t);
                 }
+                int np = r.i();
+                for (int k = 0; k < np; k++) c.photos.add(new Photo(r.l(), r.s(), r.l(), r.i(), r.i(), r.s()));
                 c.notes = r.s(); c.firstResponder = r.s();
                 if (natMissing) Nationalities.applyMissing(c);
             }

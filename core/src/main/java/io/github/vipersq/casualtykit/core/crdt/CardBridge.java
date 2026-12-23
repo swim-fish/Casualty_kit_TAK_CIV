@@ -10,6 +10,7 @@ import io.github.vipersq.casualtykit.core.Burns;
 import io.github.vipersq.casualtykit.core.Casualty;
 import io.github.vipersq.casualtykit.core.Injury;
 import io.github.vipersq.casualtykit.core.Nationalities;
+import io.github.vipersq.casualtykit.core.Photo;
 import io.github.vipersq.casualtykit.core.Tccc;
 import io.github.vipersq.casualtykit.core.Treatment;
 import io.github.vipersq.casualtykit.core.Vitals;
@@ -111,10 +112,11 @@ public final class CardBridge {
             sb.append(f.getKey()).append('=').append(f.getValue().length()).append(':').append(f.getValue()).append('\n');
         sb.append(c.status).append('|').append(c.precedence).append('|').append(tbsa(c)).append('\n');
         for (Entry e : recordsOf(c)) sb.append(e.canonical()).append('\n');
+        for (Photo p : c.photos) sb.append(record(p).canonical()).append('\n');
         return sb.toString();
     }
 
-    /** The vitals, treatments, wounds and burns of a casualty as records without a dot. */
+    /** The vitals, treatments, wounds and burns of a casualty as records without a dot. Not the photos: see {@link #applyPhotos}. */
     static List<Entry> recordsOf(Casualty c) {
         List<Entry> out = new ArrayList<>();
         for (Vitals v : c.vitals) out.add(record(v));
@@ -131,6 +133,11 @@ public final class CardBridge {
 
     static Entry record(Treatment t) {
         return new Entry(null, Entry.TX, t.time, Card.attrs("group", t.group.name(), "code", t.code, "detail", t.detail));
+    }
+
+    static Entry record(Photo p) {
+        return new Entry(null, Entry.ATT, p.time, Card.attrs("sha", p.sha, "size", String.valueOf(p.size), "mime", Photo.JPEG, "kind", Photo.KIND,
+                "w", String.valueOf(p.width), "h", String.valueOf(p.height), "cap", p.caption.isEmpty() ? null : p.caption));
     }
 
     static Entry record(Injury i) {
@@ -202,6 +209,13 @@ public final class CardBridge {
     }
 
     /** A wound or a burn assessment as a screen lists it. */
+    /** The photo an attachment names; null for another kind of file, or when it names none that can be shown. */
+    public static Photo photoOf(Entry e) {
+        if (!Photo.KIND.equals(e.get("kind")) || !Photo.JPEG.equals(e.get("mime")) || !Photo.isSha(e.get("sha"))) return null;
+        return new Photo(e.time, e.get("sha"), lng(e.get("size")), (int) Math.min(Integer.MAX_VALUE, lng(e.get("w"))),
+                (int) Math.min(Integer.MAX_VALUE, lng(e.get("h"))), e.get("cap"));
+    }
+
     public static Injury injuryOf(Entry e) {
         if (!e.kind.equals(Entry.BURN)) return place(new Injury(e.get("loc"), e.get("kind")), e);
         Injury i = place(new Injury(e.get("loc"), Burns.TYPE), e);
@@ -239,6 +253,7 @@ public final class CardBridge {
 
         for (Entry e : card.live(Entry.VITALS)) c.vitals.add(vitalsOf(e));
         for (Entry e : card.live(Entry.TX)) c.treatments.add(treatmentOf(e));
+        for (Entry e : card.live(Entry.ATT)) { Photo p = photoOf(e); if (p != null) c.photos.add(p); }
         for (Entry e : card.live(Entry.WOUND)) c.injuries.add(injuryOf(e));
         for (List<Entry> region : card.burns().values()) c.injuries.add(injuryOf(Card.latest(region)));
         c.rev = (int) Math.min(Integer.MAX_VALUE, card.revision());
@@ -314,6 +329,7 @@ public final class CardBridge {
                 for (Entry live : card.live(e.kind)) if (key(live).equals(key(e))) card.voidEntry(device, now, live.id(), "removed");
             }
         }
+        applyPhotos(card, before, after, device, now);
         Map<String, String> fb = fieldsOf(before), fa = fieldsOf(after);
         // A new card says its nationality even when it is this device's default, which another
         // device need not share. On a card that exists, showing the default writes nothing.
@@ -334,6 +350,45 @@ public final class CardBridge {
         else if (picked(seen, picks, Card.WHAT_PRECEDENCE)) card.assess(device, now, Card.WHAT_PRECEDENCE, picks.get(Card.WHAT_PRECEDENCE), seen);
         if (!tbsa(after).equals(tbsa(before))) card.assess(device, now, Card.WHAT_TBSA, tbsa(after), seen);
         card.callsign(device, callsign);
+    }
+
+    /**
+     * The photos added, removed or given another caption between {@code before} and {@code after},
+     * told apart by their file. Attachments no screen shows, as of a later version, are not touched.
+     */
+    private static void applyPhotos(Card card, Casualty before, Casualty after, String device, long now) {
+        Map<String, Photo> was = bySha(before.photos), is = bySha(after.photos);
+        for (Photo p : is.values()) {
+            Photo old = was.get(p.sha);
+            if (old != null && old.caption.equals(p.caption)) continue;
+            List<Entry> on = card.attachmentsOf(p.sha, false);
+            if (on.isEmpty()) {
+                // Removed by someone meanwhile: a caption does not bring it back.
+                if (old == null) card.add(device, p.time, Entry.ATT, record(p).attrs);
+                continue;
+            }
+            // Added here and by someone else meanwhile: theirs stands, unless this one says more.
+            if (old == null && p.caption.isEmpty()) continue;
+            Entry shown = null;
+            for (Entry e : card.live(Entry.ATT)) if (e.get("sha").equals(p.sha)) shown = e;
+            if (shown == null || Photo.caption(shown.get("cap")).equals(p.caption)) continue;
+            java.util.Set<String> over = new java.util.TreeSet<>();
+            for (Entry e : on) { over.add(e.id()); card.voidEntry(device, now, e.id(), Entry.CAPTION); }
+            // Everything else the record says stays, also what only a later version knows.
+            Map<String, String> a = new LinkedHashMap<>(shown.attrs);
+            if (p.caption.isEmpty()) a.remove("cap"); else a.put("cap", p.caption);
+            a.put(Entry.OVER, Card.join(over));
+            card.add(device, shown.time, Entry.ATT, a);
+        }
+        // With those a caption change replaced: a caption changed elsewhere meanwhile may build on any of them.
+        for (Photo p : was.values()) if (!is.containsKey(p.sha))
+            for (Entry e : card.attachmentsOf(p.sha, true)) card.voidEntry(device, now, e.id(), Entry.REMOVED);
+    }
+
+    private static Map<String, Photo> bySha(List<Photo> photos) {
+        Map<String, Photo> m = new LinkedHashMap<>();
+        for (Photo p : photos) if (!m.containsKey(p.sha)) m.put(p.sha, p);
+        return m;
     }
 
     /** The user picked one of the values of an assessment the screen showed in conflict. */

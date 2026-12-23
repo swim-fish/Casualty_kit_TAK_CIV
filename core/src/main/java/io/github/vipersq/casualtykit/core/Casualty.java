@@ -53,6 +53,8 @@ public class Casualty {
     public double tbsaEstimate = -1;
     public List<Vitals> vitals = new ArrayList<>();
     public List<Treatment> treatments = new ArrayList<>();
+    /** Oldest first, each file once. Copied, stored and compared with the rest: see {@code CardBridge.applyEdit}. */
+    public List<Photo> photos = new ArrayList<>();
     public String notes = "";
     public String firstResponder = "";
 

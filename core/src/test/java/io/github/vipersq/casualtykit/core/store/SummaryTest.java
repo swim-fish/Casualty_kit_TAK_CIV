@@ -13,6 +13,7 @@ import org.junit.jupiter.api.Test;
 import io.github.vipersq.casualtykit.core.Burns;
 import io.github.vipersq.casualtykit.core.Casualty;
 import io.github.vipersq.casualtykit.core.Injury;
+import io.github.vipersq.casualtykit.core.Photo;
 import io.github.vipersq.casualtykit.core.Tccc;
 import io.github.vipersq.casualtykit.core.Treatment;
 import io.github.vipersq.casualtykit.core.Vitals;
@@ -43,6 +44,7 @@ class SummaryTest {
         c.vitals.add(v);
         c.vitals.add(new Vitals(T - 100_000).pulse(110));
         c.treatments.add(new Treatment(T - 240_000, Tccc.March.M, Treatment.TQ_EXTREMITY, "L leg"));
+        c.photos.add(new Photo(T - 200_000, "9f86d081884c7d659a2feaa0c55ad015a3bf4f1b2b0b822cd15d6c15b0f00a08", 284113, 1600, 1200, "L thigh; 1:2"));
         c.notes = "found prone; 1:2"; c.firstResponder = "MEDIC-1";
         return c;
     }
@@ -55,6 +57,17 @@ class SummaryTest {
         assertAllSet(c.injuries.get(1), new Injury(), null);
         assertAllSet(c.vitals.get(0), new Vitals(), null);
         assertAllSet(c.treatments.get(0), new Treatment(), null);
+    }
+
+    /**
+     * The form of an opened card is a copy made through this text, and a draft is kept as it: what
+     * the text leaves out, saving the form takes off the card.
+     */
+    @Test void theTextOfAFormHoldsEveryField() {
+        Casualty c = full();
+        Casualty back = io.github.vipersq.casualtykit.core.CotCodec.casualtyFromCot(io.github.vipersq.casualtykit.core.CotCodec.toCot(c, T, 0));
+        // The editor and the like are on it too, so nothing is set aside for the comparison.
+        assertEquals(Summary.of(c).encode(), Summary.of(back).encode());
     }
 
     @Test void casualtyRoundTrip() throws Exception {

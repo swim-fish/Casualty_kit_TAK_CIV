@@ -35,6 +35,7 @@ class CotSchemaTest {
     static final File DIR = new File("../docs/cot-schema");
     static final long T0 = 1797161304949L; // 2026-12-13T11:28:24.949Z
     static final long DAY = 86400000L;
+    static final String SHA = "9f86d081884c7d659a2feaa0c55ad015a3bf4f1b2b0b822cd15d6c15b0f00a08";
     static final String D1 = "a1b2c3d4e5", D2 = "0f9e8d7c6b";
 
     static Schema schema(String name) throws Exception {
@@ -103,6 +104,14 @@ class CotSchemaTest {
         k.callsign(D1, "MEDIC-1"); k.callsign(D2, "MEDIC-2");
         k.observeField(Card.POS, T0 + 950000, "25.0342000,121.5651000");
         k.set(D2, T0 + 960000, CardBridge.SEX, Casualty.FEMALE);
+        Card seen = k.copy();
+        Casualty form = CardBridge.project(seen);
+        form.photos.add(new Photo(T0 + 970000, SHA, 284113, 1600, 1200, "L thigh"));
+        CardBridge.applyEdit(k, seen, form, D1, "MEDIC-1", T0 + 970000);
+        seen = k.copy();
+        form = CardBridge.project(seen);
+        form.photos.set(0, form.photos.get(0).withCaption("L thigh, after TQ"));
+        CardBridge.applyEdit(k, seen, form, D2, "MEDIC-2", T0 + 980000);
         return k;
     }
 
@@ -111,6 +120,18 @@ class CotSchemaTest {
         String xml = CotCodec.toCot(legacyCard(), T0 + 600000, DAY);
         valid("Casualty Card", xml);
         example("casualty-card-v1.cot", xml);
+    }
+
+    /** A form with photos: kept on the device as this text, so no example of an event has it. */
+    @Test
+    void aFormWithPhotosMatchesTheSchema() throws Exception {
+        Casualty c = legacyCard();
+        c.photos.add(new Photo(T0 + 70000, SHA, 284113, 1600, 1200, "L thigh"));
+        c.photos.add(new Photo(T0 + 80000, SHA.replace('9', 'a'), 0, 0, 0, ""));
+        String xml = CotCodec.toCot(c, T0 + 600000, DAY);
+        assertTrue(xml.contains("<att "), xml);
+        valid("Casualty Card", xml);
+        assertThrows(org.xml.sax.SAXException.class, () -> valid("Casualty Card", xml.replace(SHA, "../" + SHA.substring(3))));
     }
 
     @Test

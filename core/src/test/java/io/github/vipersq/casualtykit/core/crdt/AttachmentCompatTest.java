@@ -8,8 +8,9 @@ import io.github.vipersq.casualtykit.core.Casualty;
 
 /**
  * Step 0, AT1 of {@code docs/plans/photo-attachments.md}: a card that carries an {@code att} record,
- * as 0.8 will write it, read by the 0.7.x code that does not know that kind. The 0.7.x readers must
- * keep it, merge it, count it in the digest and send it on, or 0.8 needs a schema bump.
+ * as 0.8 writes it, read by the codec, merge and digest. These are the same as in 0.7.x, where this
+ * test was first passed: 0.7.x must keep the record, merge it, count it in the digest and send it
+ * on, or 0.8 would need a schema bump. {@link AttachmentTest} has what only 0.8 does with it.
  */
 class AttachmentCompatTest {
     static final String A = CardTest.A, B = CardTest.B;
@@ -66,11 +67,6 @@ class AttachmentCompatTest {
         assertEquals("edited on a 0.7 device", CardBridge.project(card).notes);
         assertEquals(1, card.live("att").size(), "the edit leaves the record alone");
         assertTrue(CardCodec.encode(card).contains("sha='" + SHA + "'") || CardCodec.encode(card).contains("sha=\"" + SHA + "\""));
-    }
-
-    @Test void theRecordIsNotShownByTheProjection() {
-        assertEquals(CardBridge.project(CardTest.shared()).notes, CardBridge.project(withAttachment()).notes);
-        assertDoesNotThrow(() -> CardBridge.project(withAttachment()));
     }
 
     @Test void voidingItWithTheExistingVoidRecordHidesItEverywhere() {

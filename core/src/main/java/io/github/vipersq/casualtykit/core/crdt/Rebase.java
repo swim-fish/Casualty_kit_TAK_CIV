@@ -102,7 +102,7 @@ public final class Rebase {
             if (!onForm(what) && valuesOf(base, what).size() > 1 && valuesOf(fresh, what).size() > 1 && valuesOf(fresh, what).contains(p.getValue()))
                 kept.put(what, p.getValue());
         }
-        for (String kind : new String[] { Entry.VITALS, Entry.TX, Entry.WOUND, Entry.BURN })
+        for (String kind : new String[] { Entry.VITALS, Entry.TX, Entry.WOUND, Entry.BURN, Entry.ATT })
             if (!ids(base, kind).equals(ids(fresh, kind))) up.add(kind);
         List<Theirs> area = new ArrayList<>();
         if (mine.tbsaEstimate != was.tbsaEstimate) {

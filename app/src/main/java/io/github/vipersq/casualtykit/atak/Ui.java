@@ -2493,6 +2493,7 @@ class Ui {
             case Entry.TX: return s(R.string.timeline_tx);
             case Entry.WOUND: return s(R.string.sync_f_wounds);
             case Entry.BURN: return s(R.string.mode_burns);
+            case Entry.ATT: return s(R.string.sync_f_photos);
             default: return field;
         }
     }

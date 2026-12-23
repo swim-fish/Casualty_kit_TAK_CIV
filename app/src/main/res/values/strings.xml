@@ -266,6 +266,7 @@
     <string name="sync_f_responder">First responder</string>
     <string name="sync_f_incident">Incident</string>
     <string name="sync_f_wounds">Injuries</string>
+    <string name="sync_f_photos">Photos</string>
     <string name="sync_f_pos">Position</string>
     <string name="voided_by">Voided by %1$s, %2$s</string>
     <string name="section_handover">HANDOVER</string>

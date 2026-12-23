@@ -1,8 +1,8 @@
 # Photo attachments on casualty cards: requirements and plan
 
 Status: planned (2026-12-20; step 0 run on 0.7.3 on 2026-12-22, see Step 0
-results; rebased and checked against 0.7.6 on 2026-12-23). Only debug probes
-are built. Target: 0.8, on branch `feature/attachments`
+results; rebased and checked against 0.7.6 on 2026-12-23; step 1 built on
+2026-12-23, see Step 1 results). Nothing shows on a screen yet. Target: 0.8, on branch `feature/attachments`
 from `main` (0.7.6, `fffce8e`, build 1020). The 0.7.x releases are not
 changed.
 
@@ -138,8 +138,10 @@ New in 0.7.4 to 0.7.6, and what it means for photos
   incident, and *Remove all drafts*. A received withdrawal keeps the draft.
 - Without the database, drafts are in memory only. A draft or a card that
   cannot be read is left where it is and logged.
-- The list starts from summaries; a card is decoded only when it is needed, so
-  asking all cards "who names this photo" would decode every one of them.
+- The list starts from summaries (`Summary`), and the form of an opened card is
+  a copy of the casualty in its summary. So a summary without the photos would
+  void them on a save, as above. With them, "which cards name this photo" is
+  answered from the summaries in memory, without decoding a card.
 - The DD1380 images are recycled when their dialog closes, and
   `scripts/smoke_test.py` measures bitmap memory. App unit tests, instrumented
   tests that run inside ATAK and the smoke test are described in
@@ -170,6 +172,8 @@ New in 0.7.4 to 0.7.6, and what it means for photos
   `retime` (D9). The new record keeps the
   time of the photo, so the order of the photos does not change. The file is
   the same one and is not sent again.
+- When two devices add the same photo, one with a caption and one without, the
+  caption shows.
 - Two devices that change the same caption without sight of each other leave
   two live records. The caption written last shows, the same on every device;
   the card is not marked *TO CONFIRM*. "Written last" goes by the time of the
@@ -192,9 +196,11 @@ New in 0.7.4 to 0.7.6, and what it means for photos
 
 ### Photos in the form and in a draft
 
-- `Casualty` gets a list of photos. `CardBridge.project`, `recordsOf` and
-  `applyEdit`, `CotCodec` in both directions and the list of kinds in `Rebase`
-  must all know it, in one commit (step 1).
+- `Casualty` has a list of photos. `CardBridge.project`, `held` and
+  `applyEdit`, `CotCodec` and `Summary` in both directions and the list of
+  kinds in `Rebase` all know it, in one commit (step 1).
+- `Summary.VERSION` goes to 4, so the first start of 0.8 makes every summary
+  again from its event, once.
 - `CotCodec` writes them as `<att>` children of `__casualtykit`, with the
   attributes of the record. That text has not been sent since 0.7, so this
   changes nothing on the network. The time is kept, as it is part of what
@@ -228,11 +234,10 @@ New in 0.7.4 to 0.7.6, and what it means for photos
     or discarded. This one is in memory only.
 - Otherwise it is deleted: on `void`, on withdraw (local or received), on local
   delete, when a draft goes, and by a sweep at start.
-- Which cards name a photo is looked up in a new table `photos (uid, sha)` in
-  `cards.sqlite`, written in the transaction that writes the card (database
-  version 4). The upgrade fills it from the stored cards, as a 0.7.x device
-  may hold `att` records it received. Without the database the cards in
-  memory are read instead.
+- Which cards name a photo is looked up in the summaries, which are in memory
+  for every stored card, also when there is no database. No new table is
+  needed, and photos a 0.7.x device received records of are found after its
+  update, as the summaries are made again.
 - Deletions are queued on `ioExecutor` with the card deletes, and the check
   runs on that thread when the task runs, not when it is queued. So a card
   saved again before its delete runs keeps its photos, as it keeps the card,
@@ -333,7 +338,7 @@ One commit per step, after the user's review.
 |---|---|---|
 | 0 Check | Debug ops only, no shipped behaviour: AT1, AT2, AT13 and the size measurement (see Tests) | results recorded in this file |
 | 1 Core | `Entry.ATT`, `Card` add and live-attachments lookup, caption replace rule and removal over it; photos in `Casualty`, `CardBridge`, `CotCodec` and `Rebase` (see Photos in the form and in a draft); COT-SPEC, XSD (`__casualtykit_crdt`, `__casualtykit`) and example `.cot` | core tests pass, including the round trip of a card with `att` through the 0.7.x codec rules, and AT16 |
-| 2 Store | `AttachmentStore`: shrink, strip, hash, file layout; table `photos` and database version 4; holders and deletion rules on `ioExecutor`, drafts included; photos in the full-removal wipe; start sweep | debug op `att` adds a test photo to a card on the emulator; files appear and go as the rules say; instrumented tests for the upgrade from versions 2 and 3 and for AT17 |
+| 2 Store | `AttachmentStore`: shrink, strip, hash, file layout; holders and deletion rules on `ioExecutor`, drafts included; photos in the full-removal wipe; start sweep | debug op `att` adds a test photo to a card on the emulator; files appear and go as the rules say; instrumented tests for summaries made again after an update, and for AT17 |
 | 3 UI | Photos section, capture and pick, draft photos, full-screen view, remove, reminder (D5), strings en + zh-TW | used end to end on the test phone, in pane, full screen and split view; AT18; `scripts/smoke_test.py` passes with bitmap memory back to where it was after closing a card with ten photos |
 | 4 Send | Send photos, `ACTION_RECEIVED` handler, incoming folder | AT5 and AT6 pass on two emulators, mesh and TAK Server |
 | 5 Large data | 2,000 cards with photos on some; list and card stay responsive; digest unaffected | numbers recorded here |
@@ -393,6 +398,23 @@ TAK Server was in the path.
 
 Not run: plain multicast mesh between two devices on one network, a transfer
 from the emulator to the phone, and anything through a TAK Server (AT6).
+
+## Step 1 results (2026-12-23)
+
+Core only, plus one label (*Photos*) for the line that names what others
+changed. New: `core/Photo.java`, `AttachmentTest` (AT16) and a check in
+`SummaryTest` that the text of a form holds every field of a casualty, so that
+the next field added cannot be lost the way photos would have been.
+
+- Core tests 286 of 286, app unit tests, lint and both builds pass.
+- 14 faults put in on purpose, one at a time, were each caught by a photo
+  test: photos left out of the text, the summary, the comparison or the list
+  of changes; a caption outliving a removal; any text taken for a hash; and so
+  on.
+- Ten photos with captions of 80 Chinese characters add less than 6,000 bytes
+  to a card, of the 65,536 an event may have.
+- Not run: anything on a device or emulator. An update from 0.7.6 with stored
+  cards is checked in step 2.
 
 ## Open questions
 

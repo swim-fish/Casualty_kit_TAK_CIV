@@ -27,7 +27,9 @@ import org.xml.sax.InputSource;
  *
  * A casualty is a spot marker (b-m-p-s-m) so every TAK client shows it. Up to 0.6.1 the full card
  * was a {@code __casualtykit} detail; from 0.7 the card is {@code __casualtykit_crdt} (see
- * {@code crdt.CardCot}) and this encoding is kept for cards an earlier version stored on a device. A 9-line is the stock CASEVAC type
+ * {@code crdt.CardCot}) and this encoding is kept for cards an earlier version stored on a device,
+ * and to copy and keep what a form holds: everything a form can hold has to be written here, or
+ * saving the form would remove it from the card. A 9-line is the stock CASEVAC type
  * (b-r-f-h-c) with the standard {@code _medevac_} detail, so stock ATAK/WinTAK open it in their own
  * 9-line tool, plus a small {@code __casualtykit9} detail carrying what the stock schema cannot.
  */
@@ -108,6 +110,13 @@ public final class CotCodec {
                 e.setAttribute("time", String.valueOf(t.time)); e.setAttribute("group", t.group.name());
                 e.setAttribute("code", t.code); e.setAttribute("detail", t.detail);
             }
+            for (Photo o : c.photos) {
+                Element e = child(d, k, "att");
+                e.setAttribute("time", String.valueOf(o.time)); e.setAttribute("sha", o.sha);
+                e.setAttribute("size", String.valueOf(o.size));
+                e.setAttribute("w", String.valueOf(o.width)); e.setAttribute("h", String.valueOf(o.height));
+                if (!o.caption.isEmpty()) e.setAttribute("cap", o.caption);
+            }
             if (!c.notes.isEmpty()) child(d, k, "notes").setTextContent(c.notes);
             return write(d);
         } catch (Exception e) {
@@ -185,6 +194,12 @@ public final class CotCodec {
                 Element e = (Element) ts.item(i);
                 c.treatments.add(new Treatment(lng(e, "time", 0), en(Tccc.March.class, e.getAttribute("group"), Tccc.March.OTHER),
                         e.getAttribute("code"), e.getAttribute("detail")));
+            }
+            NodeList ps = k.getElementsByTagName("att");
+            for (int i = 0; i < ps.getLength(); i++) {
+                Element e = (Element) ps.item(i);
+                if (Photo.isSha(e.getAttribute("sha"))) c.photos.add(new Photo(lng(e, "time", 0), e.getAttribute("sha"), lng(e, "size", 0),
+                        (int) lng(e, "w", 0), (int) lng(e, "h", 0), e.getAttribute("cap")));
             }
             Element notes = first(k, "notes");
             if (notes != null) c.notes = notes.getTextContent();

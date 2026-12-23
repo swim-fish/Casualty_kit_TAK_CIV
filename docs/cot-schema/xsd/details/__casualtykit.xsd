@@ -19,6 +19,9 @@
         </xs:element>
         <xs:element name="vitals" type="ck1_vitals"/>
         <xs:element name="tx" type="ck1_tx"/>
+        <xs:element name="att" type="ck1_att">
+          <xs:annotation><xs:documentation>From 0.8, only in the text of a form or a draft on the device. Never sent.</xs:documentation></xs:annotation>
+        </xs:element>
         <xs:element name="notes" type="xs:string">
           <xs:annotation><xs:documentation>Free text, left out when empty.</xs:documentation></xs:annotation>
         </xs:element>
@@ -109,6 +112,16 @@
     <xs:attribute name="src" type="xs:string">
       <xs:annotation><xs:documentation>Where the values came from. "manual" when entered by hand.</xs:documentation></xs:annotation>
     </xs:attribute>
+  </xs:complexType>
+
+  <xs:complexType name="ck1_att">
+    <xs:annotation><xs:documentation>A photo on a form, as ck2_att.</xs:documentation></xs:annotation>
+    <xs:attribute name="time" type="ck_epochMillis" use="required"/>
+    <xs:attribute name="sha" type="ck_sha256" use="required"/>
+    <xs:attribute name="size" type="xs:nonNegativeInteger" use="required"/>
+    <xs:attribute name="w" type="xs:nonNegativeInteger" use="required"/>
+    <xs:attribute name="h" type="xs:nonNegativeInteger" use="required"/>
+    <xs:attribute name="cap" type="ck_caption"/>
   </xs:complexType>
 
   <xs:complexType name="ck1_tx">

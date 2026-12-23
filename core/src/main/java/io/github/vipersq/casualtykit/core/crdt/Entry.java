@@ -18,6 +18,8 @@ import java.util.TreeMap;
 public final class Entry {
     public static final String VITALS = "vitals", TX = "tx", WOUND = "wound", BURN = "burn", NOTE = "note",
             ASSESS = "assess", VOID = "void", HANDOVER = "handover";
+    /** A reference to a photo, by the hash of its file; the image is never on the card. */
+    public static final String ATT = "att";
     /** A field value seen on a card from a version without dots. Attributes n (field) and v (value). */
     public static final String FIELD_SEEN = "fobs";
     /** Attribute listing the dots, separated by spaces, of the records this one replaces. */
@@ -29,6 +31,10 @@ public final class Entry {
      * record with the corrected time names the withdrawn one in {@link #OVER}.
      */
     public static final String RETIME = "retime";
+    /** Reason of the void that withdraws an attachment whose caption was changed; as {@link #RETIME}. */
+    public static final String CAPTION = "caption";
+    /** Reason of the void of a record the user removed. */
+    public static final String REMOVED = "removed";
 
     /** Null for an observation from a device without the plugin. */
     public final Dot dot;

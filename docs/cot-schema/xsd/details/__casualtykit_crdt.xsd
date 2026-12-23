@@ -11,7 +11,7 @@
   - the format of f/@v depends on f/@n;
   - __casualtykit/@rev = rev0 + the sum of vv/d/@n.
 
-  The record kinds below are the ones plugin 0.7 writes; the list is closed so that a misspelt
+  The record kinds below are the ones plugin 0.8 writes (0.7: all but att); the list is closed so that a misspelt
   kind fails validation. A reader must still keep a record of a kind it does not know and pass it
   on when merging: the plugin decodes any other child element as a record. Entry.NOTE ("note")
   is reserved in the code but never written; notes are the field f n="notes".
@@ -32,6 +32,7 @@
         <xs:element name="void" type="ck2_void"/>
         <xs:element name="handover" type="ck2_handover"/>
         <xs:element name="fobs" type="ck2_fieldSeen"/>
+        <xs:element name="att" type="ck2_att"/>
       </xs:choice>
       <xs:attribute name="v" type="ck_schemaVersion" use="required" fixed="2">
         <xs:annotation><xs:documentation>A reader that finds a higher v must neither merge the card nor send it on: it would drop what it does not know.</xs:documentation></xs:annotation>
@@ -189,7 +190,7 @@ sex        M, F or empty (not known)</xs:documentation></xs:annotation>
       </xs:simpleType>
     </xs:attribute>
     <xs:attribute name="reason" type="xs:string" use="required">
-      <xs:annotation><xs:documentation>"removed" for a deleted record, "retime" for a vitals or treatment record whose time was corrected (the corrected record names it in over), "withdrawn" for the whole card.</xs:documentation></xs:annotation>
+      <xs:annotation><xs:documentation>"removed" for a deleted record, "retime" for a vitals or treatment record whose time was corrected (the corrected record names it in over), "caption" for an att whose caption was changed (the new att names it in over), "withdrawn" for the whole card.</xs:documentation></xs:annotation>
     </xs:attribute>
   </xs:complexType>
 
@@ -207,6 +208,27 @@ sex        M, F or empty (not known)</xs:documentation></xs:annotation>
     </xs:attribute>
     <xs:attribute name="over" type="ck_recordIdList">
       <xs:annotation><xs:documentation>Ids of the handovers it replaces.</xs:documentation></xs:annotation>
+    </xs:attribute>
+  </xs:complexType>
+
+  <xs:complexType name="ck2_att">
+    <xs:annotation><xs:documentation>A reference to a photo; the image itself is never in the event. From 0.8; 0.7 keeps it and passes it on. Never changed once written: a new caption is a new att with the same sha that names the old one in over, and removing a photo voids every att with its sha. An att is not shown when it, or any it replaced through over, was voided as "removed". Two in force with one sha are shown once: the one whose caption was written last.</xs:documentation></xs:annotation>
+    <xs:attributeGroup ref="ck2_record"/>
+    <xs:attribute name="sha" type="ck_sha256" use="required"/>
+    <xs:attribute name="size" type="xs:nonNegativeInteger" use="required">
+      <xs:annotation><xs:documentation>Bytes.</xs:documentation></xs:annotation>
+    </xs:attribute>
+    <xs:attribute name="mime" type="xs:string" use="required" fixed="image/jpeg"/>
+    <xs:attribute name="kind" type="xs:string" use="required" fixed="photo">
+      <xs:annotation><xs:documentation>video, audio and file are reserved. A reader keeps a kind it does not know and does not show it.</xs:documentation></xs:annotation>
+    </xs:attribute>
+    <xs:attribute name="w" type="xs:nonNegativeInteger" use="required">
+      <xs:annotation><xs:documentation>Width in pixels; h is the height.</xs:documentation></xs:annotation>
+    </xs:attribute>
+    <xs:attribute name="h" type="xs:nonNegativeInteger" use="required"/>
+    <xs:attribute name="cap" type="ck_caption"/>
+    <xs:attribute name="over" type="ck_recordIdList">
+      <xs:annotation><xs:documentation>Ids of the att whose caption this one changes.</xs:documentation></xs:annotation>
     </xs:attribute>
   </xs:complexType>
 
