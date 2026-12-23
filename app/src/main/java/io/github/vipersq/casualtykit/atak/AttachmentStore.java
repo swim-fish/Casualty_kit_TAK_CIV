@@ -76,6 +76,16 @@ final class AttachmentStore {
 
     boolean has(String sha) { return IOProviderFactory.exists(file(sha)); }
 
+    /** The JPEG of a photo that is here. */
+    byte[] read(String sha) throws IOException {
+        try (java.io.InputStream is = IOProviderFactory.getInputStream(file(sha))) {
+            ByteArrayOutputStream out = new ByteArrayOutputStream(512 * 1024);
+            byte[] buf = new byte[64 * 1024];
+            for (int n; (n = is.read(buf)) > 0; ) out.write(buf, 0, n);
+            return out.toByteArray();
+        }
+    }
+
     /** A name in {@code tmp/} for a picture on its way in. The caller deletes the file. */
     File newTemp() throws IOException {
         make();

@@ -806,4 +806,41 @@
     <string-array name="catch_up_entries"><item>Fast (every 5 min)</item><item>Default (every 15 min)</item><item>Slow (every 60 min)</item><item>Off (only when the link comes back)</item></string-array>
     <string-array name="catch_up_values" translatable="false"><item>5</item><item>15</item><item>60</item><item>off</item></string-array>
     <string-array name="dd1380_lang_values" translatable="false"><item>en</item><item>zh-TW</item></string-array>
+    <string name="section_photos">PHOTOS</string>
+    <string name="photo_take">Take photo</string>
+    <string name="photo_pick">Choose photo</string>
+    <string name="photo_none">No photos</string>
+    <string name="photo_count">%1$d of %2$d photos</string>
+    <string name="photo_full">The card is full: remove one to add another.</string>
+    <string name="photo_making">Making the photo…</string>
+    <string name="photo_unsaved">NOT SAVED</string>
+    <string name="photo_unsaved_note">Not saved yet</string>
+    <string name="photo_stay">Sending the card tells others which photos it has. The images stay on this device.</string>
+    <string name="photo_not_here">Not on this device</string>
+    <string name="photo_one">Photo: %1$s</string>
+    <string name="photo_close">‹  Back to the card</string>
+    <string name="photo_caption_edit">Edit caption</string>
+    <string name="photo_caption_hint">Caption, at most 80 characters</string>
+    <string name="photo_remove">Remove photo</string>
+    <string name="photo_remove_title">Remove this photo?</string>
+    <string name="photo_remove_message">It leaves the card when the card is saved. Until then, Discard edits brings back a photo that was saved.</string>
+    <string name="photo_in_draft">Photo kept in the draft: %1$s</string>
+    <string name="photo_no_card">Photo not kept: its card is no longer here or cannot be edited.</string>
+    <string name="photo_twice">This photo is already on the card.</string>
+    <string name="photo_cancelled">No photo was added.</string>
+    <string name="photo_no_permission">ATAK may not use the camera. Allow it in Android Settings, Apps, ATAK, Permissions.</string>
+    <string name="photo_no_camera">No camera app was found.</string>
+    <string name="photo_no_picker">No app to choose a picture with was found.</string>
+    <string name="photo_unreadable">The picture could not be read. No photo was added.</string>
+    <string name="photo_no_space">Not enough free space for a photo. No photo was added.</string>
+    <string name="photo_failed">The photo could not be stored. No photo was added.</string>
+    <string name="photo_reminder">Photo reminder</string>
+    <string name="photo_reminder_text">Leave out faces, name tapes and tattoos unless they are needed for care. The photo is made smaller, and its location and camera details are removed.\n\nThis can be turned off in Settings.</string>
+    <string name="photo_reminder_note">A reminder to leave out faces, name tapes and tattoos. Turned on again, it is shown before the next photo.</string>
+    <string-array name="photo_reminder_entries"><item>Before the first photo on this device</item><item>Off</item></string-array>
+    <string-array name="photo_reminder_values" translatable="false"><item>first</item><item>off</item></string-array>
+    <plurals name="photos_go_too">
+        <item quantity="one">%1$d photo that is not saved is deleted too.</item>
+        <item quantity="other">%1$d photos that are not saved are deleted too.</item>
+    </plurals>
 </resources>

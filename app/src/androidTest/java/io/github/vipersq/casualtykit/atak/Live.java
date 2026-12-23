@@ -220,6 +220,62 @@ final class Live {
         return hasPhoto(sha);
     }
 
+    /** While it is set, no camera or picker opens: ATAK waits for {@link #cameraGives} or {@link #pickerGives}. */
+    static List<android.app.Instrumentation.ActivityMonitor> noCamera() throws Exception {
+        List<android.app.Instrumentation.ActivityMonitor> out = new ArrayList<>();
+        android.content.IntentFilter pick = new android.content.IntentFilter(Intent.ACTION_GET_CONTENT, "image/*");
+        pick.addCategory(Intent.CATEGORY_OPENABLE);
+        for (android.content.IntentFilter f : new android.content.IntentFilter[] { new android.content.IntentFilter(android.provider.MediaStore.ACTION_IMAGE_CAPTURE), pick })
+            out.add(InAtak.instrumentation().addMonitor(f, null, true));
+        return out;
+    }
+
+    private static Object taker() throws Exception { return get(get(plugin(), "ui"), "taker"); }
+    static boolean asked() throws Exception { return get(taker(), "pending") != null; }
+    static int askedCode() throws Exception { return (Integer) get(get(taker(), "pending"), "code"); }
+
+    /** The camera wrote {@code picture} where it was asked to; null when the user went back without one. */
+    static void cameraGives(byte[] picture) throws Exception {
+        InAtak.waitFor("the camera was asked for", 10, Live::asked);
+        Object job = get(taker(), "pending");
+        if (picture != null) try (java.io.OutputStream os = new java.io.FileOutputStream((java.io.File) get(job, "in"))) { os.write(picture); }
+        finished((Integer) get(job, "code"), picture != null, null);
+    }
+
+    static void pickerGives(java.io.File picture) throws Exception {
+        InAtak.waitFor("the picker was asked for", 10, Live::asked);
+        finished(askedCode(), true, new Intent().setData(android.net.Uri.fromFile(picture)));
+    }
+
+    /** As ATAK tells its tools that an app they started is done. */
+    static void finished(int code, boolean ok, Intent data) {
+        AtakBroadcast.getInstance().sendBroadcast(new Intent(com.atakmap.app.ATAKActivity.ACTIVITY_FINISHED)
+                .putExtra("requestCode", code).putExtra("resultCode", ok ? android.app.Activity.RESULT_OK : android.app.Activity.RESULT_CANCELED).putExtra("data", data));
+    }
+
+    /** How many images of photos the pane holds. */
+    static int photoImages() throws Exception {
+        Object photos = get(get(plugin(), "ui"), "photos");
+        return photos == null ? 0 : ((Map<?, ?>) get(get(photos, "tiles"), "images")).size() + ((Map<?, ?>) get(get(photos, "large"), "images")).size();
+    }
+
+    /** The reminder before the first photo: whether it was shown, and its setting. */
+    static void reminder(boolean on, boolean seen) {
+        android.content.SharedPreferences p = android.preference.PreferenceManager.getDefaultSharedPreferences(MapView.getMapView().getContext());
+        p.edit().putString("casualtykit.photo_reminder", on ? "first" : "off").commit();
+        // The plugin follows a change of the setting by forgetting that it was seen.
+        InAtak.instrumentation().waitForIdleSync();
+        p.edit().putBoolean("casualtykit_device.photo_reminder_seen", seen).commit();
+    }
+
+    /** A time as the pane writes it. */
+    static String shownTime(final long t) throws Exception { return (String) call(get(plugin(), "ui"), "shownTime", t); }
+
+    static boolean canPress(int id) throws Exception {
+        final String[] t = InAtak.texts(id);
+        return InAtak.onUi(() -> { TextView v = find(Button.class, is(t)); return v != null && v.isEnabled(); });
+    }
+
     static void photosKnown(boolean yes) throws Exception {
         Object repo = repo();
         Field f = repo.getClass().getDeclaredField("photosKnown");
@@ -641,25 +697,30 @@ final class Live {
     /** Toasts are drawn by the system, so they are heard as an accessibility service hears them. */
     private static final List<String> SAID = Collections.synchronizedList(new ArrayList<String>());
 
+    /** When a toast was last heard, or waited for (uptime). */
+    private static volatile long heardAt;
+
     private static void listen() {
         SAID.clear();
         InAtak.instrumentation().getUiAutomation().setOnAccessibilityEventListener(e -> {
             if (e.getEventType() == AccessibilityEvent.TYPE_NOTIFICATION_STATE_CHANGED)
-                for (CharSequence t : e.getText()) SAID.add(String.valueOf(t));
+                for (CharSequence t : e.getText()) { SAID.add(String.valueOf(t)); heardAt = android.os.SystemClock.uptimeMillis(); }
         });
     }
 
-    /** Waits for a toast with one of these texts; several wait for each other, so this can take a while. */
+    /**
+     * Waits for a toast with one of these texts. Android shows one at a time, 3.5 s each, and those of
+     * the tests before may still be waiting: given up when none was heard for 25 s, or after 90 s.
+     */
     static void said(final String... texts) throws Exception {
-        try {
-            InAtak.waitFor("the message: " + texts[0], 25, () -> {
-                for (String s : new ArrayList<>(SAID)) for (String t : texts) if (s.contains(t)) return true;
-                return false;
-            });
-        } catch (AssertionError e) {
-            throw new AssertionError(e.getMessage() + "; heard " + SAID, e);
+        final long start = heardAt = android.os.SystemClock.uptimeMillis();
+        while (true) {
+            for (String s : new ArrayList<>(SAID)) for (String t : texts) if (s.contains(t)) { SAID.clear(); return; }
+            long now = android.os.SystemClock.uptimeMillis();
+            if (now - heardAt > 25_000 || now - start > 90_000)
+                throw new AssertionError("no message \"" + texts[0] + "\" in " + (now - start) / 1000 + " s; heard " + SAID);
+            Thread.sleep(100);
         }
-        SAID.clear();
     }
 
     static void said(int id) throws Exception { said(InAtak.texts(id)); }

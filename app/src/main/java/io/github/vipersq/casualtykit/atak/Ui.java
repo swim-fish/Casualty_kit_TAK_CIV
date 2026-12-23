@@ -54,6 +54,7 @@ import io.github.vipersq.casualtykit.core.Dd1380Text;
 import io.github.vipersq.casualtykit.core.Injury;
 import io.github.vipersq.casualtykit.core.Nationalities;
 import io.github.vipersq.casualtykit.core.NineLine;
+import io.github.vipersq.casualtykit.core.Photo;
 import io.github.vipersq.casualtykit.core.SettingsFile;
 import io.github.vipersq.casualtykit.core.crdt.Digest;
 import io.github.vipersq.casualtykit.core.Readout;
@@ -126,6 +127,9 @@ class Ui {
     private String detailUid;
     /** The open card's edits; null when no card is open or it cannot change. */
     private Editing editing;
+    /** The photos of the card on screen, which may be read-only; null when no card is open. */
+    private Photos photos;
+    private final PhotoTaker taker;
     /** Set while the fields are read for a draft: symbols the keyboard is still composing are left out. */
     private boolean leaveOutComposing;
     /** How long after the last key the text is kept in the draft. */
@@ -268,6 +272,7 @@ class Ui {
         @Override public void onSharedPreferenceChanged(SharedPreferences p, String key) {
             if (key == null || !key.startsWith("casualtykit.")) return;
             if (BurnMarking.KEY.equals(key)) resetBurnBrush();
+            if (PhotoReminder.KEY.equals(key)) PhotoReminder.changed();
             root.removeCallbacks(redrawForSettings);
             root.postDelayed(redrawForSettings, 300);
         }
@@ -284,6 +289,9 @@ class Ui {
         repo.setMapNarrow(null);
         repo.setOpenCard(null);
         editing = null;
+        if (photos != null) photos.release();
+        photos = null;
+        taker.dispose();
         root.removeCallbacks(checkEdits);
         root.removeCallbacks(redrawForCards);
         root.removeCallbacks(redrawForSettings);
@@ -297,6 +305,10 @@ class Ui {
         this.root = root;
         this.repo = repo;
         this.dp = pluginContext.getResources().getDisplayMetrics().density;
+        taker = new PhotoTaker(repo, new PhotoTaker.Listener() {
+            @Override public void making(String card) { if (photos != null && photos.c.uid.equals(card)) photos.draw(); }
+            @Override public void done(PhotoTaker.Job job, Photo p, PhotoTaker.Problem problem) { photoDone(job, p, problem); }
+        });
         frame = new Watched(pluginContext);
         frame.setOrientation(LinearLayout.HORIZONTAL);
         frame.setBackgroundColor(Style.BG);
@@ -326,9 +338,13 @@ class Ui {
         // The pane is kept and shown again; when it closes, the map keeps only the list filter.
         // Opening it again draws the list, which hands its search and board pick back to the map.
         root.addOnAttachStateChangeListener(new View.OnAttachStateChangeListener() {
-            @Override public void onViewAttachedToWindow(View v) { }
+            @Override public void onViewAttachedToWindow(View v) { if (photos != null) photos.draw(); }
             @Override public void onViewDetachedFromWindow(View v) {
                 keepEdits();
+                // Posted to the map, as the pane may not come back: not while its views are being
+                // detached, and not when it only moves to its other size.
+                final Photos was = photos;
+                if (was != null) MapView.getMapView().post(() -> { if (!root.isAttachedToWindow()) was.release(); });
                 repo.setMapNarrow(null);
                 repo.setOpenCard(null);
             }
@@ -557,21 +573,311 @@ class Ui {
         void end() {
             if (editing == this) editing = null;
             repo.dropDraft(c.uid);
+            releasePhotos(c.uid);
         }
     }
 
     /** Asks, then gives up every edit of the card since it was last saved, and goes back to the list. */
     private void confirmDiscard(final Casualty c, boolean isNew) {
+        keepEdits();
+        Draft kept = repo.draft(c.uid);
         new AlertDialog.Builder(dialogContext())
                 .setTitle(s(R.string.discard_title))
-                .setMessage(s(isNew ? R.string.discard_message_new : R.string.discard_message))
+                .setMessage(s(isNew ? R.string.discard_message_new : R.string.discard_message)
+                        + (kept == null ? "" : photosGoToo(Collections.singletonList(kept))))
                 .setNegativeButton(s(R.string.keep_editing), null)
                 .setPositiveButton(s(R.string.discard), (d, w) -> {
+                    taker.drop(c.uid);
                     if (editing != null) editing.end(); else repo.dropDraft(c.uid);
                     toast(s(R.string.discarded, c.label()));
                     showList();
                 })
                 .show();
+    }
+
+    // ------------------------------------------------------------------ photos
+
+    /** Edge of a photo's tile on the card (dp). */
+    private static final int PHOTO_TILE_DP = 96;
+    /** In a pane lower than this (dp) an open photo has its caption and buttons beside it. */
+    private static final int PHOTO_LOW_DP = 420;
+
+    /** The photos of the card on screen: the section, and the one open over the pane. */
+    private final class Photos {
+        final Casualty c;
+        private final boolean isNew, readOnly;
+        private final Card seen;
+        /** Captions as saved, by photo. */
+        private final Map<String, String> saved = new HashMap<>();
+        private final PhotoImages tiles = new PhotoImages(repo, taker), large = new PhotoImages(repo, taker);
+        private final LinearLayout strip = new LinearLayout(ctx);
+        private final TextView note = text("", 13, false, Style.MUTED), stay = text(s(R.string.photo_stay), 12, false, Style.MUTED);
+        private Button take, pick;
+        /** The buttons that save the card, which wait for a photo being made. */
+        private final List<Button> saves = new ArrayList<>();
+        /** The photo open over the pane, or null. */
+        private View open;
+
+        Photos(Casualty c, boolean isNew, Card seen, boolean readOnly) {
+            this.c = c; this.isNew = isNew; this.seen = seen; this.readOnly = readOnly;
+            for (Photo p : CardBridge.project(seen).photos) saved.put(p.sha, p.caption);
+        }
+
+        View section() {
+            LinearLayout box = card(s(R.string.section_photos));
+            android.widget.HorizontalScrollView across = new android.widget.HorizontalScrollView(ctx);
+            across.addView(strip);
+            box.addView(across);
+            box.addView(note);
+            box.addView(stay);
+            if (!readOnly) {
+                take = secondary(s(R.string.photo_take), () -> add(true));
+                pick = secondary(s(R.string.photo_pick), () -> add(false));
+                box.addView(row(take, pick), margins(0, 4, 0, 0));
+            }
+            draw();
+            return box;
+        }
+
+        private boolean unsaved(Photo p) { return !p.caption.equals(saved.get(p.sha)); }
+
+        private String author(Photo p) {
+            for (Entry e : seen.live(Entry.ATT)) if (p.sha.equals(e.get("sha"))) return CardBridge.author(seen, seen.original(e));
+            return "";
+        }
+
+        /** Brings the section up to date with the form and with the photos being made. */
+        void draw() {
+            strip.removeAllViews();
+            for (final Photo p : c.photos) strip.addView(tile(p));
+            boolean busy = taker.making(c.uid) > 0, full = c.photos.size() >= Photo.MAX_PER_CARD;
+            note.setText(busy ? s(R.string.photo_making)
+                    : c.photos.isEmpty() ? s(R.string.photo_none)
+                    : s(R.string.photo_count, c.photos.size(), Photo.MAX_PER_CARD) + (full && !readOnly ? "  " + s(R.string.photo_full) : ""));
+            stay.setVisibility(c.photos.isEmpty() ? View.GONE : View.VISIBLE);
+            if (take != null) { usable(take, !busy && !full); usable(pick, !busy && !full); }
+            for (Button b : saves) usable(b, !busy);
+        }
+
+        private void usable(Button b, boolean yes) { b.setEnabled(yes); b.setAlpha(yes ? 1 : 0.45f); }
+
+        private View tile(final Photo p) {
+            LinearLayout l = column();
+            int edge = px(PHOTO_TILE_DP);
+            FrameLayout frame = new FrameLayout(ctx);
+            frame.setPadding(px(2), px(2), px(2), px(2));
+            frame.setBackground(Style.round(Style.FIELD, unsaved(p) ? Style.DRAFT : Style.STROKE, px(6), px(2)));
+            if (repo.hasPhoto(p.sha)) {
+                android.widget.ImageView image = new android.widget.ImageView(ctx);
+                image.setScaleType(android.widget.ImageView.ScaleType.CENTER_CROP);
+                frame.addView(image, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+                // Drawn again when the pane is shown.
+                if (root.isAttachedToWindow()) tiles.show(p.sha, image, edge);
+            } else {
+                String who = author(p);
+                TextView none = text(s(R.string.photo_not_here) + (who.isEmpty() ? "" : "\n" + who), 12, false, Style.MUTED);
+                none.setGravity(Gravity.CENTER);
+                frame.addView(none, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+            }
+            if (unsaved(p)) frame.addView(chip(s(R.string.photo_unsaved), Style.DRAFT), new FrameLayout.LayoutParams(
+                    ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.BOTTOM | Gravity.START));
+            l.addView(frame, new LinearLayout.LayoutParams(edge, edge));
+            TextView under = text(p.caption.isEmpty() ? shownTime(p.time) : p.caption, 11, false, Style.MUTED);
+            oneLine(under, under.getText().toString(), false);
+            l.addView(under, new LinearLayout.LayoutParams(edge, ViewGroup.LayoutParams.WRAP_CONTENT));
+            l.setContentDescription(s(R.string.photo_one, p.caption.isEmpty() ? shownTime(p.time) : p.caption));
+            l.setTag(VIEW_ONLY);
+            l.setOnClickListener(v -> show(p.sha));
+            LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(edge, ViewGroup.LayoutParams.WRAP_CONTENT);
+            lp.setMargins(0, 0, px(6), 0);
+            l.setLayoutParams(lp);
+            return l;
+        }
+
+        private void add(final boolean camera) {
+            if (PhotoReminder.due()) {
+                new AlertDialog.Builder(dialogContext()).setTitle(s(R.string.photo_reminder)).setMessage(s(R.string.photo_reminder_text))
+                        .setNegativeButton(s(R.string.cancel), null)
+                        .setPositiveButton(s(R.string.ok), (d, w) -> { PhotoReminder.seen(); add(camera); })
+                        .show();
+                return;
+            }
+            if (photos != this || c.photos.size() >= Photo.MAX_PER_CARD) return;
+            // Android may stop ATAK while the other app is open.
+            keepEdits();
+            String form = isNew ? Draft.textOf(c) : null;
+            PhotoTaker.Problem p = camera ? taker.camera(c.uid, form) : taker.pick(c.uid, form);
+            if (p != null) toast(problem(p));
+        }
+
+        private int indexOf(String sha) {
+            for (int i = 0; i < c.photos.size(); i++) if (c.photos.get(i).sha.equals(sha)) return i;
+            return -1;
+        }
+
+        /** Puts a photo on the form; false when the card has it already. */
+        boolean put(Photo p) {
+            boolean fresh = indexOf(p.sha) < 0;
+            if (fresh) c.photos.add(p);
+            changed();
+            return fresh;
+        }
+
+        private void changed() { draw(); keepEdits(); }
+
+        /** Opens one photo over the whole pane. */
+        private void show(final String sha) {
+            close();
+            final int at = indexOf(sha);
+            if (at < 0) return;
+            final Photo p = c.photos.get(at);
+            LinearLayout l = column();
+            l.setBackgroundColor(Style.BG);
+            l.setPadding(px(10), px(10), px(10), px(10));
+            // Taps between the buttons do not go to the card under it.
+            l.setClickable(true);
+            // On a phone held sideways the pane is low: the photo goes beside the rest, not between it.
+            boolean low = root.getHeight() > 0 && root.getHeight() < px(PHOTO_LOW_DP);
+            LinearLayout rest = low ? column() : l;
+            rest.addView(secondary(s(R.string.photo_close), this::close), margins(0, 0, 0, 6));
+            if (low) l.setOrientation(LinearLayout.HORIZONTAL);
+            LinearLayout.LayoutParams most = low ? new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.MATCH_PARENT, 3)
+                    : new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1);
+            if (repo.hasPhoto(sha)) {
+                android.widget.ImageView image = new android.widget.ImageView(ctx);
+                image.setScaleType(android.widget.ImageView.ScaleType.FIT_CENTER);
+                image.setContentDescription(s(R.string.photo_one, p.caption.isEmpty() ? shownTime(p.time) : p.caption));
+                l.addView(image, most);
+                large.show(sha, image, Math.max(root.getWidth(), root.getHeight()));
+            } else {
+                TextView none = text(s(R.string.photo_not_here), 15, false, Style.MUTED);
+                none.setGravity(Gravity.CENTER);
+                l.addView(none, most);
+            }
+            if (low) {
+                android.widget.ScrollView beside = new android.widget.ScrollView(ctx);
+                beside.setPadding(px(10), 0, 0, 0);
+                beside.addView(rest);
+                l.addView(beside, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.MATCH_PARENT, 2));
+            }
+            if (!p.caption.isEmpty()) rest.addView(text(p.caption, 16, true, Style.TEXT));
+            String who = author(p);
+            rest.addView(text(who.isEmpty() ? shownTime(p.time) : who + "   " + shownTime(p.time), 13, false, Style.MUTED));
+            if (unsaved(p)) rest.addView(text(s(R.string.photo_unsaved_note), 13, true, Style.DRAFT));
+            if (!readOnly) {
+                Button caption = secondary(s(R.string.photo_caption_edit), () -> captionDialog(sha));
+                Button remove = danger(s(R.string.photo_remove), () -> new AlertDialog.Builder(dialogContext())
+                            .setTitle(s(R.string.photo_remove_title)).setMessage(s(R.string.photo_remove_message))
+                            .setNegativeButton(s(R.string.cancel), null)
+                            .setPositiveButton(s(R.string.remove), (d, w) -> {
+                                int i = indexOf(sha);
+                                if (photos != this || i < 0) return;
+                                close();
+                                c.photos.remove(i);
+                                changed();
+                            }).show());
+                if (low) { rest.addView(caption, margins(0, 6, 0, 0)); rest.addView(remove, margins(0, 6, 0, 0)); }
+                else rest.addView(row(caption, remove), margins(0, 6, 0, 0));
+            }
+            open = l;
+            root.addView(l, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+        }
+
+        private void captionDialog(final String sha) {
+            Context dc = dialogContext();
+            final EditText e = new EditText(dc);
+            e.setInputType(TEXT);
+            e.setHint(s(R.string.photo_caption_hint));
+            e.setFilters(new android.text.InputFilter[] { new android.text.InputFilter.LengthFilter(Photo.MAX_CAPTION) });
+            e.setText(c.photos.get(indexOf(sha)).caption);
+            e.setSelection(e.length());
+            AlertDialog dlg = new AlertDialog.Builder(dc).setTitle(s(R.string.photo_caption_edit)).setView(e)
+                    .setNegativeButton(s(R.string.cancel), null)
+                    .setPositiveButton(s(R.string.ok), (d, w) -> {
+                        int i = indexOf(sha);
+                        if (photos != this || i < 0) return;
+                        c.photos.set(i, c.photos.get(i).withCaption(e.getText().toString()));
+                        changed();
+                        show(sha);
+                    }).create();
+            doneIsOk(dlg, e);
+            dlg.show();
+        }
+
+        void close() {
+            if (open == null) return;
+            root.removeView(open);
+            open = null;
+            large.clear();
+        }
+
+        /** The card or the pane closes: gives the images back. */
+        void release() { close(); tiles.clear(); }
+    }
+
+    /** A photo was made, or not. It goes on the form it was asked for on, or in the draft of that card when another is open now. */
+    private void photoDone(PhotoTaker.Job job, Photo p, PhotoTaker.Problem problem) {
+        String uid = job.card;
+        boolean here = photos != null && editing != null && editing.c == photos.c && editing.c.uid.equals(uid);
+        // The form of a closed pane is still there, but nothing on it was edited and its card was withdrawn.
+        boolean hidden = !root.isAttachedToWindow();
+        if (here && hidden && !photos.isNew && repo.store.get(uid) == null && repo.draft(uid) == null) here = false;
+        if (p == null) {
+            if (here) photos.draw();
+            if (!job.dropped) toast(problem == null ? s(R.string.photo_cancelled) : problem(problem));
+        } else if (here && !job.dropped) {
+            if (!photos.put(p)) toast(s(R.string.photo_twice));
+            else if (hidden) toast(s(R.string.photo_in_draft, photos.c.label()));
+        } else if (!job.dropped) {
+            String label = null;
+            try { label = putInDraft(job, p); } catch (IllegalStateException e) { Log.e(TAG, "could not keep a photo for " + uid, e); }
+            toast(label == null ? s(R.string.photo_no_card) : s(R.string.photo_in_draft, label));
+            if (label != null && listVisible) refreshList();
+        }
+        releasePhotos(uid);
+    }
+
+    /** Keeps a photo in the draft of a card that is not open, made when there is none; gives the card's name, or null when the card is gone. */
+    private String putInDraft(PhotoTaker.Job job, Photo p) {
+        String uid = job.card;
+        Draft d = repo.draft(uid);
+        Casualty saved = repo.store.get(uid), form;
+        long now = System.currentTimeMillis();
+        if (d == null) {
+            if (saved != null && !repo.isReadOnly(uid)) d = new Draft(uid, CardCot.toCot(repo.snapshot(uid), 0L, 0L), Draft.textOf(copy(saved)), new HashMap<>(), false, now, now);
+            // Left before anything else was entered, so that nothing was kept.
+            else if (saved == null && job.newForm != null) d = new Draft(uid, "", job.newForm, new HashMap<>(), true, now, now);
+            else return null;
+        }
+        form = d.casualty();
+        for (Photo o : form.photos) if (o.sha.equals(p.sha)) return form.label();
+        form.photos.add(p);
+        repo.keepDraft(new Draft(uid, d.base, Draft.textOf(form), d.picks, d.isNew, d.created, now));
+        return form.label();
+    }
+
+    /** The form of this card is closed: photos only noted for it go, unless its card or draft has them, or more are on their way. */
+    private void releasePhotos(String uid) {
+        if (editing != null && editing.c.uid.equals(uid) || taker.making(uid) > 0) return;
+        repo.releasePhotos(uid);
+    }
+
+    private String problem(PhotoTaker.Problem p) {
+        switch (p) {
+            case NO_PERMISSION: return s(R.string.photo_no_permission);
+            case NO_CAMERA: return s(R.string.photo_no_camera);
+            case NO_PICKER: return s(R.string.photo_no_picker);
+            case UNREADABLE: return s(R.string.photo_unreadable);
+            case NO_SPACE: return s(R.string.photo_no_space);
+            default: return s(R.string.photo_failed);
+        }
+    }
+
+    /** What a question about giving up drafts adds when photos only they have go too. */
+    private String photosGoToo(List<Draft> drafts) {
+        java.util.Set<String> all = new java.util.HashSet<>();
+        for (Draft d : drafts) all.addAll(d.photos());
+        return all.isEmpty() ? "" : "\n\n" + q(R.plurals.photos_go_too, all.size());
     }
 
     /** Opens a card with the edits kept for it, moved onto the card as it is now. */
@@ -1956,6 +2262,11 @@ class Ui {
         burnCard.addView(text(s(R.string.burn_marking_note), 12, false, Style.MUTED));
         col.addView(burnCard);
 
+        LinearLayout photoCard = card(s(R.string.photo_reminder));
+        photoCard.addView(picker(s(R.string.photo_reminder), arr(R.array.photo_reminder_entries), PhotoReminder.index(), PhotoReminder::set));
+        photoCard.addView(text(s(R.string.photo_reminder_note), 12, false, Style.MUTED));
+        col.addView(photoCard);
+
         LinearLayout incCard = card(s(R.string.incident_current));
         String curInc = ListFilter.incident();
         incCard.addView(text(curInc.isEmpty() ? s(R.string.incident_none) : curInc, 15, true, Style.TEXT));
@@ -2176,9 +2487,10 @@ class Ui {
         for (Draft d : all) if (d.isNew) fresh++;
         new AlertDialog.Builder(dialogContext())
                 .setTitle(s(R.string.remove_drafts_title, all.size()))
-                .setMessage(s(R.string.remove_drafts_message) + (fresh == 0 ? "" : "\n\n" + q(R.plurals.remove_drafts_new, fresh)))
+                .setMessage(s(R.string.remove_drafts_message) + (fresh == 0 ? "" : "\n\n" + q(R.plurals.remove_drafts_new, fresh)) + photosGoToo(all))
                 .setNegativeButton(s(R.string.cancel), null)
                 .setPositiveButton(s(R.string.remove), (d, w) -> {
+                    taker.drop(null);
                     toast(s(R.string.removed_drafts, repo.dropDrafts()));
                     if (listVisible) refreshList();
                     showSettings();
@@ -2216,6 +2528,7 @@ class Ui {
                                 .setMessage(s(R.string.remove_everything_confirm))
                                 .setNegativeButton(s(R.string.cancel), null)
                                 .setPositiveButton(s(R.string.remove_everything_do), (d2, w2) -> {
+                                    taker.drop(null);
                                     repo.removeEverything(n -> {
                                         if (!root.isAttachedToWindow()) return;
                                         toast(q(R.plurals.removed_everything, n));
@@ -2966,6 +3279,10 @@ class Ui {
         setMode[0].run();
         col.addView(inj);
 
+        // --- photos: edits like any other, so they go on the card when it is saved
+        final Photos pics = photos = new Photos(c, isNew, seen, readOnly);
+        col.addView(pics.section());
+
         // --- vitals
         LinearLayout vit = card(s(R.string.section_signs));
         final LinearLayout vitBox = column();
@@ -3192,21 +3509,25 @@ class Ui {
             // What was edited came to the same as the card is now.
             if (!mine[0].dirty) repo.dropDraft(c.uid);
         }
-        if (!readOnly) actions.addView(row(
-                primary(s(R.string.save_send), () -> {
-                    apply.run();
-                    toast(save.on(true) ? s(R.string.saved_sent, c.label()) : s(R.string.saved_rejected));
-                    remindStillListed(c, inRequests);
-                    warnOfConflicts(c);
-                    showList();
-                }),
-                secondary(s(R.string.save_only), () -> {
-                    apply.run();
-                    save.on(false); toast(s(R.string.saved_local, c.label()));
-                    remindStillListed(c, inRequests);
-                    warnOfConflicts(c);
-                    showList();
-                })));
+        if (!readOnly) {
+            Button send = primary(s(R.string.save_send), () -> {
+                apply.run();
+                toast(save.on(true) ? s(R.string.saved_sent, c.label()) : s(R.string.saved_rejected));
+                remindStillListed(c, inRequests);
+                warnOfConflicts(c);
+                showList();
+            });
+            Button only = secondary(s(R.string.save_only), () -> {
+                apply.run();
+                save.on(false); toast(s(R.string.saved_local, c.label()));
+                remindStillListed(c, inRequests);
+                warnOfConflicts(c);
+                showList();
+            });
+            actions.addView(row(send, only));
+            pics.saves.add(send); pics.saves.add(only);
+            pics.draw();
+        }
         actions.addView(row(
                 secondary(s(R.string.mist_report), () -> { apply.run(); report("MIST", Readout.mist(c)); }),
                 secondary(s(R.string.show_on_map), () -> {
@@ -3219,7 +3540,7 @@ class Ui {
                     .setTitle(s(R.string.delete_title, c.label()))
                     .setMessage(s(R.string.delete_message))
                     .setNegativeButton(s(R.string.cancel), null)
-                    .setPositiveButton(s(R.string.withdraw), (d, w) -> { editing = null; repo.withdraw(c.uid); toast(s(R.string.deleted, c.label())); showList(); })
+                    .setPositiveButton(s(R.string.withdraw), (d, w) -> { editing = null; taker.drop(c.uid); repo.withdraw(c.uid); releasePhotos(c.uid); toast(s(R.string.deleted, c.label())); showList(); })
                     .show()), margins(0, 18, 0, 0));
         }
         sections.add(actions, true);
@@ -4177,7 +4498,11 @@ class Ui {
         overviewVisible = false;
         settingsVisible = false;
         cardChanged = null;
+        String closed = editing == null ? null : editing.c.uid;
         editing = null;
+        if (closed != null) releasePhotos(closed);
+        if (photos != null) photos.release();
+        photos = null;
         burnBarChanged = null;
         detailUid = null;
         detailBack = null;

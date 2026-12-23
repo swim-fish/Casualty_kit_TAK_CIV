@@ -60,6 +60,7 @@ import io.github.vipersq.casualtykit.core.store.Draft;
  * op whoami                               this device's uid and callsign, and the contacts ATAK knows
  * op att       --es uid U [--es path FILE] [--es cap TEXT] [--ez draft true] [--ez send true]
  *                                        a photo on a card, of FILE or a made-up picture; kept in the card's draft or saved
+ * op attmany   --es uid U [--ei n 10]     that many made-up photos on a saved card, with captions; saved, not sent
  * op attremove --es uid U --es sha S     takes a photo off a card, saved and not sent
  * op atts                                 the photo files, and the photos of every card and draft
  * op wipe      --es uid PREFIX           full removal, refused unless every card and draft here starts with PREFIX
@@ -161,6 +162,7 @@ final class AttachmentProbe implements DebugCommands.Extra {
                 return true;
             }
             case "att": att(uid, i); return true;
+            case "attmany": attMany(uid, i.getIntExtra("n", Photo.MAX_PER_CARD)); return true;
             case "attremove": {
                 Casualty c = form(uid);
                 String sha = i.getStringExtra("sha");
@@ -210,6 +212,28 @@ final class AttachmentProbe implements DebugCommands.Extra {
                     Log.i(TAG, "att " + uid + (draft ? " kept in the draft" : " saved"));
                 });
             } catch (Exception e) { Log.e(TAG, "att failed for " + uid, e); }
+        }, "casualtykit-photo").start();
+    }
+
+    private void attMany(final String uid, final int n) {
+        final Casualty c = form(uid);
+        new Thread(() -> {
+            try {
+                for (int k = 1; k <= n; k++) {
+                    Bitmap b = Bitmap.createBitmap(1600, 1200, Bitmap.Config.ARGB_8888);
+                    b.eraseColor(Color.HSVToColor(new float[] { 360f * k / n, 0.5f, 0.6f }));
+                    File f = new File(dir(), "many.jpg");
+                    try (OutputStream os = new FileOutputStream(f)) { b.compress(Bitmap.CompressFormat.JPEG, 90, os); }
+                    b.recycle();
+                    c.photos.add(repo.addPhoto(uid, f, System.currentTimeMillis()).withCaption("TEST PHOTO " + k));
+                    if (!f.delete()) Log.w(TAG, "could not delete " + f);
+                }
+                MapView.getMapView().post(() -> {
+                    repo.save(c, repo.snapshot(uid), false);
+                    repo.releasePhotos(uid);
+                    Log.i(TAG, "attmany " + uid + " saved " + n);
+                });
+            } catch (Exception e) { Log.e(TAG, "attmany failed for " + uid, e); }
         }, "casualtykit-photo").start();
     }
 

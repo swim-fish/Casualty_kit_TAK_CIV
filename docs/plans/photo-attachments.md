@@ -3,7 +3,8 @@
 Status: planned (2026-12-20; step 0 run on 0.7.3 on 2026-12-22, see Step 0
 results; rebased and checked against 0.7.6 on 2026-12-23; step 1 built on
 2026-12-23, see Step 1 results; step 2 built on 2026-12-23, see Step 2
-results). Nothing shows on a screen yet. Target: 0.8, on branch `feature/attachments`
+results; step 3 built on 2026-12-23, see Step 3 results). Photos do not leave
+the device yet (step 4). Target: 0.8, on branch `feature/attachments`
 from `main` (0.7.6, `fffce8e`, build 1020). The 0.7.x releases are not
 changed.
 
@@ -286,6 +287,8 @@ New in 0.7.4 to 0.7.6, and what it means for photos
    `resolveActivity` is no guide: it returned null once while the camera
    started. After either exception `ACTIVITY_FINISHED` still arrives with
    `RESULT_CANCELED`, so a result with no capture pending is ignored.
+   Each request has a request code of its own, so a late result is not taken for
+   that of the next one.
 6. Errors: camera permission denied for ATAK, no camera app, cancelled,
    unreadable image, not enough space (keep 50 MB free): a message, nothing
    written.
@@ -308,6 +311,10 @@ New in 0.7.4 to 0.7.6, and what it means for photos
   Edit caption, and Remove (with a confirmation). Both are edits too: they
   reach others when the card is saved, and *Discard edits* undoes them.
 - Works in the 0.5 pane, full screen and split view.
+- With ten photos Take and Pick are off, and the section says why. Photos that
+  come from other devices can still take a card over ten (Q4).
+- Until step 4 the section says that sending the card does not send the images
+  (string `photo_stay`); step 4 replaces it.
 - Strings in English and zh-TW.
 
 ### Sending and receiving
@@ -448,6 +455,64 @@ builds and the smoke test. Three faults put in on purpose were each caught by
 
 Not run: the test phone, a real HEIC picture, an IO provider that encrypts,
 and a full disk.
+
+## Step 3 results (2026-12-23)
+
+New: `atak/PhotoTaker.java` (camera, picker, photo thread),
+`atak/PhotoImages.java` (images read off the UI thread and given back),
+`atak/PhotoReminder.java` (D5); the Photos section and the full-screen view are
+`Ui.Photos`. The reminder is shown once, before the first photo on the device.
+Settings, and ATAK's settings page, turn it off; turned on again it is shown
+once more.
+
+On emulator `supply-tablet`, ATAK 5.8.0.12:
+
+| # | Result | Seen |
+|---|---|---|
+| Camera | pass | the camera app of the emulator, through ATAK's activity: photo upright in the draft, `tmp/` empty, nothing in DCIM or Pictures |
+| Pick | pass | a generated 3000x2000 JPEG through Android's photo picker |
+| Errors | pass | no camera app (the app disabled): a message, nothing written. Permission refused, no picker, a file that is no picture and a cancelled camera: by test |
+| AT18 | pass | `PhotoFlowTest`: a new card before its first save, also left with nothing else entered; another card opened; the card changed or withdrawn meanwhile; nothing on the card before Save |
+| AT17 | pass again | a draft with a photo from the camera is there after a force-stop |
+| Screens | pass | 0.5 pane, full screen with split view, English and zh-TW |
+| Memory | pass | `scripts/smoke_test.py`: bitmaps 11.2 MB without photos, 12.2 MB with ten on the card, 19.5 MB with one open, 11.2 MB with the card closed |
+
+A photo that was made after the pane was closed goes in the draft of its card.
+If that card was withdrawn and had no draft, the photo is dropped and a message
+says so.
+
+On the test phone (Samsung, Android camera app, ATAK 5.8.0.12), with one test
+card that was saved and never sent:
+
+| # | Result | Seen |
+|---|---|---|
+| Camera | pass | 1600x1200, no EXIF, `tmp/` empty, no new file in the camera folder, on the form about 2 s after OK. Held sideways: upright. Held upright: not taken again, it passed in step 0 (AT10) and `AttachmentStoreTest` turns all eight ways |
+| HEIC | pass | a generated 3000x2000 HEIC through the photo picker: a 1600x1067 JPEG, upright, no EXIF |
+| AT17 | pass | draft and photo there after a force-stop |
+| Start | pass | a photo file that nothing needed any more was deleted at the next start |
+| Pane | changed | an open photo was small in the low pane of a phone held sideways. In a pane under 420 dp its caption and buttons are now beside it, which shows it about three times as large |
+
+A phone has no full screen or split view (`fullScreenButton` needs 600 dp), so
+those are checked on the tablet only.
+
+On the last build, core and app unit tests, lint, both builds, all 103
+instrumented tests on `supply-tablet` in one run and the smoke test pass. The
+release build has none of the debug operations. The phone was tested just before
+the change to the drafts described below.
+
+Two test runs failed on the way, and neither fault was in the photos:
+
+- `vitalsOutsideTheLimitsAreCalledOut`: its message was still behind those of the
+  test before when its 25 s were over. `Live.said` now counts from the last
+  message heard.
+- Four tests of `BurnFlowTest`, right after a cold start: a fault of the drafts,
+  there since 0.7.6. What a dialog saves was put in the draft only when ATAK's
+  window got the focus back, and Android's System UI had just stopped responding
+  (its record is from the start of that run). With the notification shade held
+  down the same four failed in the same way. The edits are now also looked at
+  every second while another window has the focus (`Ui.Watched`). With the shade
+  down the class passes; `aDialogIsKeptThoughTheFocusDoesNotComeBack` checks it
+  and fails without the change.
 
 ## Open questions
 

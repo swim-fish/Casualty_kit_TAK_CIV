@@ -663,6 +663,8 @@ class Repo implements CotServiceRemote.CotEventListener {
     String photoStats() { return photos.stats(); }
 
     boolean hasPhoto(String sha) { return photos.has(sha); }
+    byte[] photoBytes(String sha) throws java.io.IOException { return photos.read(sha); }
+    java.io.File newPhotoTemp() throws java.io.IOException { return photos.newTemp(); }
 
     /** Runs a change of stored files on the storage thread, in the order asked for; here when that is stopped. */
     private void onIo(Runnable io) {

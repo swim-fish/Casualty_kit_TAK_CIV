@@ -10,8 +10,9 @@ Steps (docs/testing/android-test-plan.md, phase 2):
   4. the pane opens on the list, and Settings shows that version and build number
   5. a test card (CASKIT-SMOKE-...) opens; its DD1380 dialog draws both languages
   6. the bitmap memory is back near where it was once the dialog is closed
-  7. the test card is removed; every other stored card is byte for byte what it was
-  8. ATAK did not crash or restart meanwhile
+  7. the test card gets ten photos and shows them; closed again, the bitmap memory is back near where it was
+  8. the test card is removed; every other stored card is byte for byte what it was
+  9. ATAK did not crash or restart meanwhile
 
 The test card is saved with "send false", and an emulator is put in airplane mode for the run (and set
 back after it): ATAK's mesh would carry test cards to other devices on the network.
@@ -46,6 +47,8 @@ DUMP = "/sdcard/ck_smoke.xml"
 MB = 1024.0
 # One decoded side of the form is 14.4 MB, so one left behind is well over this.
 TOLERANCE_MB = 8.0
+# One photo opened over the pane is 7.3 MB, the ten tiles together about 1 MB.
+PHOTO_TOLERANCE_MB = 3.0
 
 
 class Failed(Exception):
@@ -336,6 +339,49 @@ class Smoke:
             raise Failed("memory is not given back: " + said)
         self.say(said)
 
+    def photos(self):
+        """The test card is open, without photos."""
+        d = self.dev
+        base = self.bitmaps()
+        d.debug("--es op attmany --es uid %s --ei n 10" % CARD)
+        end = time.time() + 30
+        while "attmany %s saved 10" % CARD not in d.sh("logcat -d -v epoch -T %.3f -s CasualtyKitProbe:*" % self.begin):
+            if time.time() > end:
+                raise Failed("ten photos were not made within 30 s")
+            time.sleep(1)
+        d.debug("--es op showpane --es uid " + CARD)
+        full = [re.sub(r"%\d\$d", "10", t) for t in strings("photo_count")]
+        self.seek("the ten photos", ["^" + re.escape(t) for t in full])
+        time.sleep(1)
+        tiles = self.bitmaps()
+        d.tap(self.wait("the first photo", ["TEST PHOTO 1"]))
+        close = self.wait("the photo over the pane", strings("photo_close"))
+        time.sleep(1)
+        most = self.bitmaps()
+        d.picture(os.path.join(self.out, "photo.png"))
+        d.tap(close)
+        d.picture(os.path.join(self.out, "photos.png"))
+        # The button back is at the top of the card.
+        area = max((b for _, b, sc in self.nodes() if sc), key=lambda b: (b[3] - b[1], b[0]))
+        x, top, h = area[0] + 24, area[1], area[3] - area[1]
+        d.sh("; ".join(["input swipe %d %d %d %d 90" % (x, top + int(h * .25), x, top + int(h * .85))] * 8))
+        time.sleep(1)
+        d.tap(self.wait("the button back", strings("back") + strings("close_detail")))
+        self.wait("the list", strings("add_at_map_centre"))
+        if base is None:
+            return
+        end = time.time() + 10
+        after = self.bitmaps()
+        while after - base > PHOTO_TOLERANCE_MB and time.time() < end:
+            time.sleep(1)
+            after = self.bitmaps()
+        said = "bitmaps %.1f MB without photos, %.1f MB with ten, %.1f MB with one opened, %.1f MB with the card closed" % (base, tiles, most, after)
+        if most - tiles < 5 or tiles - base < 0.3:
+            raise Failed("the photos were not shown: " + said)
+        if after - base > PHOTO_TOLERANCE_MB:
+            raise Failed("memory is not given back: " + said)
+        self.say(said)
+
     def clean(self):
         self.dev.debug("--es op forgetprefix --es uid CASKIT-SMOKE-")
         time.sleep(1.5)
@@ -373,6 +419,7 @@ class Smoke:
             try:
                 self.settings()
                 self.dd1380()
+                self.photos()
             except Failed:
                 d.picture(os.path.join(self.out, "failed.png"))
                 raise
