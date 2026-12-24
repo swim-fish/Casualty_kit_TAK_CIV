@@ -6,103 +6,128 @@
         android:selectable="false"
         android:title="@string/plugin_version" />
 
-    <!-- Same key as the language choice in the plugin's own settings screen (Lang.KEY). -->
-    <com.atakmap.android.gui.PanListPreference
-        android:key="casualtykit.language"
-        android:defaultValue=""
-        android:entries="@array/language_entries"
-        android:entryValues="@array/language_values"
-        android:title="@string/language"
-        android:summary="@string/language_note" />
+    <!-- The groups of the plugin's own settings screen (Ui.showSettings), in the same order. -->
+    <com.atakmap.android.gui.PanPreferenceCategory android:title="@string/settings_general">
 
-    <!-- Same key and values as TimeDisplay. -->
-    <com.atakmap.android.gui.PanListPreference
-        android:key="casualtykit.time"
-        android:defaultValue="local"
-        android:entries="@array/time_entries"
-        android:entryValues="@array/time_values"
-        android:title="@string/time_display"
-        android:summary="@string/time_note" />
+        <!-- Same key as the language choice in the plugin's own settings screen (Lang.KEY). -->
+        <com.atakmap.android.gui.PanListPreference
+            android:key="casualtykit.language"
+            android:defaultValue=""
+            android:entries="@array/language_entries"
+            android:entryValues="@array/language_values"
+            android:title="@string/language"
+            android:summary="@string/language_note" />
 
-    <!-- Same key as CardDefaults.KEY_NATIONALITY; values are Nationalities.key, in CHOICES order. -->
-    <com.atakmap.android.gui.PanListPreference
-        android:key="casualtykit.nationality"
-        android:entries="@array/nationality_choice_labels"
-        android:entryValues="@array/nationality_choice_values"
-        android:title="@string/nationality_default"
-        android:summary="@string/nationality_default_note" />
+        <!-- Same key and values as TimeDisplay. -->
+        <com.atakmap.android.gui.PanListPreference
+            android:key="casualtykit.time"
+            android:defaultValue="local"
+            android:entries="@array/time_entries"
+            android:entryValues="@array/time_values"
+            android:title="@string/time_display"
+            android:summary="@string/time_note" />
 
-    <!-- Same key and values as BurnMarking; kept on the device, not in settings files. -->
-    <com.atakmap.android.gui.PanListPreference
-        android:key="casualtykit.burn_marking"
-        android:defaultValue="tap"
-        android:entries="@array/burn_marking_entries"
-        android:entryValues="@array/burn_marking_values"
-        android:title="@string/burn_marking"
-        android:summary="@string/burn_marking_note" />
+    </com.atakmap.android.gui.PanPreferenceCategory>
 
-    <!-- Same key and values as PhotoReminder; kept on the device, not in settings files. -->
-    <com.atakmap.android.gui.PanListPreference
-        android:key="casualtykit.photo_reminder"
-        android:defaultValue="first"
-        android:entries="@array/photo_reminder_entries"
-        android:entryValues="@array/photo_reminder_values"
-        android:title="@string/photo_reminder"
-        android:summary="@string/photo_reminder_note" />
+    <com.atakmap.android.gui.PanPreferenceCategory android:title="@string/settings_cards">
 
-    <!-- Same key as ListFilter.KEY_INCIDENT. -->
-    <com.atakmap.android.gui.PanEditTextPreference
-        android:key="casualtykit.incident"
-        android:defaultValue=""
-        android:title="@string/incident_current"
-        android:summary="@string/incident_note" />
+        <!-- Same key as CardDefaults.KEY_NATIONALITY; values are Nationalities.key, in CHOICES order. -->
+        <com.atakmap.android.gui.PanListPreference
+            android:key="casualtykit.nationality"
+            android:entries="@array/nationality_choice_labels"
+            android:entryValues="@array/nationality_choice_values"
+            android:title="@string/nationality_default"
+            android:summary="@string/nationality_default_note" />
 
-    <!-- Same key as HandoverList.KEY; teams separated by commas or one per line. -->
-    <com.atakmap.android.gui.PanEditTextPreference
-        android:key="casualtykit.handover_teams"
-        android:defaultValue=""
-        android:title="@string/handover_teams"
-        android:summary="@string/handover_teams_pref_note" />
+        <!-- Same key as ListFilter.KEY_INCIDENT. -->
+        <com.atakmap.android.gui.PanEditTextPreference
+            android:key="casualtykit.incident"
+            android:defaultValue=""
+            android:title="@string/incident_current"
+            android:summary="@string/incident_note" />
 
-    <!-- Same key as HandoverList.KEY_PLACES; places separated by commas or one per line. -->
-    <com.atakmap.android.gui.PanEditTextPreference
-        android:key="casualtykit.handover_places"
-        android:defaultValue=""
-        android:title="@string/handover_places"
-        android:summary="@string/handover_places_pref_note" />
+        <!-- Same key and values as BurnMarking; kept on the device, not in settings files. -->
+        <com.atakmap.android.gui.PanListPreference
+            android:key="casualtykit.burn_marking"
+            android:defaultValue="tap"
+            android:entries="@array/burn_marking_entries"
+            android:entryValues="@array/burn_marking_values"
+            android:title="@string/burn_marking"
+            android:summary="@string/burn_marking_note" />
 
-    <!-- Same key as SettingsFile.DD1380_PAGE; shared in settings packages. -->
-    <com.atakmap.android.gui.PanListPreference
-        android:key="casualtykit.dd1380_page"
-        android:defaultValue="letter"
-        android:entries="@array/dd1380_page_entries"
-        android:entryValues="@array/dd1380_page_values"
-        android:title="@string/dd1380_page"
-        android:summary="@string/dd1380_page_note" />
+    </com.atakmap.android.gui.PanPreferenceCategory>
 
-    <!-- Same key as SettingsFile.DD1380_LANG; shared in settings packages. -->
-    <com.atakmap.android.gui.PanListPreference
-        android:key="casualtykit.dd1380_lang"
-        android:defaultValue="en"
-        android:entries="@array/dd1380_lang_entries"
-        android:entryValues="@array/dd1380_lang_values"
-        android:title="@string/dd1380_lang" />
+    <com.atakmap.android.gui.PanPreferenceCategory android:title="@string/section_photos">
 
-    <!-- Same key as SettingsFile.CATCH_UP; shared in settings packages (ADR 0002). -->
-    <com.atakmap.android.gui.PanListPreference
-        android:key="casualtykit.catch_up"
-        android:defaultValue="15"
-        android:entries="@array/catch_up_entries"
-        android:entryValues="@array/catch_up_values"
-        android:title="@string/catch_up_every" />
+        <!-- Same key and values as PhotoReminder; kept on the device, not in settings files. -->
+        <com.atakmap.android.gui.PanListPreference
+            android:key="casualtykit.photo_reminder"
+            android:defaultValue="first"
+            android:entries="@array/photo_reminder_entries"
+            android:entryValues="@array/photo_reminder_values"
+            android:title="@string/photo_reminder"
+            android:summary="@string/photo_reminder_note" />
 
-    <!-- Same key as Dd1380Export.KEY_MY_LAST4; personal, never in a settings file. -->
-    <com.atakmap.android.gui.PanEditTextPreference
-        android:key="casualtykit.my_last4"
-        android:defaultValue=""
-        android:inputType="number"
-        android:maxLength="4"
-        android:title="@string/dd1380_my_last4"
-        android:summary="@string/dd1380_settings_note" />
+    </com.atakmap.android.gui.PanPreferenceCategory>
+
+    <com.atakmap.android.gui.PanPreferenceCategory android:title="@string/section_handover">
+
+        <!-- Same key as HandoverList.KEY; teams separated by commas or one per line. -->
+        <com.atakmap.android.gui.PanEditTextPreference
+            android:key="casualtykit.handover_teams"
+            android:defaultValue=""
+            android:title="@string/handover_teams"
+            android:summary="@string/handover_teams_pref_note" />
+
+        <!-- Same key as HandoverList.KEY_PLACES; places separated by commas or one per line. -->
+        <com.atakmap.android.gui.PanEditTextPreference
+            android:key="casualtykit.handover_places"
+            android:defaultValue=""
+            android:title="@string/handover_places"
+            android:summary="@string/handover_places_pref_note" />
+
+    </com.atakmap.android.gui.PanPreferenceCategory>
+
+    <com.atakmap.android.gui.PanPreferenceCategory android:title="@string/dd1380_title">
+
+        <!-- Same key as SettingsFile.DD1380_PAGE; shared in settings packages. -->
+        <com.atakmap.android.gui.PanListPreference
+            android:key="casualtykit.dd1380_page"
+            android:defaultValue="letter"
+            android:entries="@array/dd1380_page_entries"
+            android:entryValues="@array/dd1380_page_values"
+            android:title="@string/dd1380_page"
+            android:summary="@string/dd1380_page_note" />
+
+        <!-- Same key as SettingsFile.DD1380_LANG; shared in settings packages. -->
+        <com.atakmap.android.gui.PanListPreference
+            android:key="casualtykit.dd1380_lang"
+            android:defaultValue="en"
+            android:entries="@array/dd1380_lang_entries"
+            android:entryValues="@array/dd1380_lang_values"
+            android:title="@string/dd1380_lang" />
+
+        <!-- Same key as Dd1380Export.KEY_MY_LAST4; personal, never in a settings file. -->
+        <com.atakmap.android.gui.PanEditTextPreference
+            android:key="casualtykit.my_last4"
+            android:defaultValue=""
+            android:inputType="number"
+            android:maxLength="4"
+            android:title="@string/dd1380_my_last4"
+            android:summary="@string/dd1380_settings_note" />
+
+    </com.atakmap.android.gui.PanPreferenceCategory>
+
+    <com.atakmap.android.gui.PanPreferenceCategory android:title="@string/settings_sync">
+
+        <!-- Same key as SettingsFile.CATCH_UP; shared in settings packages (ADR 0002). -->
+        <com.atakmap.android.gui.PanListPreference
+            android:key="casualtykit.catch_up"
+            android:defaultValue="15"
+            android:entries="@array/catch_up_entries"
+            android:entryValues="@array/catch_up_values"
+            android:title="@string/catch_up_every" />
+
+    </com.atakmap.android.gui.PanPreferenceCategory>
 
 </PreferenceScreen>

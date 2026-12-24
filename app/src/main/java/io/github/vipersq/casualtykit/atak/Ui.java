@@ -2122,7 +2122,7 @@ class Ui {
             PrefShare.apply(m);
             if (m.containsKey(SettingsFile.LANGUAGE)) { res = Lang.resources(ctx); resTag = Lang.tag(); }
             toast(q(R.plurals.share_applied, m.size()));
-            showSettings();
+            redrawSettings();
         });
         b.show();
     }
@@ -2221,84 +2221,117 @@ class Ui {
 
     // ------------------------------------------------------------------ settings
 
+    /** Builds the settings again where they are scrolled to; not when another screen took their place. */
+    private void redrawSettings() {
+        if (!settingsVisible) return;
+        final int y = detailScrollY();
+        showSettings();
+        restoreDetailScroll(y);
+    }
+
+    /** One setting in the box of its group: its name, with a line above it from the second one on. */
+    private void item(LinearLayout group, String title) {
+        if (group.getChildCount() > 1) {
+            View line = new View(ctx);
+            line.setBackgroundColor(Style.STROKE);
+            LinearLayout.LayoutParams lp = margins(0, 12, 0, 6);
+            lp.height = px(1);
+            group.addView(line, lp);
+        }
+        group.addView(text(title, 14, true, Style.TEXT));
+    }
+
+    private void note(LinearLayout group, String text) { group.addView(text(text, 12, false, Style.MUTED)); }
+
+    /**
+     * The settings, in groups; the page under ATAK Settings (casualtykit_preferences.xml) has the
+     * same ones in the same order. Where there is room the groups sit in two columns, read down the
+     * first and then the second, with what removes cards at the end.
+     */
     void showSettings() {
         LinearLayout col = screen();
         settingsVisible = true;
+        ((ButtonColumn) col).capToSectionColumn(px(SECTIONS_TWO_COLUMNS_DP), px(SECTIONS_GAP_DP));
         col.addView(backButton(R.string.back), margins(0, 0, 0, 8));
         col.addView(header(s(R.string.settings_title),
                 s(R.string.settings_version, BuildConfig.VERSION_NAME, BuildConfig.VERSION_CODE)));
-        LinearLayout lang = card(s(R.string.language));
+        SectionGrid groups = new SectionGrid(ctx, px(SECTIONS_TWO_COLUMNS_DP), px(SECTIONS_GAP_DP));
+        groups.add(generalSettings(), false);
+        groups.add(cardSettings(), false);
+        groups.add(photoSettings(), false);
+        groups.add(handoverSettings(), true);
+        groups.add(dd1380Settings(), true);
+        groups.add(syncSettings(), true);
+        groups.add(dataSettings(), true);
+        col.addView(groups, margins(0, 0, 0, 10));
+    }
+
+    private View generalSettings() {
+        LinearLayout g = card(s(R.string.settings_general));
+        item(g, s(R.string.language));
         String[] names = { s(R.string.language_follow), s(R.string.language_en), s(R.string.language_zh_tw) };
-        lang.addView(picker(s(R.string.language), names, Lang.index(), i -> {
+        g.addView(picker(s(R.string.language), names, Lang.index(), i -> {
             Lang.set(Lang.TAGS[i]);
             res = Lang.resources(ctx);
             resTag = Lang.tag();
             toast(s(R.string.language_changed));
-            showSettings();
+            redrawSettings();
         }));
-        lang.addView(text(s(R.string.language_note), 12, false, Style.MUTED));
-        col.addView(lang);
+        note(g, s(R.string.language_note));
+        item(g, s(R.string.time_display));
+        g.addView(picker(s(R.string.time_display), new String[] { s(R.string.time_local), s(R.string.time_zulu) }, TimeDisplay.index(), TimeDisplay::set));
+        note(g, s(R.string.time_note));
+        return g;
+    }
 
-        LinearLayout time = card(s(R.string.time_display));
-        String[] times = { s(R.string.time_local), s(R.string.time_zulu) };
-        time.addView(picker(s(R.string.time_display), times, TimeDisplay.index(), i -> {
-            TimeDisplay.set(i);
-            showSettings();
-        }));
-        time.addView(text(s(R.string.time_note), 12, false, Style.MUTED));
-        col.addView(time);
+    private View cardSettings() {
+        LinearLayout g = card(s(R.string.settings_cards));
+        item(g, s(R.string.nationality_default));
+        g.addView(picker(s(R.string.nationality_default), arr(R.array.nationality_choice_labels), CardDefaults.nationality(s(R.string.nationality_default_key)), CardDefaults::setNationality));
+        note(g, s(R.string.nationality_default_note));
+        item(g, s(R.string.incident_current));
+        String incident = ListFilter.incident();
+        g.addView(text(incident.isEmpty() ? s(R.string.incident_none) : incident, 15, true, Style.TEXT));
+        note(g, s(R.string.incident_note));
+        g.addView(secondary(s(R.string.incident_change), () -> incidentDialog(this::redrawSettings)), margins(0, 6, 0, 0));
+        item(g, s(R.string.burn_marking));
+        g.addView(picker(s(R.string.burn_marking), arr(R.array.burn_marking_entries), BurnMarking.index(), BurnMarking::set));
+        note(g, s(R.string.burn_marking_note));
+        return g;
+    }
 
-        LinearLayout natCard = card(s(R.string.nationality_default));
-        natCard.addView(picker(s(R.string.nationality_default), arr(R.array.nationality_choice_labels), CardDefaults.nationality(s(R.string.nationality_default_key)), i -> {
-            CardDefaults.setNationality(i);
-            showSettings();
-        }));
-        natCard.addView(text(s(R.string.nationality_default_note), 12, false, Style.MUTED));
-        col.addView(natCard);
+    private View photoSettings() {
+        LinearLayout g = card(s(R.string.section_photos));
+        item(g, s(R.string.photo_reminder));
+        g.addView(picker(s(R.string.photo_reminder), arr(R.array.photo_reminder_entries), PhotoReminder.index(), PhotoReminder::set));
+        note(g, s(R.string.photo_reminder_note));
+        return g;
+    }
 
-        LinearLayout burnCard = card(s(R.string.burn_marking));
-        // Changes in place, so the screen keeps where it was scrolled to.
-        burnCard.addView(picker(s(R.string.burn_marking), arr(R.array.burn_marking_entries), BurnMarking.index(), BurnMarking::set));
-        burnCard.addView(text(s(R.string.burn_marking_note), 12, false, Style.MUTED));
-        col.addView(burnCard);
-
-        LinearLayout photoCard = card(s(R.string.photo_reminder));
-        photoCard.addView(picker(s(R.string.photo_reminder), arr(R.array.photo_reminder_entries), PhotoReminder.index(), PhotoReminder::set));
-        photoCard.addView(text(s(R.string.photo_reminder_note), 12, false, Style.MUTED));
-        col.addView(photoCard);
-
-        LinearLayout incCard = card(s(R.string.incident_current));
-        String curInc = ListFilter.incident();
-        incCard.addView(text(curInc.isEmpty() ? s(R.string.incident_none) : curInc, 15, true, Style.TEXT));
-        incCard.addView(text(s(R.string.incident_note), 12, false, Style.MUTED));
-        incCard.addView(secondary(s(R.string.incident_change), () -> incidentDialog(this::showSettings)), margins(0, 6, 0, 0));
-        col.addView(incCard);
-
-        LinearLayout teamCard = card(s(R.string.handover_teams));
-        List<String> teams = HandoverList.teams();
-        listLines(teamCard, teams, s(R.string.handover_teams_none));
-        teamCard.addView(text(s(R.string.handover_teams_note), 12, false, Style.MUTED));
-        teamCard.addView(secondary(s(R.string.handover_teams_edit), () -> listDialog(s(R.string.handover_teams), s(R.string.hint_handover_teams),
+    private View handoverSettings() {
+        LinearLayout g = card(s(R.string.section_handover));
+        item(g, s(R.string.handover_teams));
+        listLines(g, HandoverList.teams(), s(R.string.handover_teams_none));
+        note(g, s(R.string.handover_teams_note));
+        g.addView(secondary(s(R.string.handover_teams_edit), () -> listDialog(s(R.string.handover_teams), s(R.string.hint_handover_teams),
                 HandoverList.teams(), HandoverList::setTeams)), margins(0, 6, 0, 0));
-        col.addView(teamCard);
-
-        LinearLayout placeCard = card(s(R.string.handover_places));
-        List<String> places = HandoverList.places();
-        listLines(placeCard, places, s(R.string.handover_places_none));
-        placeCard.addView(text(s(R.string.handover_places_note), 12, false, Style.MUTED));
-        placeCard.addView(secondary(s(R.string.handover_teams_edit), () -> listDialog(s(R.string.handover_places), s(R.string.hint_handover_places),
+        item(g, s(R.string.handover_places));
+        listLines(g, HandoverList.places(), s(R.string.handover_places_none));
+        note(g, s(R.string.handover_places_note));
+        g.addView(secondary(s(R.string.handover_teams_edit), () -> listDialog(s(R.string.handover_places), s(R.string.hint_handover_places),
                 HandoverList.places(), HandoverList::setPlaces)), margins(0, 6, 0, 0));
-        col.addView(placeCard);
+        return g;
+    }
 
+    private View dd1380Settings() {
         LinearLayout dd = card(s(R.string.dd1380_title));
-        // Both change in place, so the screen keeps where it was scrolled to.
         dd.addView(picker(s(R.string.dd1380_page), new String[] { "Letter", "A4" }, Dd1380Export.a4() ? 1 : 0, i -> Dd1380Export.setA4(i == 1)));
         dd.addView(picker(s(R.string.dd1380_lang), dd1380Langs(), Dd1380Text.ZH_TW.equals(Dd1380Export.lang()) ? 1 : 0,
-                i -> Dd1380Export.setLang(i == 1 ? Dd1380Text.ZH_TW : Dd1380Text.EN)));
+                i -> Dd1380Export.setLang(i == 1 ? Dd1380Text.ZH_TW : Dd1380Text.EN)), margins(0, 6, 0, 0));
         String mine = Dd1380Export.myLast4();
         final TextView mineView = text(s(R.string.dd1380_my_last4_value, mine.isEmpty() ? s(R.string.share_empty) : mine), 15, true, Style.TEXT);
         dd.addView(mineView);
-        dd.addView(text(s(R.string.dd1380_settings_note), 12, false, Style.MUTED));
+        note(dd, s(R.string.dd1380_settings_note));
         dd.addView(secondary(s(R.string.dd1380_my_last4_edit), () -> {
             Context dc = dialogContext();
             final EditText e = new EditText(dc);
@@ -2316,65 +2349,64 @@ class Ui {
             doneIsOk(dlg, e);
             dlg.show();
         }), margins(0, 6, 0, 0));
-        col.addView(dd);
+        return dd;
+    }
 
+    private View syncSettings() {
+        LinearLayout g = card(s(R.string.settings_sync));
+        // Ask the devices online to send what this one missed (ADR 0002); also done on its own.
+        item(g, s(R.string.catch_up_title));
+        g.addView(picker(s(R.string.catch_up_every), arr(R.array.catch_up_entries), everyIndex(Repo.catchUp()), i -> Repo.setCatchUp(Digest.EVERY[i])));
+        note(g, s(R.string.catch_up_note));
+        g.addView(secondary(s(R.string.catch_up_button),
+                () -> toast(s(repo.sendDigest("button") ? R.string.catch_up_sent : R.string.catch_up_no_link))), margins(0, 6, 0, 0));
         // Settings shared as an ATAK preference file or data package, so a team uses one set of lists.
-        LinearLayout share = card(s(R.string.share_title));
-        share.addView(text(s(R.string.share_note), 12, false, Style.MUTED));
-        share.addView(row(
+        item(g, s(R.string.share_title));
+        note(g, s(R.string.share_note));
+        g.addView(row(
                 secondary(s(R.string.share_export), () -> exportDialog(false)),
                 secondary(s(R.string.share_import), this::importDialog)), margins(0, 6, 0, 0));
-        share.addView(secondary(s(R.string.share_send), () -> exportDialog(true)), margins(0, 6, 0, 0));
-        col.addView(share);
+        g.addView(secondary(s(R.string.share_send), () -> exportDialog(true)), margins(0, 6, 0, 0));
+        return g;
+    }
 
-        // Ask the devices online to send what this one missed (ADR 0002); also done on its own.
-        LinearLayout catchUp = card(s(R.string.catch_up_title));
-        // Changes in place, so the screen keeps where it was scrolled to.
-        catchUp.addView(picker(s(R.string.catch_up_every), arr(R.array.catch_up_entries),
-                everyIndex(Repo.catchUp()),
-                i -> Repo.setCatchUp(Digest.EVERY[i])));
-        catchUp.addView(text(s(R.string.catch_up_note), 12, false, Style.MUTED));
-        catchUp.addView(secondary(s(R.string.catch_up_button),
-                () -> toast(s(repo.sendDigest("button") ? R.string.catch_up_sent : R.string.catch_up_no_link))), margins(0, 6, 0, 0));
-        col.addView(catchUp);
-
+    private View dataSettings() {
+        LinearLayout g = card(s(R.string.settings_data));
         // Cards an earlier version left here, which merge only once they are updated.
         final int old = repo.oldFormatCount();
         if (old > 0) {
-            LinearLayout conv = card(s(R.string.old_format_title));
-            conv.addView(text(s(R.string.old_format_note), 12, false, Style.MUTED));
-            conv.addView(secondary(s(R.string.old_format_button, old), () -> new AlertDialog.Builder(dialogContext())
+            item(g, s(R.string.old_format_title));
+            note(g, s(R.string.old_format_note));
+            g.addView(secondary(s(R.string.old_format_button, old), () -> new AlertDialog.Builder(dialogContext())
                     .setTitle(s(R.string.old_format_button, old))
                     .setMessage(s(R.string.old_format_confirm))
                     .setNegativeButton(s(R.string.cancel), null)
-                    .setPositiveButton(s(R.string.old_format_do), (d, w) -> { toast(s(R.string.old_format_done, repo.convertOldFormat())); showSettings(); })
+                    .setPositiveButton(s(R.string.old_format_do), (d, w) -> { toast(s(R.string.old_format_done, repo.convertOldFormat())); redrawSettings(); })
                     .show()), margins(0, 8, 0, 0));
-            col.addView(conv);
         }
-
         // Clearing the device after an incident or an exercise.
-        LinearLayout wipe = card(s(R.string.remove_data));
-        int total = repo.store.sorted().size(), inCur = 0;
-        for (Casualty c : repo.store.sorted()) if (!curInc.isEmpty() && curInc.equals(c.incident)) inCur++;
-        final int nDrafts = repo.drafts().size();
-        Button noDrafts = danger(s(R.string.remove_drafts, nDrafts), this::confirmRemoveDrafts);
-        noDrafts.setEnabled(nDrafts > 0);
-        wipe.addView(noDrafts);
-        wipe.addView(text(s(R.string.remove_drafts_note), 12, false, Style.MUTED), margins(0, 6, 0, 10));
-        if (!curInc.isEmpty()) {
-            final int n = inCur;
-            Button b = danger(s(R.string.remove_incident, curInc, n), () -> confirmRemove(curInc, n));
-            b.setEnabled(n > 0);
-            wipe.addView(b, margins(0, 0, 0, 6));
+        item(g, s(R.string.remove_data));
+        final String incident = ListFilter.incident();
+        final List<Casualty> here = repo.store.sorted();
+        int in = 0;
+        for (Casualty c : here) if (!incident.isEmpty() && incident.equals(c.incident)) in++;
+        final int nDrafts = repo.drafts().size(), nIncident = in, nAll = here.size();
+        Button drafts = danger(s(R.string.remove_drafts, nDrafts), this::confirmRemoveDrafts);
+        drafts.setEnabled(nDrafts > 0);
+        g.addView(drafts);
+        g.addView(text(s(R.string.remove_drafts_note), 12, false, Style.MUTED), margins(0, 6, 0, 10));
+        if (!incident.isEmpty()) {
+            Button b = danger(s(R.string.remove_incident, incident, nIncident), () -> confirmRemove(incident, nIncident));
+            b.setEnabled(nIncident > 0);
+            g.addView(b, margins(0, 0, 0, 6));
         }
-        final int all = total;
-        Button b = danger(s(R.string.remove_all, all), () -> confirmRemove(null, all));
-        b.setEnabled(all > 0);
-        wipe.addView(b);
-        wipe.addView(text(s(R.string.remove_note), 12, false, Style.MUTED), margins(0, 6, 0, 0));
-        wipe.addView(danger(s(R.string.remove_everything), this::confirmRemoveEverything), margins(0, 10, 0, 0));
-        wipe.addView(text(s(R.string.remove_everything_note), 12, false, Style.MUTED), margins(0, 6, 0, 0));
-        col.addView(wipe);
+        Button b = danger(s(R.string.remove_all, nAll), () -> confirmRemove(null, nAll));
+        b.setEnabled(nAll > 0);
+        g.addView(b);
+        g.addView(text(s(R.string.remove_note), 12, false, Style.MUTED), margins(0, 6, 0, 0));
+        g.addView(danger(s(R.string.remove_everything), this::confirmRemoveEverything), margins(0, 10, 0, 0));
+        g.addView(text(s(R.string.remove_everything_note), 12, false, Style.MUTED), margins(0, 6, 0, 0));
+        return g;
     }
 
     /** A settings list shown one entry per line, in its order, each cut to one line. */
@@ -2466,7 +2498,7 @@ class Ui {
                     if (!pending.isEmpty() && !listed) items.add(pending);
                     saver.save(HandoverTeams.join(items));
                     toast(s(R.string.handover_teams_saved));
-                    showSettings();
+                    redrawSettings();
                 }).show();
     }
 
@@ -2493,7 +2525,7 @@ class Ui {
                     taker.drop(null);
                     toast(s(R.string.removed_drafts, repo.dropDrafts()));
                     if (listVisible) refreshList();
-                    showSettings();
+                    redrawSettings();
                 })
                 .show();
     }
@@ -2511,7 +2543,7 @@ class Ui {
                 .setNegativeButton(s(R.string.cancel), null)
                 .setPositiveButton(s(R.string.remove), (d, w) -> {
                     toast(s(R.string.removed, repo.deleteIncident(incident)));
-                    showSettings();
+                    redrawSettings();
                 })
                 .show();
     }
@@ -2532,9 +2564,9 @@ class Ui {
                                     repo.removeEverything(n -> {
                                         if (!root.isAttachedToWindow()) return;
                                         toast(q(R.plurals.removed_everything, n));
-                                        if (settingsVisible) showSettings();
+                                        redrawSettings();
                                     });
-                                    showSettings();
+                                    redrawSettings();
                                 })
                                 .show())
                 .show();

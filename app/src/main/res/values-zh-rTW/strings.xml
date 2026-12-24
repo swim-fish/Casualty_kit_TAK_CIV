@@ -6,6 +6,10 @@
     <!-- settings -->
     <string name="settings">設定</string>
     <string name="settings_title">設定</string>
+    <string name="settings_general">一般</string>
+    <string name="settings_cards">傷患卡</string>
+    <string name="settings_sync">同步與分享</string>
+    <string name="settings_data">資料管理</string>
     <string name="plugin_version">外掛套件版本</string>
     <string name="settings_version">版本 %1$s · 組建編號 %2$d</string>
     <string name="language">語言</string>

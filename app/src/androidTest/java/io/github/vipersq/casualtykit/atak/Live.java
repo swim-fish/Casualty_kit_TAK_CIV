@@ -288,6 +288,29 @@ final class Live {
         InAtak.onUi(() -> call(repo, "deleteIncident", incident));
     }
 
+    // ------------------------------------------------------------------ the settings
+
+    /** The texts of the pane from the top down, a column at a time. */
+    static List<String> paneTexts() throws Exception {
+        final View root = (View) get(plugin(), "root");
+        return InAtak.onUi(() -> { List<String> out = new ArrayList<>(); texts(root, out); return out; });
+    }
+
+    private static void texts(View v, List<String> out) {
+        if (v.getVisibility() != View.VISIBLE) return;
+        if (v instanceof TextView) out.add(((TextView) v).getText().toString());
+        for (int i = 0; v instanceof ViewGroup && i < ((ViewGroup) v).getChildCount(); i++) texts(((ViewGroup) v).getChildAt(i), out);
+    }
+
+    /** Where the screen beside or over the list is scrolled to. */
+    static int scrolled() throws Exception { final Object ui = get(plugin(), "ui"); return InAtak.onUi(() -> (Integer) call(ui, "detailScrollY")); }
+
+    static int scrollTo(final int y) throws Exception {
+        final ViewGroup host = (ViewGroup) get(get(plugin(), "ui"), "detailHost");
+        InAtak.onUi(() -> { host.getChildAt(0).scrollTo(0, y); return null; });
+        return scrolled();
+    }
+
     static void dropSummaries() throws Exception { call(repo(), "dropSummaries"); }
 
     /** The draft as an object of the running plugin. */

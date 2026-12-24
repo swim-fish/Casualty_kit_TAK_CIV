@@ -1,6 +1,16 @@
 # Changelog
 
-## Unreleased
+## Unreleased (0.8)
+
+Works with 0.7.1 to 0.7.6 on the network. Devices with 0.7 keep the photo records of a card and pass
+them on, but do not show them.
+
+### Settings
+
+- The settings are in groups: *General*, *Casualty cards*, *Photos*, *Handover*, *DD Form 1380*, *Sync
+  and sharing* and *Data*. A wide pane shows them in two columns. The page under ATAK's own settings
+  has the same groups. No setting changed its value.
+- The screen stays where it was scrolled to after a setting is changed.
 
 ### Cards from the network
 
