@@ -216,8 +216,38 @@ final class Live {
 
     /** Whether the file is still there once everything asked of the storage thread is done. */
     static boolean keepsPhoto(String sha) throws Exception {
-        ((java.util.concurrent.ExecutorService) get(repo(), "ioExecutor")).submit(() -> { }).get(20, java.util.concurrent.TimeUnit.SECONDS);
+        java.util.concurrent.ExecutorService io = (java.util.concurrent.ExecutorService) get(repo(), "ioExecutor");
+        io.submit(() -> { }).get(20, java.util.concurrent.TimeUnit.SECONDS);
+        // Deletions let others in between.
+        InAtak.waitFor("the photos are deleted", 60, () -> !deletingPhotos());
+        io.submit(() -> { }).get(20, java.util.concurrent.TimeUnit.SECONDS);
         return hasPhoto(sha);
+    }
+
+    static boolean deletingPhotos() throws Exception { return (Boolean) call(get(repo(), "photos"), "deleting"); }
+
+    /** Cards of another device with made-up photo files of {@code size} bytes, {@code each} on a card; returns the hashes by card. */
+    static Map<String, List<String>> bulk(String prefix, int photos, int each, int size) throws Exception {
+        java.util.Random random = new java.util.Random();
+        Map<String, List<String>> out = new java.util.LinkedHashMap<>();
+        // Makes the folder.
+        call(repo(), "newPhotoTemp");
+        byte[] file = new byte[size];
+        for (int n = 0; n < photos; ) {
+            final List<Photo> of = new ArrayList<>();
+            List<String> shas = new ArrayList<>();
+            for (int i = 0; i < each && n < photos; i++, n++) {
+                random.nextBytes(file);
+                String sha = String.format("%016x%016x%016x%016x", random.nextLong(), random.nextLong(), random.nextLong(), random.nextLong());
+                try (java.io.OutputStream os = new java.io.FileOutputStream(photoFolder(sha + ".jpg"))) { os.write(file); }
+                of.add(new Photo(System.currentTimeMillis(), sha, size, 1600, 1200, ""));
+                shas.add(sha);
+            }
+            newCard(prefix + n, "TB" + n, c -> c.photos.addAll(of));
+            out.put(prefix + n, shas);
+        }
+        photosTake(-1);
+        return out;
     }
 
     /** While it is set, no camera or picker opens: ATAK waits for {@link #cameraGives} or {@link #pickerGives}. */
@@ -286,6 +316,17 @@ final class Live {
     static void deleteIncident(final String incident) throws Exception {
         final Object repo = repo();
         InAtak.onUi(() -> call(repo, "deleteIncident", incident));
+    }
+
+    static void deletePrefix(final String prefix) throws Exception {
+        final Object repo = repo();
+        InAtak.onUi(() -> call(repo, "deletePrefix", prefix));
+    }
+
+    /** The full removal of Settings, of whatever is on the device. The plugin keeps cards in files until {@link #restart}. */
+    static void removeEverything() throws Exception {
+        final Object repo = repo();
+        InAtak.onUi(() -> call(repo, "removeEverything", (Object) null));
     }
 
     /** Sends as the pane does once contacts were picked. */

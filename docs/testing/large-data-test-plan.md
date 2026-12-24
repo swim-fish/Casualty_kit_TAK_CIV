@@ -353,10 +353,42 @@ warm in the runs with photos, which may be part of their longer starts.
 - Removing the 10,000 cards took the 6,829 photo files with them, in about 55 s
   on the storage thread. 0 test cards and 0 photos were left, also after a restart.
   The other card had the same SHA-256 before, at every limit and after.
-- **Open: ATAK freezes while many photos are deleted.** Closing a card waits for the lock
-  on the photo store (`AttachmentStore.release` on the UI thread) until all of them are gone. On
+- **Fixed (2026-12-24): ATAK froze while many photos were deleted.** Closing a card waited for the lock
+  on the photo store (`AttachmentStore.release` on the UI thread) until all of them were gone. On
   supply-tablet the list came back 0.2 s after *Back*, but 7.4 s after it while 852 photos were deleted. With
-  6,829 photos on the phone the deletion took about 55 s, so there it could be as long (not tried).
+  6,829 photos on the phone the deletion took about 55 s, so there it could be as long.
+  The cause, the change and the times after it are in `docs/plans/photo-attachments.md`, *Deleting many
+  photos*. Times on the phone are in the next section.
 
 Evidence: `build/e2e/phone-limit/phone/results.json`. Not covered: real
 photos in such numbers, and sending while the store is full with a second device.
+
+## Removing many photos on the phone (2026-12-24)
+
+The same phone, offline, with the debug build before the fix and the one with it. Test cards with ten
+photos of about 470 KB each were removed by their prefix (`forgetprefix`), next to 1 other card. Each step began
+0.3 s after the removal, with 850 photos in a removal of its own, with 6,800 all in one. The times are
+from just before the tap or debug command to the plugin's log line, so they include starting that command.
+Photos were added by a debug command, not with the camera.
+
+| While they are deleted | Alone | 850 before | 850 now | 6,800 now |
+|---|---|---|---|---|
+| Back to the list | 0.1 s | 5.3 s | 0.1 s | 0.5 s |
+| Open a card with photos | 0.1 s | 0.1 s | 0.1 s | 0.1 s |
+| Add a photo and save the card | 0.2 s | 5.6 s | 0.2 s | 0.2 s |
+| Save a new card | 0.1 s | 0.1 s | 0.1 s | 0.1 s |
+| Open Settings | 0.1 s | 0.1 s, see below | 0.1 s, see below | 0.1 s |
+| UI thread held up at most | 0.1 s | not measured | 0.16 s | 0.32 s |
+| All photos gone | | 5.0–5.9 s | 4.7–5.8 s | 38 s |
+| Lock held for one file at most | | the whole deletion | 37 ms | 36 ms |
+| Markers taken off the map | | 85 in 0.09–0.13 s | 85 in 0.10–0.15 s | 680 in 1.0 s |
+
+- With 850 photos Settings was opened when 0.3 to 0.4 s of the deletion were left, so that step says little
+  there. With 6,800 it was opened about half way.
+- The build before the fix had no `uiwatch`; its times say that the UI thread stood still for about 5 s.
+- Taking the markers off is part of the 0.5 s and 0.32 s with 6,800. It was 7.0 s for 681 cards on supply-tablet.
+- 0 test cards and 0 photos were left, also after a restart. The other card had the same SHA-256 throughout.
+  There were no photos before the test. No crash.
+
+Evidence: `build/e2e/phone-limit/phone/removal.json`. Not covered on the phone: a full removal
+and *Remove photos* in Settings, as both reach cards that are not test cards; real photos; 6,800 before the fix.

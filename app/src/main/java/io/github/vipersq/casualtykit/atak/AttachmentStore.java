@@ -11,6 +11,7 @@ import android.graphics.Matrix;
 import android.graphics.Paint;
 import android.media.ExifInterface;
 import android.os.Build;
+import android.os.SystemClock;
 
 import com.atakmap.coremap.io.IOProviderFactory;
 import com.atakmap.coremap.log.Log;
@@ -26,11 +27,14 @@ import java.security.MessageDigest;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collection;
+import java.util.Collections;
 import java.util.HashMap;
 import java.util.HashSet;
+import java.util.Iterator;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.concurrent.locks.ReentrantLock;
 import java.util.zip.Deflater;
 import java.util.zip.ZipEntry;
 import java.util.zip.ZipOutputStream;
@@ -85,8 +89,16 @@ final class AttachmentStore {
     private final Limit limit;
     /** Bytes of the photos here and in {@code incoming/}, kept up as they come and go; -1 until they were listed once. */
     private volatile long used = -1;
-    /** Photos added to a form that is still open, by card. */
+    /**
+     * Held while photo files are added, moved or deleted, and for one file at a time where there can
+     * be many. Fair, so that a photo being added gets its turn between two that are deleted. Never
+     * taken on the UI thread.
+     */
+    private final ReentrantLock lock = new ReentrantLock(true);
+    /** Photos added to a form that is still open, by card. Its lock is never held while a file is touched. */
     private final Map<String, Set<String>> forms = new HashMap<>();
+    /** The deletions under way. Guarded by {@link #forms}. */
+    private final Set<Deletion> deletions = new HashSet<>();
 
     AttachmentStore(File dir, Holders holders, Limit limit) {
         this.dir = dir;
@@ -178,7 +190,12 @@ final class AttachmentStore {
     }
 
     /** Writes the file, which has its name only once it is whole, and notes it for the form. */
-    private synchronized void place(String card, String sha, byte[] jpeg) throws Refused {
+    private void place(String card, String sha, byte[] jpeg) throws Refused {
+        lock.lock();
+        try { placeNow(card, sha, jpeg); } finally { lock.unlock(); }
+    }
+
+    private void placeNow(String card, String sha, byte[] jpeg) throws Refused {
         File part = new File(tmp, sha + ".part"), f = file(sha);
         try {
             make();
@@ -194,19 +211,24 @@ final class AttachmentStore {
             if (IOProviderFactory.exists(part)) IOProviderFactory.delete(part);
             throw new Refused(Refused.Why.FAILED, "could not write the photo", e);
         }
-        Set<String> of = forms.get(card);
-        if (of == null) forms.put(card, of = new HashSet<>());
-        of.add(sha);
+        synchronized (forms) {
+            Set<String> of = forms.get(card);
+            if (of == null) forms.put(card, of = new HashSet<>());
+            of.add(sha);
+            named(Collections.singleton(sha));
+        }
     }
 
     /** The form of {@code card} was saved or given up. Returns the photos only noted for it, to be checked. */
-    synchronized Set<String> release(String card) {
-        Set<String> of = forms.remove(card);
-        return of == null ? new HashSet<String>() : of;
+    Set<String> release(String card) {
+        synchronized (forms) {
+            Set<String> of = forms.remove(card);
+            return of == null ? new HashSet<String>() : of;
+        }
     }
 
     /** No form holds a photo any more: everything is being removed. */
-    synchronized void releaseAll() { forms.clear(); }
+    void releaseAll() { synchronized (forms) { forms.clear(); } }
 
     static final class Made {
         final byte[] jpeg; final int width, height;
@@ -334,7 +356,8 @@ final class AttachmentStore {
         long size = 0;
         for (String sha : shas) size += IOProviderFactory.length(file(sha));
         File zip = new File(outgoing, name);
-        synchronized (this) { make(outgoing); }
+        lock.lock();
+        try { make(outgoing); } finally { lock.unlock(); }
         if (dir.getUsableSpace() < KEEP_FREE + size) throw new Refused(Refused.Why.NO_SPACE, "not enough space to send photos", null);
         try (ZipOutputStream z = new ZipOutputStream(IOProviderFactory.getOutputStream(zip))) {
             // The photos are compressed as they are.
@@ -378,9 +401,18 @@ final class AttachmentStore {
      * Takes in a received file with this hash ({@link #check}). True when a card or draft here names
      * it; false when it waits for its card. Refused when there is no room for it. The source is left for the caller to delete.
      */
-    synchronized boolean takeIn(String sha, File from) throws IOException {
+    boolean takeIn(String sha, File from) throws IOException {
+        lock.lock();
+        try { return takeInNow(sha, from); } finally { lock.unlock(); }
+    }
+
+    private boolean takeInNow(String sha, File from) throws IOException {
         boolean wanted = held().contains(sha);
-        if (has(sha)) return wanted;
+        // It just came: a deletion under way is not about it.
+        named(Collections.singleton(sha));
+        if (wanted && has(sha)) return true;
+        // Here still, but of no card any more: it waits like any other, or the next start would delete it.
+        long spare = has(sha) ? IOProviderFactory.length(file(sha)) : 0;
         File to = new File(wanted ? dir : incoming, name(sha));
         make(incoming);
         long more = IOProviderFactory.exists(to) ? 0 : IOProviderFactory.length(from);
@@ -390,7 +422,7 @@ final class AttachmentStore {
             for (File f : waiting) size += IOProviderFactory.length(f);
             if (waiting.length >= MAX_WAITING || size > MAX_WAITING_BYTES) throw new Refused(Refused.Why.WAITING, "too many photos wait for a card", null);
         }
-        room(more);
+        room(more - spare);
         File part = new File(tmp, sha + ".part");
         try {
             try (OutputStream os = IOProviderFactory.getOutputStream(part)) {
@@ -398,6 +430,7 @@ final class AttachmentStore {
             }
             if (!IOProviderFactory.renameTo(part, to)) throw new IOException("could not move a received photo into place");
             used = counted() + more;
+            if (spare > 0) deleteCounted(file(sha));
         } catch (IOException | RuntimeException | OutOfMemoryError e) {
             if (IOProviderFactory.exists(part)) IOProviderFactory.delete(part);
             throw new Refused(Refused.Why.FAILED, "could not take in a photo", e);
@@ -406,7 +439,7 @@ final class AttachmentStore {
     }
 
     /** Moves photos that waited for a card, now that one names them; returns how many. All that wait when {@code shas} is null. */
-    synchronized int adopt(Collection<String> shas) {
+    int adopt(Collection<String> shas) {
         File[] waiting = files(incoming);
         if (waiting.length == 0) return 0;
         Set<String> held = held();
@@ -414,75 +447,164 @@ final class AttachmentStore {
         for (File f : waiting) {
             String sha = shaOf(f);
             if (!isPhoto(f) || shas != null && !shas.contains(sha) || !held.contains(sha)) continue;
-            if (has(sha)) deleteCounted(f);
-            else if (IOProviderFactory.renameTo(f, file(sha))) n++;
-            else Log.w(TAG, "could not move " + f.getName() + " to its card");
+            lock.lock();
+            try {
+                if (has(sha)) deleteCounted(f);
+                else if (IOProviderFactory.renameTo(f, file(sha))) n++;
+                else Log.w(TAG, "could not move " + f.getName() + " to its card");
+            } finally { lock.unlock(); }
         }
         return n;
     }
 
     // ------------------------------------------------------------------ deleting
 
-    /** What cards, drafts and open forms need now. */
-    private Set<String> held() {
-        Set<String> out = new HashSet<>(holders.held());
-        for (Set<String> of : forms.values()) out.addAll(of);
+    /** What the open forms need now. */
+    private Set<String> onForms() {
+        Set<String> out = new HashSet<>();
+        synchronized (forms) { for (Set<String> of : forms.values()) out.addAll(of); }
         return out;
     }
 
-    /** Deletes the files of those of these photos nothing needs any more; returns how many. */
-    synchronized int deleteUnheld(Collection<String> shas) {
-        Set<String> held = held();
-        int n = 0;
-        for (String sha : shas) {
-            File f = file(sha);
-            if (!held.contains(sha) && IOProviderFactory.exists(f) && deleteCounted(f)) n++;
+    /**
+     * What cards, drafts and open forms need now. The forms are looked at first: a photo leaves its
+     * form only once its card or draft has it, so it is found in one of them.
+     */
+    private Set<String> held() {
+        Set<String> out = onForms();
+        out.addAll(holders.held());
+        return out;
+    }
+
+    /**
+     * A card or a draft names these photos now. To be told after it does and before anything else
+     * lets go of them, so that a deletion under way leaves them.
+     */
+    void named(Collection<String> shas) { synchronized (forms) { for (Deletion d : deletions) d.since.addAll(shas); } }
+
+    /** Whether photos are being deleted, so that {@link #named} matters. */
+    boolean deleting() { synchronized (forms) { return !deletions.isEmpty(); } }
+
+    /**
+     * Files on their way out, a few at a time ({@link #some}). A photo that was needed when it began
+     * stays, and so does one that is needed since: that is asked again right before each file goes.
+     */
+    final class Deletion {
+        /** What went. */
+        final Found gone = new Found();
+        private final Set<String> keep;
+        /** Got a card, a draft or a form since this began. Guarded by {@link #forms}. */
+        private final Set<String> since = new HashSet<>();
+        private Iterator<File> left;
+        /** Newer files beside the photos of cards stay. */
+        private long at = Long.MAX_VALUE;
+        private long busy, longest;
+
+        /** {@code held}: what cards and drafts need stays too, not only what is on a form. */
+        private Deletion(boolean held) {
+            // Noted first, so that whatever gets a photo while the others are asked is not missed.
+            synchronized (forms) { deletions.add(this); }
+            try { keep = held ? held() : onForms(); } catch (RuntimeException e) { end(); throw e; }
         }
-        return n;
+
+        private Deletion of(List<File> files) { left = files.iterator(); return this; }
+
+        /** Deletes for about this long; true when there is nothing left to do. */
+        boolean some(long ms) {
+            long until = SystemClock.uptimeMillis() + ms;
+            try {
+                do {
+                    if (!left.hasNext()) {
+                        end();
+                        return true;
+                    }
+                    one(left.next());
+                } while (SystemClock.uptimeMillis() < until);
+                return false;
+            } catch (RuntimeException e) { end(); throw e; }
+        }
+
+        /** Nothing more is deleted. */
+        void end() { synchronized (forms) { deletions.remove(this); } }
+
+        private boolean needed(String sha) { synchronized (forms) { return keep.contains(sha) || since.contains(sha); } }
+
+        private boolean newer(File f) {
+            return at != Long.MAX_VALUE && !f.getParentFile().equals(dir) && IOProviderFactory.lastModified(f) > at;
+        }
+
+        private void one(File f) {
+            lock.lock();
+            long start = System.nanoTime();
+            try {
+                boolean photo = isPhoto(f);
+                String sha = shaOf(f);
+                if (photo && needed(sha) || newer(f)) return;
+                long size = IOProviderFactory.length(f);
+                // Moved to its card or deleted by another one meanwhile.
+                if (size == 0 && !IOProviderFactory.exists(f) || !deleteCounted(f) || !photo) return;
+                // Once, should it be in both folders.
+                if (gone.shas.add(sha) && f.getParentFile().equals(incoming)) gone.waiting++;
+                gone.bytes += size;
+            } finally {
+                long took = System.nanoTime() - start;
+                busy += took;
+                longest = Math.max(longest, took);
+                lock.unlock();
+            }
+        }
+
+        /** For the log: how long the lock was held. */
+        String cost() { return busy / 1_000_000 + " ms, " + longest / 1_000_000 + " ms at most for one file"; }
+    }
+
+    private List<File> photosIn(File... folders) {
+        List<File> out = new ArrayList<>();
+        for (File d : folders) for (File f : files(d)) if (isPhoto(f)) out.add(f);
+        return out;
+    }
+
+    /** Deletes the files of those of these photos nothing needs any more. */
+    Deletion unheld(Collection<String> shas) {
+        List<File> files = new ArrayList<>();
+        for (String sha : shas) files.add(file(sha));
+        return new Deletion(true).of(files);
     }
 
     /** Deletes every photo nothing needs; for a start, when all cards and drafts are known. */
-    synchronized int sweep() {
-        Set<String> held = held();
-        int n = 0;
-        for (File f : files(dir)) if (isPhoto(f) && !held.contains(shaOf(f)) && deleteCounted(f)) n++;
-        return n;
-    }
+    Deletion sweep() { return new Deletion(true).of(photosIn(dir)); }
 
     /** Deletes what an earlier run left half done: {@code tmp/}, packages, and received files no card asked for. */
-    synchronized void tidy(long started) {
+    void tidy(long started) {
         for (File d : new File[] { tmp, outgoing }) for (File f : files(d)) if (IOProviderFactory.lastModified(f) < started) delete(f);
-        counted();
+        lock.lock();
+        try { counted(); } finally { lock.unlock(); }
         expire(started);
     }
 
     /** Deletes received files that waited too long for a card; at a start, and before more are taken in. Returns how many. */
-    synchronized int expire(long now) {
+    int expire(long now) {
         int n = 0;
-        for (File f : files(incoming)) if (IOProviderFactory.lastModified(f) < now - INCOMING_MS && deleteCounted(f)) n++;
+        for (File f : files(incoming)) {
+            lock.lock();
+            try { if (IOProviderFactory.lastModified(f) < now - INCOMING_MS && deleteCounted(f)) n++; } finally { lock.unlock(); }
+        }
         return n;
     }
 
     /**
-     * Deletes the photos as a full removal does the cards: with {@code keepLive} all but those held
-     * by what was saved after it began, else, on the next start, all but those newer than {@code at}.
+     * Deletes the photos of a full removal that began at {@code at}: all but those held by what was
+     * saved after it. {@code more} are other files of before it, to go with them. The empty folders
+     * stay, as the camera may be about to write into one.
      */
-    synchronized void wipe(long at, boolean keepLive) {
-        Set<String> held = keepLive ? held() : new HashSet<String>();
-        boolean left = false;
-        for (File f : files(dir)) {
-            if (!isPhoto(f)) continue;
-            if (keepLive ? held.contains(shaOf(f)) : IOProviderFactory.lastModified(f) > at) left = true;
-            else delete(f);
-        }
-        for (File d : new File[] { tmp, incoming, outgoing }) for (File f : files(d)) {
-            // A photo being added right now is not from before.
-            if (IOProviderFactory.lastModified(f) > at) left = true; else delete(f);
-        }
-        used = -1;
-        counted();
-        if (left) return;
-        for (File f : new File[] { tmp, incoming, outgoing, new File(dir, ".nomedia"), dir }) if (IOProviderFactory.exists(f)) delete(f);
+    Deletion wipe(long at, List<File> more) {
+        Deletion d = new Deletion(true);
+        // What is being added or taken in right now is not from before.
+        d.at = at;
+        List<File> all = new ArrayList<>(more);
+        all.addAll(photosIn(dir));
+        for (File in : new File[] { tmp, incoming, outgoing }) all.addAll(Arrays.asList(files(in)));
+        return d.of(all);
     }
 
     /** A removal the user asks for in Settings. {@code UNNEEDED}: what nothing here needs, also what waits for its card. */
@@ -498,30 +620,36 @@ final class AttachmentStore {
         int drafts;
     }
 
+    /** The files {@code what} is about; {@code old} are the photos that count as old. */
+    private List<File> of(Removal what, Set<String> old) {
+        if (what != Removal.OLD) return photosIn(dir, incoming);
+        List<File> out = new ArrayList<>();
+        for (File f : photosIn(dir)) if (old.contains(shaOf(f))) out.add(f);
+        return out;
+    }
+
     /**
      * The photos {@code what} takes; {@code old} are those that count as old. A photo being added at
      * this moment, whose form is still to get it, is in none of them.
      */
-    synchronized Found find(Removal what, Set<String> old) { return go(what, old, null); }
-
-    /** Deletes those of {@code asked} that {@code what} still takes, and returns them. What cards say about them stays. */
-    synchronized Found remove(Removal what, Set<String> old, Set<String> asked) { return go(what, old, asked); }
-
-    /** Only finds them when {@code delete} is null. */
-    private Found go(Removal what, Set<String> old, Set<String> delete) {
+    Found find(Removal what, Set<String> old) {
         Found out = new Found();
-        Set<String> held = what == Removal.UNNEEDED ? held() : new HashSet<String>();
-        for (Set<String> of : forms.values()) held.addAll(of);
-        for (File d : new File[] { dir, incoming }) for (File f : files(d)) {
-            String sha = shaOf(f);
-            if (!isPhoto(f) || held.contains(sha) || what == Removal.OLD && (d == incoming || !old.contains(sha))) continue;
-            long size = IOProviderFactory.length(f);
-            if (delete != null && (!delete.contains(sha) || !deleteCounted(f))) continue;
+        Set<String> keep = what == Removal.UNNEEDED ? held() : onForms();
+        for (File f : of(what, old)) {
+            if (keep.contains(shaOf(f))) continue;
             // Once, should it be in both folders.
-            if (out.shas.add(sha) && d == incoming) out.waiting++;
-            out.bytes += size;
+            if (out.shas.add(shaOf(f)) && f.getParentFile().equals(incoming)) out.waiting++;
+            out.bytes += IOProviderFactory.length(f);
         }
         return out;
+    }
+
+    /** Deletes those of {@code asked} that {@code what} still takes. What cards say about them stays. */
+    Deletion remove(Removal what, Set<String> old, Set<String> asked) {
+        Deletion d = new Deletion(what == Removal.UNNEEDED);
+        List<File> files = new ArrayList<>();
+        for (File f : of(what, old)) if (asked.contains(shaOf(f))) files.add(f);
+        return d.of(files);
     }
 
     private static boolean isPhoto(File f) { return f.getName().endsWith(END) && Photo.isSha(shaOf(f)); }
@@ -547,9 +675,12 @@ final class AttachmentStore {
     }
 
     /** Debug: how many photos are here and what is in the folders beside them. */
-    synchronized String stats() {
-        int n = 0;
-        for (File f : files(dir)) if (isPhoto(f)) n++;
-        return "files=" + n + " tmp=" + files(tmp).length + " incoming=" + files(incoming).length + " outgoing=" + files(outgoing).length + " held=" + held().size() + " forms=" + forms.size() + " bytes=" + counted();
+    String stats() {
+        int open;
+        synchronized (forms) { open = forms.size(); }
+        lock.lock();
+        try {
+            return "files=" + photosIn(dir).size() + " tmp=" + files(tmp).length + " incoming=" + files(incoming).length + " outgoing=" + files(outgoing).length + " held=" + held().size() + " forms=" + open + " bytes=" + counted();
+        } finally { lock.unlock(); }
     }
 }

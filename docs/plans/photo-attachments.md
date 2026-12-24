@@ -255,11 +255,9 @@ New in 0.7.4 to 0.7.6, and what it means for photos
   no photo is deleted in such a run, as cards and drafts not seen may need it,
   and the next start that reads the database deletes what is not needed. The
   same goes for a card that could not be written.
-- Full removal deletes the photos inside `wipeStorageFiles`, by its rules:
-  photos of cards saved after the wipe began stay, and on the next start only
-  files older than the wipe go. A file that is already there and is added
-  again gets a new modification time for this reason. `tmp/` and `incoming/`
-  are emptied.
+- Full removal deletes the photos after the cards, a few at a time (see
+  *Deleting many photos*). Photos of cards saved after it began stay, and so does
+  what came into `tmp/` or `incoming/` since.
 - Nothing goes to the Android gallery, shared storage or `atak/attachments`.
   `attachments/` holds an empty `.nomedia`: ATAK has none above it, so a later
   media scan could otherwise list the photos in the gallery.
@@ -737,6 +735,72 @@ skipped if the device holds other photos) and `SettingsTest` (two). Looked at in
 both languages at 640 dp, at 767 dp in two columns and at the size of a phone in
 landscape. Not tested: a removal on one device with the photo on another, which is
 part of the test with two devices.
+
+### Deleting many photos (2026-12-24)
+
+One lock guarded the whole store, and a deletion held it from the first file to the
+last, at 8 to 12 ms a file. The UI thread needs the same lock to close a form, so ATAK
+stood still until thousands of photos were gone. The lock for storing cards was held as
+long by a full removal, so saving a card waited as well. Now:
+
+- What the open forms hold has a lock of its own, under which no file is touched. The
+  UI thread takes only that one.
+- The lock on the files is taken for one file at a time, and is fair, so a photo being
+  added waits for about one file.
+- A deletion works for 100 ms and then goes to the end of the queue of the storage
+  thread. Drafts, cards and received photos get their turn in between, and a stop of the
+  plugin does not wait for the rest.
+- What is needed is looked up once when a deletion begins. From then on a photo that a
+  form, a draft, a card or a received package gets is noted for every deletion under
+  way, and each file is checked against both right before it goes. A new holder is
+  noted before an old one lets go. The space in use is counted down with each file.
+- A full removal holds the lock for storing cards only while the cards are removed. Its
+  marker `wipe_pending` is then replaced by `wipe_files_pending`, and the photos and the
+  `migrated` files go like any other deletion. If it is cut short, the next start does the
+  rest once it has read the cards, so that a card saved since keeps its photos. A second
+  full removal keeps its marker when the first one ends. The empty folders stay, as the
+  camera may be about to write into `tmp/`.
+- Cut short, what nothing needs goes at the next start, as before. *Old* and *All* are not
+  taken up again: what is left is whole, still on its cards and counted.
+
+Left as it is, as it does not grow with the photos deleted, or is not on the UI thread:
+
+- A photo that nothing held gets a card in the very milliseconds in which its file is
+  deleted: it is then not on this device, as if the card had come a moment later.
+- Storing a card waits while the cards of a full removal go from the database.
+- The first count of the space in use, taking in one received photo (2 MB at most) and
+  packing hold the lock on the files. Only a photo being added can wait for them.
+- Stopping the plugin waits for the storage thread, 2 seconds at most.
+
+Times on supply-tablet, with photos of 300 KB, ten on a card. *Alone* is the same step with
+nothing being deleted; the times are checked four times a second, so 0.3 s more or less
+says nothing. The UI thread was held up 0.2 to 0.4 s in all steps with the change, which
+includes drawing the screen, and up to 9.8 s before it. The last line of the table is the exception.
+
+| While they are deleted | Alone | 852 before | 852 now | 6,800 now |
+|---|---|---|---|---|
+| Back to the list | 0.6–0.8 s | 10.7 s | 0.6 s | 0.4 s |
+| Open a card with three photos | 0.1–0.4 s | 1.0 s | 0.4 s | 0.3 s |
+| Open Settings | 0.6–0.7 s | 1.5 s | 1.2 s | 0.8 s |
+| Add a photo | 0.6 s | 9.2 s | 1.5 s | 0.9 s |
+| The same, until its draft is stored | 0.5–1.0 s | 9.2 s | 1.5 s | 0.5 s |
+| Save a new card after a full removal | not measured | 9.0 s | 0.7 s | 6.9 s, see below |
+| All photos gone | | 9.3–11.4 s | 8.5–10.4 s | 97 s |
+
+Mostly one file took 10 to 15 ms, at most 0.1 s with 852 photos and once 0.4 s with 6,800. The
+6,800 were not measured before the change: a run was cut short, and 852 show the cause.
+
+The 6.9 s are not from the photos. A full removal also takes the markers of its cards off the
+map, 200 at a time on the UI thread, at about 10 ms each on this emulator: 7.0 s for 681
+cards, with the UI thread held up 2.6 s at most. That is as it was and is left for later.
+
+On a phone, going back to the list while 850 photos were deleted took 5.3 s before the change and 0.1 s
+with it, and 0.5 s with 6,800, which were gone in 38 s. 680 markers took 1.0 s there. All times are in
+`docs/testing/large-data-test-plan.md`, *Removing many photos on the phone*.
+
+Tests: `AttachmentStoreTest` (reused, added and received during a deletion, stopped half
+way, the UI calls while a file is being written) and `PhotoDeletionTest` (the same with 400
+photos on 40 cards, in ATAK). `PhotoDeletionTimes` measures, only when asked for.
 
 ## Open questions
 

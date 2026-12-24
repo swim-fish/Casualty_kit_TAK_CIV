@@ -243,7 +243,7 @@ public class AttachmentStoreTest {
         limit = 1;
         assertEquals("one that is here takes no more room", one, add("B", RED).sha);
         store.tidy(System.currentTimeMillis());
-        assertEquals(0, store.sweep());
+        assertEquals(0, all(store.sweep()).shas.size());
         assertEquals(set(one), photos());
         refused(AttachmentStore.Refused.Why.FULL, () -> add("A", GREEN));
 
@@ -271,17 +271,17 @@ public class AttachmentStoreTest {
         assertEquals(1, store.expire(System.currentTimeMillis()));
         counted();
         store.release("A");
-        assertEquals(1, store.deleteUnheld(Collections.singleton(red)));
+        assertEquals(1, all(store.unheld(Collections.singleton(red))).shas.size());
         counted();
-        assertEquals(1, store.sweep());
+        assertEquals(1, all(store.sweep()).shas.size());
         counted();
         AttachmentStore next = new AttachmentStore(dir, () -> needed, () -> limit);
         next.tidy(System.currentTimeMillis());
         assertEquals("counted at a start", store.used(), next.used());
-        store.wipe(System.currentTimeMillis() + 5000, true);
+        all(store.wipe(System.currentTimeMillis() + 5000, Collections.<File>emptyList()));
         counted();
         needed.clear();
-        store.wipe(Long.MAX_VALUE, false);
+        all(store.wipe(Long.MAX_VALUE, Collections.<File>emptyList()));
         assertEquals(0, store.used());
     }
 
@@ -389,17 +389,17 @@ public class AttachmentStoreTest {
         String sha = add("CARD-A", RED).sha;
         add("CARD-B", RED);
         Set<String> one = Collections.singleton(sha);
-        assertEquals("two open forms", 0, store.deleteUnheld(one));
+        assertEquals("two open forms", 0, all(store.unheld(one)).shas.size());
         assertEquals(one, store.release("CARD-A"));
-        assertEquals("one open form", 0, store.deleteUnheld(one));
+        assertEquals("one open form", 0, all(store.unheld(one)).shas.size());
         needed.add(sha);
         store.release("CARD-B");
-        assertEquals("on a card", 0, store.deleteUnheld(one));
+        assertEquals("on a card", 0, all(store.unheld(one)).shas.size());
         assertEquals(one, photos());
         needed.clear();
-        assertEquals(1, store.deleteUnheld(one));
+        assertEquals(1, all(store.unheld(one)).shas.size());
         assertTrue(photos().isEmpty());
-        assertEquals("gone already", 0, store.deleteUnheld(one));
+        assertEquals("gone already", 0, all(store.unheld(one)).shas.size());
     }
 
     @Test public void theSweepKeepsWhatIsNeededAndWhatIsNotOurs() throws Exception {
@@ -407,7 +407,7 @@ public class AttachmentStoreTest {
         store.release("X");
         needed.add(card);
         Files.write(new File(dir, "notes.txt").toPath(), new byte[1]);
-        assertEquals(1, store.sweep());
+        assertEquals(1, all(store.sweep()).shas.size());
         assertEquals(set(card, form), photos());
         assertFalse(store.has(none));
         assertTrue(names(dir).contains("notes.txt"));
@@ -438,22 +438,26 @@ public class AttachmentStoreTest {
         store.releaseAll();
         long wipe = System.currentTimeMillis();
         needed.add(after);
-        store.wipe(wipe, true);
+        all(store.wipe(wipe, Collections.<File>emptyList()));
         assertEquals("saved after it began", set(after), photos());
 
-        // Stopped in between; the next start goes by time, as no card is loaded yet.
-        needed.clear();
+        // Stopped in between: the next start knows its cards, and what came after it began is told by its time.
         before = add("X", RED).sha;
         store.releaseAll();
-        at(store.file(before), wipe - 5000);
-        at(store.file(after), wipe + 5000);
         at(new File(dir, "tmp/x.in"), wipe - 5000);
-        store.wipe(wipe, false);
+        at(new File(dir, "tmp/y.in"), wipe + 5000);
+        File old = new File(root, "old.cot");
+        at(old, wipe - 5000);
+        all(store.wipe(wipe, Collections.singletonList(old)));
         assertEquals(set(after), photos());
-        assertTrue(names(new File(dir, "tmp")).isEmpty());
+        assertEquals(set("y.in"), names(new File(dir, "tmp")));
+        assertFalse(old.exists());
 
-        store.wipe(Long.MAX_VALUE, false);
-        assertFalse("nothing left, not even the folder", dir.exists());
+        needed.clear();
+        all(store.wipe(Long.MAX_VALUE, Collections.<File>emptyList()));
+        assertTrue(photos().isEmpty());
+        assertTrue(names(new File(dir, "tmp")).isEmpty());
+        assertEquals(0, store.used());
         add("X", RED);
         assertEquals("and it works again", 1, photos().size());
     }
@@ -477,10 +481,10 @@ public class AttachmentStoreTest {
         assertTrue(store.has(loose));
 
         // Not what was not asked about, nor what is needed since.
-        assertEquals(set(loose), store.remove(AttachmentStore.Removal.UNNEEDED, new HashSet<>(), set(loose, held)).shas);
+        assertEquals(set(loose), all(store.remove(AttachmentStore.Removal.UNNEEDED, new HashSet<>(), set(loose, held))).shas);
         assertFalse(store.has(loose));
         needed.add(waits);
-        assertTrue(store.remove(AttachmentStore.Removal.UNNEEDED, new HashSet<>(), set(waits)).shas.isEmpty());
+        assertTrue(all(store.remove(AttachmentStore.Removal.UNNEEDED, new HashSet<>(), set(waits))).shas.isEmpty());
 
         // Old: only of those it is told, and not the one a form is still to get.
         assertEquals(set(held), store.find(AttachmentStore.Removal.OLD, set(held, form, waits)).shas);
@@ -488,15 +492,155 @@ public class AttachmentStoreTest {
 
         f = store.find(AttachmentStore.Removal.ALL, new HashSet<>());
         assertEquals(set(held, waits), f.shas);
-        assertEquals(f.bytes, store.remove(AttachmentStore.Removal.ALL, new HashSet<>(), f.shas).bytes);
+        assertEquals(f.bytes, all(store.remove(AttachmentStore.Removal.ALL, new HashSet<>(), f.shas)).bytes);
         assertEquals(set(form), photos());
         assertEquals(store.file(form).length(), store.used());
 
         // A card still names them: no error at a start, and one that comes again is taken in.
         store.tidy(0);
-        assertEquals(0, store.sweep());
+        assertEquals(0, all(store.sweep()).shas.size());
         assertTrue(store.takeIn(waits, other.file(waits)));
         assertEquals(store.file(form).length() + store.file(waits).length(), store.used());
+    }
+
+    /** Deletes to the end. */
+    private static AttachmentStore.Found all(AttachmentStore.Deletion d) {
+        assertTrue(d.some(60_000));
+        return d.gone;
+    }
+
+    /** Photos nothing holds. */
+    private java.util.List<String> loose(int n) throws Exception {
+        java.util.List<String> out = new java.util.ArrayList<>();
+        for (int i = 0; i < n; i++) out.add(add("X", 0xff000000 | (i + 1) * 0x1a1a1a).sha);
+        store.release("X");
+        counted();
+        return out;
+    }
+
+    /** One file for each call. */
+    private void one(AttachmentStore.Deletion d) throws Exception {
+        assertFalse(d.some(0));
+        counted();
+    }
+
+    @Test public void whatIsNeededSinceADeletionBeganStays() throws Exception {
+        java.util.List<String> p = loose(8);
+        File theirs = new File(root, "theirs.jpg");
+        Files.copy(store.file(p.get(4)).toPath(), theirs.toPath());
+        AttachmentStore.Deletion d = store.unheld(p);
+        assertTrue(store.deleting());
+        one(d);
+        assertFalse(store.has(p.get(0)));
+
+        // A card names one, and a second one from a form that is closed once its card has it.
+        needed.add(p.get(1));
+        store.named(set(p.get(1)));
+        assertEquals("the same picture again", p.get(2), add("FORM", 0xff000000 | 3 * 0x1a1a1a).sha);
+        needed.add(p.get(2));
+        store.named(set(p.get(2)));
+        store.release("FORM");
+        // One is on a form that stays open, and one comes from another device again, for a card that is not here.
+        assertEquals(p.get(3), add("OPEN", 0xff000000 | 4 * 0x1a1a1a).sha);
+        assertFalse(store.takeIn(p.get(4), theirs));
+        assertEquals("waits like any other", set(p.get(4) + ".jpg"), names(new File(dir, "incoming")));
+        counted();
+        String fresh = add("OPEN", RED).sha;
+        for (int i = 1; i < 7; i++) one(d);
+        assertTrue(d.some(60_000));
+        assertFalse(store.deleting());
+        counted();
+        assertEquals(set(p.get(1), p.get(2), p.get(3), fresh), photos());
+        assertEquals(set(p.get(0), p.get(5), p.get(6), p.get(7)), d.gone.shas);
+        needed.add(p.get(4));
+        assertEquals("and gets its card", 1, store.adopt(null));
+
+        // The one that takes all photos does not take what came to a card meanwhile either.
+        d = store.remove(AttachmentStore.Removal.ALL, new HashSet<>(), new HashSet<>(Arrays.asList(p.get(1), p.get(2), p.get(4))));
+        store.named(set(p.get(2)));
+        assertEquals(set(p.get(1), p.get(4)), all(d).shas);
+        assertTrue(store.has(p.get(2)));
+        counted();
+    }
+
+    @Test public void aDeletionStoppedHalfWayIsFinishedByTheNextStart() throws Exception {
+        java.util.List<String> p = loose(5);
+        needed.add(p.get(4));
+        AttachmentStore.Deletion d = store.unheld(p);
+        one(d);
+        one(d);
+        d.end();
+        assertFalse(store.deleting());
+        store = new AttachmentStore(dir, () -> needed, () -> limit);
+        store.tidy(System.currentTimeMillis());
+        counted();
+        assertEquals(2, all(store.sweep()).shas.size());
+        assertEquals(set(p.get(4)), photos());
+        counted();
+
+        // And so is a full removal, but for what came since.
+        needed.clear();
+        loose(5);
+        long wipe = System.currentTimeMillis() + 1000;
+        d = store.wipe(wipe, Collections.<File>emptyList());
+        one(d);
+        d.end();
+        store = new AttachmentStore(dir, () -> needed, () -> limit);
+        store.tidy(System.currentTimeMillis());
+        String after = add("OPEN", BLUE).sha;
+        all(store.wipe(wipe, Collections.<File>emptyList()));
+        assertEquals(set(after), photos());
+        counted();
+    }
+
+    @Test public void theCameraCanStillWriteAfterAFullRemoval() throws Exception {
+        loose(2);
+        // The file is made by the camera app, later.
+        File picture = store.newTemp();
+        assertFalse(picture.exists());
+        all(store.wipe(System.currentTimeMillis(), Collections.<File>emptyList()));
+        assertTrue(photos().isEmpty());
+        Files.write(picture.toPath(), new byte[1]);
+        assertTrue(picture.exists());
+    }
+
+    /** What the screens ask of the store, while a file is being worked on for as long as it takes. */
+    @Test public void theScreensDoNotWaitForAFile() throws Exception {
+        String here = add("A", RED).sha;
+        final File in = theirs("slow.jpg", noise(80, 60, 50));
+        final String sha = AttachmentStore.check(in);
+        final java.util.concurrent.CountDownLatch busy = new java.util.concurrent.CountDownLatch(1), go = new java.util.concurrent.CountDownLatch(1);
+        final File slow = new File(in.getPath()) {
+            @Override public String getPath() {
+                if (new File(dir, "tmp/" + sha + ".part").exists()) {
+                    busy.countDown();
+                    try { go.await(); } catch (InterruptedException e) { throw new IllegalStateException(e); }
+                }
+                return super.getPath();
+            }
+        };
+        java.util.concurrent.ExecutorService other = java.util.concurrent.Executors.newFixedThreadPool(2);
+        try {
+            java.util.concurrent.Future<Boolean> taking = other.submit(() -> store.takeIn(sha, slow));
+            assertTrue(busy.await(10, java.util.concurrent.TimeUnit.SECONDS));
+            other.submit(() -> {
+                store.named(set(here));
+                store.deleting();
+                store.used();
+                store.full();
+                store.newTemp();
+                assertTrue(store.has(here));
+                assertEquals(set(here), store.release("A"));
+                store.releaseAll();
+                return null;
+            }).get(5, java.util.concurrent.TimeUnit.SECONDS);
+            assertFalse("it was held all the time", taking.isDone());
+            go.countDown();
+            assertFalse(taking.get(10, java.util.concurrent.TimeUnit.SECONDS));
+        } finally {
+            go.countDown();
+            other.shutdown();
+        }
     }
 
     private static Bitmap flat(int colour) {
@@ -513,7 +657,7 @@ public class AttachmentStoreTest {
         b.eraseColor(RED);
         try (OutputStream os = new FileOutputStream(in)) { b.compress(Bitmap.CompressFormat.PNG, 95, os); }
         final boolean[] stop = { false };
-        Thread check = new Thread(() -> { while (!stop[0]) { store.deleteUnheld(Collections.singleton(sha)); Thread.yield(); } });
+        Thread check = new Thread(() -> { while (!stop[0]) { all(store.unheld(Collections.singleton(sha))); Thread.yield(); } });
         check.start();
         try {
             for (int i = 0; i < 100; i++) {

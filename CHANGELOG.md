@@ -29,6 +29,9 @@ them on, but do not show them.
 - *Settings > Remove photos* removes the photos no card or draft uses, those older than 30, 90 or 180
   days, or all of them, from this device only. Each shows the number and size first and asks. Cards
   stay as they are, and nothing is sent.
+- Deleting many photos, with these or with their cards, goes on in the background while you work. If ATAK
+  is closed before it is done, the next start deletes the rest of what no card needs. A removal of old
+  photos or of all is not taken up again: what is left stays until you remove it.
 
 ### Settings
 

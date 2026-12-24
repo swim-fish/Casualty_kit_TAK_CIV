@@ -161,7 +161,7 @@ class Repo implements CotServiceRemote.CotEventListener {
     /** Where the card files go once they are in the database: a backup, never loaded again. */
     private static final String MIGRATED = "migrated";
     /** The photo files; what cards and drafts need of them is in {@link #photosHeld}. */
-    private AttachmentStore photos;
+    private volatile AttachmentStore photos;
     /**
      * Whether every stored card and draft is known, so that a photo none of them names is not
      * needed. False while they load, and for a run that could not open the database: photos are
@@ -197,6 +197,8 @@ class Repo implements CotServiceRemote.CotEventListener {
     private final java.util.Set<String> pendingDeletes = new java.util.HashSet<>();
     /** Marker written before a full wipe so an interrupted wipe finishes on the next start. */
     private static final String WIPE_MARKER = "wipe_pending";
+    /** Takes its place once the cards are gone, until the files beside them are too. The next start then has a new database, which stays. */
+    private static final String WIPE_FILES_MARKER = "wipe_files_pending";
     /** Commands from adb for testing; debug builds only. */
     private DebugCommands debug;
     private static final String META_ICON = "casualtykit_icon";
@@ -271,6 +273,7 @@ class Repo implements CotServiceRemote.CotEventListener {
             @Override public void run() {
                 final int n = openAndLoad();
                 if (!started) return;
+                finishWipeOfFiles();
                 loadSendLog();
                 List<Runnable> held;
                 synchronized (whileLoading) {
@@ -501,9 +504,14 @@ class Repo implements CotServiceRemote.CotEventListener {
             Summary again = Summary.fromEvent(kind, event);
             if (again != null) sum = again;
         }
+        // A photo is never in neither of the two: see photosHeld.
+        java.util.Set<String> unread = kind == CardStorage.Kind.NEWER ? Photo.shasIn(event) : null, named = unread == null ? null : photosOfUnread.put(uid, unread);
         Summary was = summaries.put(uid, sum);
+        java.util.Set<String> gained = sum.photos();
+        if (was != null) gained.removeAll(was.photos());
+        photos.named(gained);
+        if (unread != null) photos.named(unread); else named = photosOfUnread.remove(uid);
         java.util.Set<String> lost = was == null ? new java.util.HashSet<>() : was.photos();
-        java.util.Set<String> named = kind == CardStorage.Kind.NEWER ? photosOfUnread.put(uid, Photo.shasIn(event)) : photosOfUnread.remove(uid);
         if (named != null) lost.addAll(named);
         lost.removeAll(sum.photos());
         synchronized (deleteLock) {
@@ -519,8 +527,6 @@ class Repo implements CotServiceRemote.CotEventListener {
             }
         }
         checkPhotos(lost);
-        java.util.Set<String> gained = sum.photos();
-        if (was != null) gained.removeAll(was.photos());
         adoptPhotos(gained);
     }
 
@@ -573,6 +579,8 @@ class Repo implements CotServiceRemote.CotEventListener {
     /** Keeps a draft on this device, replacing the card's earlier one. */
     void keepDraft(final Draft d) {
         Draft was = drafts.put(d.uid, d);
+        // Reading them takes a moment, and one that begins later sees the draft.
+        if (photos.deleting()) photos.named(d.photos());
         draftIo(db -> db.putDraft(d));
         if (was != null) checkPhotosOf(java.util.Collections.singletonList(was));
         java.util.Set<String> named = photosOfUnreadDrafts.remove(d.uid);
@@ -615,13 +623,16 @@ class Repo implements CotServiceRemote.CotEventListener {
     /** The open form of {@code card} was saved, kept as a draft or given up. */
     void releasePhotos(String card) { checkPhotos(photos.release(card)); }
 
-    /** Every photo a card or a draft on this device needs the file of. */
+    /**
+     * Every photo a card or a draft on this device needs the file of. In the order in which a photo
+     * can move on, from a draft to its card, so that one that does so meanwhile is seen in one of them.
+     */
     private java.util.Set<String> photosHeld() {
         java.util.Set<String> out = new java.util.HashSet<>();
-        for (Summary s : summaries.values()) if (s.casualty != null && !s.casualty.photos.isEmpty()) out.addAll(s.photos());
+        for (java.util.Set<String> named : photosOfUnreadDrafts.values()) out.addAll(named);
         for (Draft d : drafts.values()) out.addAll(d.photos());
         for (java.util.Set<String> named : photosOfUnread.values()) out.addAll(named);
-        for (java.util.Set<String> named : photosOfUnreadDrafts.values()) out.addAll(named);
+        for (Summary s : summaries.values()) if (s.casualty != null && !s.casualty.photos.isEmpty()) out.addAll(s.photos());
         return out;
     }
 
@@ -647,19 +658,44 @@ class Repo implements CotServiceRemote.CotEventListener {
     }
 
     private void deleteUnheld(AttachmentStore files, java.util.Collection<String> shas) {
-        if (shas.isEmpty() || !photosKnown) return;
-        int n = files.deleteUnheld(shas);
-        if (n > 0) Log.i(TAG, "deleted " + n + " photos no card or draft has any more");
+        if (shas.isEmpty() || !photosKnown || files != photos) return;
+        final AttachmentStore.Deletion d = files.unheld(shas);
+        inTurns(d, () -> {
+            int n = d.gone.shas.size();
+            if (n > 0) Log.i(TAG, "deleted " + n + " photos no card or draft has any more; lock held " + d.cost());
+        });
+    }
+
+    /** How long photos are deleted before what else waits for the storage thread gets its turn. */
+    private static final long DELETE_MS = 100;
+
+    /**
+     * Deletes photos on the storage thread, a few at a time: thousands take a minute, and drafts and
+     * received photos would wait for all of them. A stop of the plugin ends it: the next start deletes
+     * what nothing needs. {@code then} runs there once all are gone.
+     */
+    private void inTurns(final AttachmentStore.Deletion d, final Runnable then) { inTurns(ioExecutor, d, then); }
+
+    private void inTurns(final java.util.concurrent.ExecutorService io, final AttachmentStore.Deletion d, final Runnable then) {
+        if (d.some(DELETE_MS)) { then.run(); return; }
+        try {
+            if (io != null) { io.execute(guarded(() -> inTurns(io, d, then))); return; }
+        } catch (java.util.concurrent.RejectedExecutionException ignored) { }
+        d.end();
+        Log.i(TAG, "stopped while photos were deleted; " + d.gone.shas.size() + " are gone");
     }
 
     private void sweepPhotos() {
         final AttachmentStore files = photos;
         onIo(() -> {
             // Everything was removed meanwhile, which takes care of the photos too.
-            if (storage == null) return;
+            if (storage == null || files != photos) return;
             files.adopt(null);
-            int n = files.sweep();
-            Log.i(TAG, "photos at start: " + files.stats() + (n > 0 ? ", deleted " + n + " not needed" : ""));
+            final AttachmentStore.Deletion d = files.sweep();
+            inTurns(d, () -> {
+                int n = d.gone.shas.size();
+                Log.i(TAG, "photos at start: " + files.stats() + (n > 0 ? ", deleted " + n + " not needed; lock held " + d.cost() : ""));
+            });
         });
     }
 
@@ -762,20 +798,23 @@ class Repo implements CotServiceRemote.CotEventListener {
     private void photosFor(final AttachmentStore.Removal what, final int days, final java.util.Set<String> remove, final PhotosFound then) {
         final AttachmentStore files = photos;
         onIo(() -> {
-            AttachmentStore.Found f = null;
-            if (photosKnown || what == AttachmentStore.Removal.ALL) {
-                java.util.Set<String> old = what == AttachmentStore.Removal.OLD
-                        ? photosBefore(System.currentTimeMillis() - days * 24L * 60 * 60 * 1000) : java.util.Collections.<String>emptySet();
-                f = remove == null ? files.find(what, old) : files.remove(what, old, remove);
+            if (files != photos) return;
+            if (!photosKnown && what != AttachmentStore.Removal.ALL) { postToMap(() -> then.done(null), 0); return; }
+            java.util.Set<String> old = what == AttachmentStore.Removal.OLD
+                    ? photosBefore(System.currentTimeMillis() - days * 24L * 60 * 60 * 1000) : java.util.Collections.<String>emptySet();
+            if (remove == null) {
+                final AttachmentStore.Found f = files.find(what, old);
                 for (Draft d : drafts.values()) if (!java.util.Collections.disjoint(d.photos(), f.shas)) f.drafts++;
                 for (java.util.Set<String> named : photosOfUnreadDrafts.values()) if (!java.util.Collections.disjoint(named, f.shas)) f.drafts++;
-                if (remove != null) {
-                    Log.i(TAG, "removed " + f.shas.size() + " photos from this device, " + f.bytes + " bytes: " + what);
-                    if (!f.shas.isEmpty()) photosCame();
-                }
+                postToMap(() -> then.done(f), 0);
+                return;
             }
-            final AttachmentStore.Found found = f;
-            postToMap(() -> then.done(found), 0);
+            final AttachmentStore.Deletion d = files.remove(what, old, remove);
+            inTurns(d, () -> {
+                Log.i(TAG, "removed " + d.gone.shas.size() + " photos from this device, " + d.gone.bytes + " bytes: " + what + "; lock held " + d.cost());
+                if (!d.gone.shas.isEmpty()) photosCame();
+                postToMap(() -> then.done(d.gone), 0);
+            });
         });
     }
 
@@ -1619,6 +1658,7 @@ class Repo implements CotServiceRemote.CotEventListener {
         photosOfUnreadDrafts.clear();
         photos.releaseAll();
         photosKnown = true;
+        final AttachmentStore files = photos;
         final SqliteCardStorage db = storage;
         storage = null;
         // Files from now on; every card left in memory is held there.
@@ -1633,13 +1673,13 @@ class Repo implements CotServiceRemote.CotEventListener {
                     db.close();
                 }
                 wipeStorageFiles(wipeAt, true);
-                if (IOProviderFactory.exists(marker)) IOProviderFactory.delete(marker);
+                cardsWiped(wipeAt);
             }
-            Log.i(TAG, "removed all card data: " + count + " cards");
-            if (onDone != null) {
-                MapView mv = MapView.getMapView();
-                if (mv != null) mv.post(() -> onDone.onDone(count));
-            }
+            // Not under that lock: a card saved now would wait on the UI thread until all photos are gone.
+            wipeFiles(files, wipeAt, () -> {
+                Log.i(TAG, "removed all card data: " + count + " cards");
+                if (onDone != null) postToMap(() -> onDone.onDone(count), 0);
+            });
         };
         java.util.concurrent.ExecutorService ex = ioExecutor;
         if (ex != null && !ex.isShutdown()) {
@@ -1656,12 +1696,53 @@ class Repo implements CotServiceRemote.CotEventListener {
         long wipeAt = Long.MAX_VALUE;
         try { wipeAt = Long.parseLong(read(marker).trim()); } catch (Exception ignored) { }
         wipeStorageFiles(wipeAt, false);
-        IOProviderFactory.delete(marker);
+        cardsWiped(wipeAt);
         Log.i(TAG, "finished pending full removal from an earlier run");
     }
 
+    /** From here on only {@link #wipeFiles} is left to finish. */
+    private void cardsWiped(long wipeAt) {
+        write(new File(dir, WIPE_FILES_MARKER), String.valueOf(wipeAt));
+        File marker = new File(dir, WIPE_MARKER);
+        if (IOProviderFactory.exists(marker)) IOProviderFactory.delete(marker);
+    }
+
     /**
-     * Deletes the card database, {@link #MIGRATED}, the send log, {@code .cot} files in {@link #dir} and the photos.
+     * The rest of a full removal an earlier run did not come to the end of, once the cards of this one
+     * are read, as they may have such a photo again. When they could not be, a later start does it.
+     */
+    private void finishWipeOfFiles() {
+        File marker = new File(dir, WIPE_FILES_MARKER);
+        if (!photosKnown || !IOProviderFactory.exists(marker)) return;
+        final long wipeAt = wipeTime(marker);
+        final AttachmentStore files = photos;
+        onIo(() -> wipeFiles(files, wipeAt, () -> Log.i(TAG, "that was left of an earlier run")));
+    }
+
+    /** Deletes {@link #MIGRATED} and the photos of a full removal. Storage thread. */
+    private void wipeFiles(AttachmentStore files, long wipeAt, final Runnable then) {
+        if (files != photos) return;
+        final File kept = new File(dir, MIGRATED);
+        File[] old = IOProviderFactory.exists(kept) ? IOProviderFactory.listFiles(kept) : null;
+        final AttachmentStore.Deletion d = files.wipe(wipeAt, old == null ? java.util.Collections.<File>emptyList() : java.util.Arrays.asList(old));
+        inTurns(d, () -> {
+            File[] left = IOProviderFactory.exists(kept) ? IOProviderFactory.listFiles(kept) : null;
+            if (left != null && left.length == 0) IOProviderFactory.delete(kept);
+            Log.i(TAG, "removed the files of a full removal, " + d.gone.shas.size() + " photos; lock held " + d.cost());
+            File marker = new File(dir, WIPE_FILES_MARKER);
+            // Not that of another full removal, begun meanwhile.
+            if (IOProviderFactory.exists(marker) && wipeTime(marker) == wipeAt) IOProviderFactory.delete(marker);
+            then.run();
+        });
+    }
+
+    /** When the full removal began that this marker is of. */
+    private static long wipeTime(File marker) {
+        try { return Long.parseLong(read(marker).trim()); } catch (Exception e) { return IOProviderFactory.lastModified(marker); }
+    }
+
+    /**
+     * Deletes the card database, the send log and {@code .cot} files in {@link #dir}; the rest is for {@link #wipeFiles}.
      * When {@code keepLive} is true, any {@code .cot} belonging to a card saved after the wipe began
      * (present in {@link #summaries}) is spared; during startup recovery, files newer than {@code wipeAt}
      * are spared.
@@ -1686,13 +1767,6 @@ class Repo implements CotServiceRemote.CotEventListener {
                     IOProviderFactory.delete(f);
                 }
             }
-            File kept = new File(dir, MIGRATED);
-            if (IOProviderFactory.exists(kept)) {
-                File[] old = IOProviderFactory.listFiles(kept);
-                if (old != null) for (File f : old) IOProviderFactory.delete(f);
-                IOProviderFactory.delete(kept);
-            }
-            photos.wipe(wipeAt, keepLive);
         } catch (Exception e) {
             Log.e(TAG, "could not remove all card data", e);
         }
