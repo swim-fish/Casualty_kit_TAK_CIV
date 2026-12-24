@@ -819,7 +819,48 @@
     <string name="photo_making">Making the photo…</string>
     <string name="photo_unsaved">NOT SAVED</string>
     <string name="photo_unsaved_note">Not saved yet</string>
-    <string name="photo_stay">Sending the card tells others which photos it has. The images stay on this device.</string>
+    <string name="photo_stay">Sending the card tells others which photos it has, not the images. Send those with Send photos.</string>
+    <string name="photo_send">Send photos</string>
+    <string name="photo_send_title">Send the photos of %1$s?</string>
+    <plurals name="photo_send_message">
+        <item quantity="one">%1$d photo goes to the contacts you choose next.</item>
+        <item quantity="other">%1$d photos go to the contacts you choose next.</item>
+    </plurals>
+    <plurals name="photo_send_unsaved">
+        <item quantity="one">%1$d photo that is not saved yet is left out.</item>
+        <item quantity="other">%1$d photos that are not saved yet are left out.</item>
+    </plurals>
+    <plurals name="photo_send_away">
+        <item quantity="one">%1$d photo is not on this device and is left out.</item>
+        <item quantity="other">%1$d photos are not on this device and are left out.</item>
+    </plurals>
+    <string name="photo_send_note">The contacts need CasualtyKit to see them, and the card, which is sent as usual. A TAK Server the photos go through keeps a copy until it is deleted there.</string>
+    <string name="photo_send_choose">Choose contacts</string>
+    <string name="photo_sending">Sending the photos of %1$s…</string>
+    <string name="photo_sent">Photos of %1$s received by %2$s</string>
+    <string name="photo_not_sent">Photos of %1$s NOT received by %2$s</string>
+    <string name="photo_send_failed">The photos of %1$s could not be sent.</string>
+    <plurals name="photo_received">
+        <item quantity="one">%1$d casualty photo received from %2$s</item>
+        <item quantity="other">%1$d casualty photos received from %2$s</item>
+    </plurals>
+    <plurals name="photo_received_early">
+        <item quantity="one">%1$d casualty photo received from %2$s. It shows once its card is here.</item>
+        <item quantity="other">%1$d casualty photos received from %2$s. They show once their card is here.</item>
+    </plurals>
+    <string name="photo_received_none">The casualty photos from %1$s were not kept: their card was withdrawn, they were removed from it, or they could not be read or are too large.</string>
+    <plurals name="photo_received_full">
+        <item quantity="one">%1$d casualty photo from %2$s was not kept: the space for photos is full. Raise the limit in Settings and ask for it again.</item>
+        <item quantity="other">%1$d casualty photos from %2$s were not kept: the space for photos is full. Raise the limit in Settings and ask for them again.</item>
+    </plurals>
+    <plurals name="photo_received_no_space">
+        <item quantity="one">%1$d casualty photo from %2$s was not kept: not enough free space on this device.</item>
+        <item quantity="other">%1$d casualty photos from %2$s were not kept: not enough free space on this device.</item>
+    </plurals>
+    <plurals name="photo_received_too_many">
+        <item quantity="one">%1$d casualty photo from %2$s was not kept: its card is not here, and too many photos wait for a card already.</item>
+        <item quantity="other">%1$d casualty photos from %2$s were not kept: their card is not here, and too many photos wait for a card already.</item>
+    </plurals>
     <string name="photo_not_here">Not on this device</string>
     <string name="photo_one">Photo: %1$s</string>
     <string name="photo_close">‹  Back to the card</string>
@@ -843,6 +884,13 @@
     <string name="photo_reminder_note">A reminder to leave out faces, name tapes and tattoos. Turned on again, it is shown before the next photo.</string>
     <string-array name="photo_reminder_entries"><item>Before the first photo on this device</item><item>Off</item></string-array>
     <string-array name="photo_reminder_values" translatable="false"><item>first</item><item>off</item></string-array>
+    <string name="photo_limit">Photo storage limit</string>
+    <string name="photo_limit_use">In use: %1$s of %2$s</string>
+    <string name="photo_limit_reached">Full: new photos are not kept.</string>
+    <string name="photo_limit_note">How much space photos may take on this device. When it is full, photos taken here or received are not kept, but cards still are. Photos are never deleted to make room, even if you choose less than is in use.</string>
+    <string-array name="photo_limit_entries"><item>400 MB</item><item>800 MB</item><item>1.6 GB</item><item>3.2 GB</item></string-array>
+    <string-array name="photo_limit_values" translatable="false"><item>400</item><item>800</item><item>1600</item><item>3200</item></string-array>
+    <string name="photo_limit_full">The space for photos is full (limit %1$s). No photo was added. Raise the limit in Settings, or remove photos or cards no longer needed.</string>
     <plurals name="photos_go_too">
         <item quantity="one">%1$d photo that is not saved is deleted too.</item>
         <item quantity="other">%1$d photos that are not saved are deleted too.</item>

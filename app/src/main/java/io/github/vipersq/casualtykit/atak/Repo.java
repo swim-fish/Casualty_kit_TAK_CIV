@@ -249,7 +249,7 @@ class Repo implements CotServiceRemote.CotEventListener {
         markerExecutor = java.util.concurrent.Executors.newSingleThreadExecutor(r -> new Thread(r, "casualtykit-markers"));
         ioExecutor = java.util.concurrent.Executors.newSingleThreadExecutor(r -> new Thread(r, "casualtykit-io"));
         dir = FileSystemUtils.getItem("tools/casualtykit");
-        photos = new AttachmentStore(new File(dir, "attachments"), this::photosHeld);
+        photos = new AttachmentStore(new File(dir, "attachments"), this::photosHeld, PhotoLimit::bytes);
         photosKnown = false;
         final long startedAt = System.currentTimeMillis();
         final AttachmentStore files = photos;
@@ -519,6 +519,9 @@ class Repo implements CotServiceRemote.CotEventListener {
             }
         }
         checkPhotos(lost);
+        java.util.Set<String> gained = sum.photos();
+        if (was != null) gained.removeAll(was.photos());
+        adoptPhotos(gained);
     }
 
     /** Removes a card's stored event. */
@@ -654,10 +657,94 @@ class Repo implements CotServiceRemote.CotEventListener {
         onIo(() -> {
             // Everything was removed meanwhile, which takes care of the photos too.
             if (storage == null) return;
+            files.adopt(null);
             int n = files.sweep();
             Log.i(TAG, "photos at start: " + files.stats() + (n > 0 ? ", deleted " + n + " not needed" : ""));
         });
     }
+
+    /** Sends and takes in photos; there while the plugin runs. */
+    PhotoTransfer transfer;
+    /** Photos came in for cards here; on the UI thread. */
+    Runnable onPhotos;
+
+    java.io.File packPhotos(String name, String manifest, List<String> shas) throws java.io.IOException { return photos.pack(name, manifest, shas); }
+    void dropPacked(java.io.File zip) { photos.dropPacked(zip); }
+
+    /** Photos that came before the card that names them. */
+    private void adoptPhotos(final java.util.Set<String> shas) {
+        if (shas.isEmpty()) return;
+        final AttachmentStore files = photos;
+        onIo(() -> {
+            int n = files.adopt(shas);
+            if (n == 0) return;
+            Log.i(TAG, n + " photos had waited for their card");
+            photosCame();
+        });
+    }
+
+    private void photosCame() { postToMap(() -> { if (onPhotos != null) onPhotos.run(); }, 0); }
+
+    interface Taken { void done(PhotoTransfer.Taken t); }
+
+    /**
+     * Takes in the files of a received package, said to be of {@code card}, and deletes them and
+     * their folder where ATAK put them. {@code then} runs on the storage thread.
+     */
+    void takeInPhotos(final String card, final List<File> received, final Taken then) {
+        final AttachmentStore files = photos;
+        onIo(() -> {
+            PhotoTransfer.Taken t = new PhotoTransfer.Taken();
+            int late = files.expire(System.currentTimeMillis());
+            if (late > 0) Log.i(TAG, "deleted " + late + " photos whose card did not come");
+            int looked = 0;
+            for (File f : received) {
+                String sha = looked++ < PhotoTransfer.MAX_FILES ? AttachmentStore.check(f) : null;
+                try {
+                    if (sha == null || takenOff(card, sha)) t.dropped++;
+                    else if (files.takeIn(sha, f)) t.here++;
+                    else t.waiting++;
+                } catch (AttachmentStore.Refused e) {
+                    Log.w(TAG, "a photo was not kept: " + e.getMessage(), e.getCause());
+                    if (e.why == AttachmentStore.Refused.Why.FULL) t.full++;
+                    else if (e.why == AttachmentStore.Refused.Why.NO_SPACE) t.noSpace++;
+                    else if (e.why == AttachmentStore.Refused.Why.WAITING) t.tooMany++;
+                    else t.dropped++;
+                } catch (java.io.IOException | RuntimeException | OutOfMemoryError e) {
+                    // This thread also stores the cards: one photo too many must not end it.
+                    Log.w(TAG, "could not take in a photo", e);
+                    t.dropped++;
+                }
+                deleteUnpacked(f);
+            }
+            if (t.here > 0) photosCame();
+            then.done(t);
+        });
+    }
+
+    /** Whether this photo is not to come back: its card was withdrawn, or the photo was removed from it, and nothing else names it. */
+    private boolean takenOff(String card, String sha) {
+        Summary s = summaries.get(card);
+        if (s == null || photosHeld().contains(sha)) return false;
+        if (s.voided) return true;
+        for (Entry e : snapshot(card).entries()) if (Entry.ATT.equals(e.kind) && sha.equals(e.get("sha"))) return true;
+        return false;
+    }
+
+    /** Deletes a file ATAK unpacked, and the folders it leaves empty, up to the one for all packages. */
+    private static void deleteUnpacked(File f) {
+        if (!IOProviderFactory.delete(f)) Log.w(TAG, "could not delete a received file");
+        File root = FileSystemUtils.getItem("tools/datapackage/files");
+        try { root = root.getCanonicalFile(); } catch (java.io.IOException ignored) { }
+        for (File d = f.getParentFile(); d != null && d.getPath().startsWith(root.getPath() + File.separator); d = d.getParentFile()) {
+            File[] in = IOProviderFactory.listFiles(d);
+            if (in == null || in.length > 0 || !IOProviderFactory.delete(d)) return;
+        }
+    }
+
+    /** Bytes the photos on this device take, and whether another one is refused ({@link PhotoLimit}). */
+    long photosUsed() { return photos.used(); }
+    boolean photosFull() { return photos.full(); }
 
     /** Debug: the photo files here; see {@link AttachmentStore#stats}. */
     String photoStats() { return photos.stats(); }
@@ -921,6 +1008,7 @@ class Repo implements CotServiceRemote.CotEventListener {
         onAnyChange = null;
         onCardsChange = null;
         onRequestsChange = null;
+        onPhotos = null;
     }
 
     /**
@@ -2336,6 +2424,15 @@ class Repo implements CotServiceRemote.CotEventListener {
         boolean sent = publishExternal(d.toCot(MapView.getDeviceUid(), System.currentTimeMillis(), DIGEST_STALE_MS), true);
         Log.i(TAG, "digest sent (" + why + "): " + states.size() + " cards in " + d.n + " buckets");
         return sent;
+    }
+
+    /** Debug: the size of a digest made now, and the time it takes. */
+    String digestStats() {
+        long t = System.nanoTime();
+        Map<String, Integer> states = states();
+        Digest d = Digest.of(states, Digest.bucketsFor(states.size()));
+        int size = d.toCot(MapView.getDeviceUid(), System.currentTimeMillis(), DIGEST_STALE_MS).length();
+        return states.size() + " cards in " + d.n + " buckets, " + size + " characters, " + (System.nanoTime() - t) / 1000 + " us";
     }
 
     /** {@link Digest#state} of every card that merges, by uid, from the summaries. */

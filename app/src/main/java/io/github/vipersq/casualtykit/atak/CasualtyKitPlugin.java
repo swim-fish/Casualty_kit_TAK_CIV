@@ -130,6 +130,7 @@ public class CasualtyKitPlugin implements IPlugin {
         open.addAction(CasualtyMenu.OPEN_REQUEST, "Open a 9-line request from its marker's radial menu");
         AtakBroadcast.getInstance().registerReceiver(openFromMenu, open);
         repo.start();
+        repo.transfer = new PhotoTransfer(repo, pluginContext);
         if (uiService != null)
             uiService.addToolbarItem(toolbarItem);
         ToolsPreferenceFragment.register(new ToolsPreferenceFragment.ToolPreference(
@@ -157,6 +158,8 @@ public class CasualtyKitPlugin implements IPlugin {
         } catch (RuntimeException e) {
             android.util.Log.e("CasualtyKit", "could not keep the open card's edits", e);
         }
+        if (repo.transfer != null) repo.transfer.dispose();
+        repo.transfer = null;
         repo.stop();
         if (ui != null) ui.dispose();
         // Close the pane so its views and the Ui behind them are not left on screen by an unloaded plugin.

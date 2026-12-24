@@ -51,7 +51,7 @@ import io.github.vipersq.casualtykit.core.store.Draft;
  * {@code wipe} ones work the real photo store.
  *
  * <pre>
- * op attinject --es uid U [--es cap TEXT]   a card with an att record from a "0.8 device" arrives (AT1)
+ * op attinject --es uid U [--es cap TEXT] [--es by CALLSIGN]   a card with an att record from a "0.8 device" arrives (AT1)
  * op attcheck  --es uid U                   att records, live count and digest state of a card (AT1)
  * op camera    [--es shrink true]           ACTION_IMAGE_CAPTURE from ATAK's activity (AT2)
  * op pick      [--es shrink true]           ACTION_GET_CONTENT image/* (AT2)
@@ -61,6 +61,9 @@ import io.github.vipersq.casualtykit.core.store.Draft;
  * op att       --es uid U [--es path FILE] [--es cap TEXT] [--ez draft true] [--ez send true]
  *                                        a photo on a card, of FILE or a made-up picture; kept in the card's draft or saved
  * op attmany   --es uid U [--ei n 10]     that many made-up photos on a saved card, with captions; saved, not sent
+ * op attsend   --es uid U --es to CONTACT_UID[,...]   sends the photos of a card, without the contact list
+ * op attbulk   --es uid PREFIX --ei n 2000 --ei photos 200   that many cards, and two photos on so many of them; saved, not sent
+ * op digestsize                           how large this device's digest is and how long it takes to make
  * op attremove --es uid U --es sha S     takes a photo off a card, saved and not sent
  * op atts                                 the photo files, and the photos of every card and draft
  * op wipe      --es uid PREFIX           full removal, refused unless every card and draft here starts with PREFIX
@@ -146,7 +149,7 @@ final class AttachmentProbe implements DebugCommands.Extra {
     @Override public boolean handle(String op, Intent i) throws Exception {
         String uid = i.getStringExtra("uid");
         switch (op) {
-            case "attinject": attInject(uid, i.getStringExtra("cap")); return true;
+            case "attinject": attInject(uid, i, i.getStringExtra("cap")); return true;
             case "attcheck": attCheck(uid); return true;
             case "camera": shrinkAfter = "true".equals(i.getStringExtra("shrink")); camera(); return true;
             case "pick": shrinkAfter = "true".equals(i.getStringExtra("shrink")); pick(); return true;
@@ -162,6 +165,8 @@ final class AttachmentProbe implements DebugCommands.Extra {
                 return true;
             }
             case "att": att(uid, i); return true;
+            case "attbulk": attBulk(uid, i.getIntExtra("n", 100), i.getIntExtra("photos", 10)); return true;
+            case "digestsize": Log.i(TAG, "digestsize " + repo.digestStats()); return true;
             case "attmany": attMany(uid, i.getIntExtra("n", Photo.MAX_PER_CARD)); return true;
             case "attremove": {
                 Casualty c = form(uid);
@@ -173,6 +178,13 @@ final class AttachmentProbe implements DebugCommands.Extra {
                 return true;
             }
             case "atts": atts(); return true;
+            // Sends the photos of a test card as the pane does, without ATAK's contact list.
+            case "attsend": {
+                java.util.List<String> shas = new java.util.ArrayList<>();
+                for (Photo p : form(uid).photos) if (repo.hasPhoto(p.sha)) shas.add(p.sha);
+                repo.transfer.send(uid, form(uid).label(), shas, i.getStringExtra("to").split(","));
+                return true;
+            }
             case "wipe": wipe(uid); return true;
             case "mpsend": mpSend(i.getStringExtra("to"), i.getStringExtra("path")); return true;
             default: return false;
@@ -237,6 +249,45 @@ final class AttachmentProbe implements DebugCommands.Extra {
         }, "casualtykit-photo").start();
     }
 
+    /** Many cards of the incident TEST-BULK, two photos on some, spread evenly. The pictures are noise, so about as large as real ones. */
+    private void attBulk(final String prefix, final int n, final int withPhotos) {
+        if (prefix == null || !prefix.startsWith("CASKIT-E2E-")) { Log.i(TAG, "attbulk needs a CASKIT-E2E- prefix"); return; }
+        new Thread(() -> {
+            try {
+                long start = SystemClock.uptimeMillis();
+                java.util.Random random = new java.util.Random(1);
+                int each = withPhotos == 0 ? n + 1 : Math.max(1, n / withPhotos);
+                for (int k = 0; k < n; k++) {
+                    final Casualty c = new Casualty();
+                    c.uid = String.format(Locale.US, "%s%05d", prefix, k);
+                    c.rosterId = String.format(Locale.US, "TB%05d", k);
+                    c.name = "TEST BULK " + k;
+                    c.incident = "TEST-BULK";
+                    c.lat = 0.5 + (k / 50) * 0.0005; c.lon = 0.5 + (k % 50) * 0.0005; // at sea
+                    c.timeOfInjury = System.currentTimeMillis() - 600000;
+                    if (k % each == 0) for (int p = 0; p < 2; p++) {
+                        int[] px = new int[400 * 300];
+                        for (int x = 0; x < px.length; x++) px[x] = 0xff000000 | random.nextInt(0x1000000);
+                        Bitmap small = Bitmap.createBitmap(px, 400, 300, Bitmap.Config.ARGB_8888), b = Bitmap.createScaledBitmap(small, 1600, 1200, true);
+                        File f = new File(dir(), "bulk.jpg");
+                        try (OutputStream os = new FileOutputStream(f)) { b.compress(Bitmap.CompressFormat.JPEG, 90, os); }
+                        small.recycle(); b.recycle();
+                        c.photos.add(repo.addPhoto(c.uid, f, System.currentTimeMillis()));
+                        if (!f.delete()) Log.w(TAG, "could not delete " + f);
+                    }
+                    java.util.concurrent.CountDownLatch saved = new java.util.concurrent.CountDownLatch(1);
+                    MapView.getMapView().post(() -> {
+                        try { repo.save(c, new Card(c.uid), false); repo.releasePhotos(c.uid); }
+                        catch (Exception e) { Log.e(TAG, "attbulk could not save " + c.uid, e); }
+                        finally { saved.countDown(); }
+                    });
+                    saved.await();
+                }
+                Log.i(TAG, "attbulk saved " + n + " cards in " + (SystemClock.uptimeMillis() - start) + " ms");
+            } catch (Exception e) { Log.e(TAG, "attbulk failed", e); }
+        }, "casualtykit-photo").start();
+    }
+
     private void atts() {
         Log.i(TAG, "atts " + repo.photoStats());
         for (Casualty c : repo.store.sorted()) for (Photo p : c.photos) Log.i(TAG, "atts card " + c.uid + " " + p.sha + " file=" + repo.hasPhoto(p.sha) + " cap=" + p.caption);
@@ -256,7 +307,7 @@ final class AttachmentProbe implements DebugCommands.Extra {
     }
 
     // AT1: a card that carries att arrives through the normal receive path, as from a 0.8 device.
-    private void attInject(String uid, String cap) throws Exception {
+    private void attInject(String uid, Intent i, String cap) throws Exception {
         if (uid == null) { Log.i(TAG, "attinject needs uid"); return; }
         Card card = repo.snapshot(uid);
         byte[] fake = ("probe " + uid + " " + System.currentTimeMillis()).getBytes("UTF-8");
@@ -264,8 +315,9 @@ final class AttachmentProbe implements DebugCommands.Extra {
         java.util.Map<String, String> a = Card.attrs("sha", sha, "size", "284113", "mime", "image/jpeg", "kind", "photo",
                 "w", "1600", "h", "1200");
         if (cap != null) a.put("cap", cap);
-        card.callsign(PROBE_DEVICE, "PROBE-08");
         Entry e = card.add(PROBE_DEVICE, System.currentTimeMillis(), "att", a);
+        // After the record: a card keeps no name for a device it has nothing from.
+        card.callsign(PROBE_DEVICE, i.hasExtra("by") ? i.getStringExtra("by") : "PROBE-08");
         String xml = CardCot.toCot(card, System.currentTimeMillis(), Repo.STALE_MS);
         Log.i(TAG, "attinject " + uid + " record " + e.id() + " sha=" + sha + " event " + xml.length() + " chars");
         repo.onCotEvent(CotEvent.parse(xml), new Bundle());

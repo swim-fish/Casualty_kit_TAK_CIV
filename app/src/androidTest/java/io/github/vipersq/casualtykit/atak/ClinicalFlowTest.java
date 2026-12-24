@@ -68,6 +68,7 @@ public class ClinicalFlowTest {
     }
 
     @Test public void vitalsOutsideTheLimitsAreCalledOut() throws Exception {
+        Live.quiet();
         CardFieldsTest.vitals("130", "8", "85", "50", "84", "9", 4);
         String alert = "HR high 130, SBP low 85, RR low 8, SpO2 low 84, AVPU U";
         Live.said(InAtak.texts(R.string.alert_toast, alert));

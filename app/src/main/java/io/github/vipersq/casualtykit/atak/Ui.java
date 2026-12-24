@@ -285,6 +285,7 @@ class Ui {
         repo.onCardsChange = null;
         repo.onRemoteChange = null;
         repo.onRequestsChange = null;
+        repo.onPhotos = null;
         // The search and the open card go with the pane; the map keeps only the list filter.
         repo.setMapNarrow(null);
         repo.setOpenCard(null);
@@ -333,6 +334,7 @@ class Ui {
         };
         repo.onRequestsChange = () -> { if (requestsVisible) showRequests(); if (listVisible) refreshList(); };
         repo.onCardsChange = this::cardsChanged;
+        repo.onPhotos = () -> { if (photos != null) photos.draw(); };
         PreferenceManager.getDefaultSharedPreferences(MapView.getMapView().getContext())
                 .registerOnSharedPreferenceChangeListener(prefListener);
         // The pane is kept and shown again; when it closes, the map keeps only the list filter.
@@ -613,6 +615,8 @@ class Ui {
         private final LinearLayout strip = new LinearLayout(ctx);
         private final TextView note = text("", 13, false, Style.MUTED), stay = text(s(R.string.photo_stay), 12, false, Style.MUTED);
         private Button take, pick;
+        /** Null for a card that was never saved or is no longer here. */
+        private Button send;
         /** The buttons that save the card, which wait for a photo being made. */
         private final List<Button> saves = new ArrayList<>();
         /** The photo open over the pane, or null. */
@@ -635,6 +639,11 @@ class Ui {
                 pick = secondary(s(R.string.photo_pick), () -> add(false));
                 box.addView(row(take, pick), margins(0, 4, 0, 0));
             }
+            if (!isNew && repo.store.get(c.uid) != null) {
+                send = secondary(s(R.string.photo_send), this::send);
+                send.setTag(VIEW_ONLY);
+                box.addView(send, margins(0, 6, 0, 0));
+            }
             draw();
             return box;
         }
@@ -656,7 +665,30 @@ class Ui {
                     : s(R.string.photo_count, c.photos.size(), Photo.MAX_PER_CARD) + (full && !readOnly ? "  " + s(R.string.photo_full) : ""));
             stay.setVisibility(c.photos.isEmpty() ? View.GONE : View.VISIBLE);
             if (take != null) { usable(take, !busy && !full); usable(pick, !busy && !full); }
+            if (send != null) { send.setVisibility(saved.isEmpty() ? View.GONE : View.VISIBLE); usable(send, !sendable().isEmpty()); }
             for (Button b : saves) usable(b, !busy);
+        }
+
+        /** The photos others can be sent: saved on the card, as they would not know of another, and on this device. */
+        private List<String> sendable() {
+            List<String> out = new ArrayList<>();
+            for (Photo p : c.photos) if (saved.containsKey(p.sha) && repo.hasPhoto(p.sha)) out.add(p.sha);
+            return out;
+        }
+
+        private void send() {
+            final List<String> shas = sendable();
+            if (photos != this || shas.isEmpty()) return;
+            int fresh = 0, away = 0;
+            for (Photo p : c.photos) if (!saved.containsKey(p.sha)) fresh++; else if (!repo.hasPhoto(p.sha)) away++;
+            String text = q(R.plurals.photo_send_message, shas.size());
+            if (fresh > 0) text += "\n" + q(R.plurals.photo_send_unsaved, fresh);
+            if (away > 0) text += "\n" + q(R.plurals.photo_send_away, away);
+            new AlertDialog.Builder(dialogContext()).setTitle(s(R.string.photo_send_title, c.label())).setMessage(text + "\n\n" + s(R.string.photo_send_note))
+                    .setNegativeButton(s(R.string.cancel), null)
+                    .setPositiveButton(s(R.string.photo_send_choose), (d, w) -> {
+                        if (repo.transfer != null) repo.transfer.choose(c.uid, c.label(), shas);
+                    }).show();
         }
 
         private void usable(Button b, boolean yes) { b.setEnabled(yes); b.setAlpha(yes ? 1 : 0.45f); }
@@ -703,6 +735,8 @@ class Ui {
                 return;
             }
             if (photos != this || c.photos.size() >= Photo.MAX_PER_CARD) return;
+            // Said before the camera opens, not after the photo was taken.
+            if (repo.photosFull()) { toast(problem(PhotoTaker.Problem.FULL)); return; }
             // Android may stop ATAK while the other app is open.
             keepEdits();
             String form = isNew ? Draft.textOf(c) : null;
@@ -869,6 +903,7 @@ class Ui {
             case NO_PICKER: return s(R.string.photo_no_picker);
             case UNREADABLE: return s(R.string.photo_unreadable);
             case NO_SPACE: return s(R.string.photo_no_space);
+            case FULL: return s(R.string.photo_limit_full, PhotoLimit.text(PhotoLimit.bytes()));
             default: return s(R.string.photo_failed);
         }
     }
@@ -2221,6 +2256,12 @@ class Ui {
 
     // ------------------------------------------------------------------ settings
 
+    /** How much of the space for photos is taken. */
+    private String photoUse() {
+        return s(R.string.photo_limit_use, PhotoLimit.text(repo.photosUsed()), PhotoLimit.text(PhotoLimit.bytes()))
+                + (repo.photosFull() ? "\n" + s(R.string.photo_limit_reached) : "");
+    }
+
     /** Builds the settings again where they are scrolled to; not when another screen took their place. */
     private void redrawSettings() {
         if (!settingsVisible) return;
@@ -2305,6 +2346,11 @@ class Ui {
         item(g, s(R.string.photo_reminder));
         g.addView(picker(s(R.string.photo_reminder), arr(R.array.photo_reminder_entries), PhotoReminder.index(), PhotoReminder::set));
         note(g, s(R.string.photo_reminder_note));
+        item(g, s(R.string.photo_limit));
+        final TextView use = text(photoUse(), 15, true, Style.TEXT);
+        g.addView(use);
+        g.addView(picker(s(R.string.photo_limit), arr(R.array.photo_limit_entries), PhotoLimit.index(), i -> { PhotoLimit.set(i); use.setText(photoUse()); }));
+        note(g, s(R.string.photo_limit_note));
         return g;
     }
 

@@ -68,6 +68,15 @@
             android:title="@string/photo_reminder"
             android:summary="@string/photo_reminder_note" />
 
+        <!-- Same key and values as PhotoLimit; kept on the device, not in settings files. -->
+        <com.atakmap.android.gui.PanListPreference
+            android:key="casualtykit.photo_limit"
+            android:defaultValue="800"
+            android:entries="@array/photo_limit_entries"
+            android:entryValues="@array/photo_limit_values"
+            android:title="@string/photo_limit"
+            android:summary="@string/photo_limit_note" />
+
     </com.atakmap.android.gui.PanPreferenceCategory>
 
     <com.atakmap.android.gui.PanPreferenceCategory android:title="@string/section_handover">

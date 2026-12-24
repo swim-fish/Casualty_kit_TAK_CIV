@@ -42,7 +42,7 @@ final class PhotoTaker {
     /** A picked file larger than this is no photo a phone took. */
     private static final long MAX_PICKED = 100L * 1024 * 1024;
 
-    enum Problem { NO_PERMISSION, NO_CAMERA, NO_PICKER, UNREADABLE, NO_SPACE, FAILED }
+    enum Problem { NO_PERMISSION, NO_CAMERA, NO_PICKER, UNREADABLE, NO_SPACE, FULL, FAILED }
 
     interface Listener {
         /** A photo for this card began to be made. */

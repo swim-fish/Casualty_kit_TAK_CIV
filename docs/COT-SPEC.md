@@ -173,6 +173,21 @@ Revision: the card's revision is `rev0` plus the sum of `n` over `vv`, so it gro
 and every merge that brings one in. A card made on a device from a casualty an earlier version
 stored there takes that casualty's records as records without a dot, and `rev0` above its `rev`.
 
+### Photo package (plugin v0.8)
+
+The images of `att` records travel apart from the card, in a Mission Package sent to contacts the
+user picks; nothing is sent by itself. Its configuration has `onReceiveImport` `false`,
+`onReceiveDelete` `true`, `onReceiveAction` `io.github.vipersq.casualtykit.ATTACHMENTS_RECEIVED` and
+`casualtykitCard`, the uid of the card. Its contents are the files, named `<sha>.jpg`, and nothing
+else: the card is not in it.
+
+A receiver goes by the SHA-256 of the bytes, not by the name. It takes a JPEG of at most
+2,000,000 bytes and 4096 pixels an edge, and does not write it anew, as that would change its hash. It
+keeps one that an `att` in force here names; keeps one that nothing names yet for 24 hours, as the
+card may come later, up to 100 files and 100,000,000 bytes of them; and drops one whose card was
+withdrawn or that was removed from that card. A device whose space for photos is full (a setting of
+that device) keeps none, and takes the card and its `att` records as usual. The sender is not told. A device without CasualtyKit unpacks the files and shows nothing.
+
 ## Card digest (catching up)
 
 Devices with the plugin exchange a digest of their merged cards so that one that missed events

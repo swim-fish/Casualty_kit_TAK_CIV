@@ -769,7 +769,40 @@
     <string name="photo_making">正在處理照片…</string>
     <string name="photo_unsaved">尚未儲存</string>
     <string name="photo_unsaved_note">尚未儲存</string>
-    <string name="photo_stay">傳送傷患卡只會讓其他人知道有哪些照片，影像仍留在此裝置。</string>
+    <string name="photo_stay">傳送傷患卡只會讓其他人知道有哪些照片，不含影像。影像要用「傳送照片」傳送。</string>
+    <string name="photo_send">傳送照片</string>
+    <string name="photo_send_title">要傳送 %1$s 的照片嗎？</string>
+    <plurals name="photo_send_message">
+        <item quantity="other">接著選擇聯絡人，會傳送 %1$d 張照片。</item>
+    </plurals>
+    <plurals name="photo_send_unsaved">
+        <item quantity="other">有 %1$d 張尚未儲存，不會傳送。</item>
+    </plurals>
+    <plurals name="photo_send_away">
+        <item quantity="other">有 %1$d 張不在此裝置上，不會傳送。</item>
+    </plurals>
+    <string name="photo_send_note">對方要有 CasualtyKit 和這張傷患卡才看得到照片；傷患卡請照常傳送。照片若經過 TAK 伺服器，伺服器會保留一份，直到在伺服器上刪除。</string>
+    <string name="photo_send_choose">選擇聯絡人</string>
+    <string name="photo_sending">正在傳送 %1$s 的照片…</string>
+    <string name="photo_sent">%2$s 已收到 %1$s 的照片</string>
+    <string name="photo_not_sent">%2$s 沒有收到 %1$s 的照片</string>
+    <string name="photo_send_failed">無法傳送 %1$s 的照片。</string>
+    <plurals name="photo_received">
+        <item quantity="other">收到 %2$s 傳來的 %1$d 張傷患照片</item>
+    </plurals>
+    <plurals name="photo_received_early">
+        <item quantity="other">收到 %2$s 傳來的 %1$d 張傷患照片，收到傷患卡後才會顯示。</item>
+    </plurals>
+    <string name="photo_received_none">未保留 %1$s 傳來的傷患照片：傷患卡已撤回、照片已從卡片移除，或檔案無法讀取、過大。</string>
+    <plurals name="photo_received_full">
+        <item quantity="other">未保留 %2$s 傳來的 %1$d 張傷患照片：照片空間已滿。請在設定中提高上限，再請對方重新傳送。</item>
+    </plurals>
+    <plurals name="photo_received_no_space">
+        <item quantity="other">未保留 %2$s 傳來的 %1$d 張傷患照片：此裝置的可用空間不足。</item>
+    </plurals>
+    <plurals name="photo_received_too_many">
+        <item quantity="other">未保留 %2$s 傳來的 %1$d 張傷患照片：此裝置沒有對應的傷患卡，等待傷患卡的照片也已達上限。</item>
+    </plurals>
     <string name="photo_not_here">此裝置沒有這張照片</string>
     <string name="photo_one">照片：%1$s</string>
     <string name="photo_close">‹  返回傷患卡</string>
@@ -792,6 +825,12 @@
     <string name="photo_reminder_text">除非處置需要，請避免拍到臉、名條和刺青。照片會縮小，並移除位置與相機資訊。\n\n可在設定中關閉這項提醒。</string>
     <string name="photo_reminder_note">提醒避免拍到臉、名條和刺青。重新開啟後，會在下次新增照片前顯示。</string>
     <string-array name="photo_reminder_entries"><item>此裝置第一次新增照片前</item><item>關閉</item></string-array>
+    <string name="photo_limit">照片空間上限</string>
+    <string name="photo_limit_use">已使用 %1$s，上限 %2$s</string>
+    <string name="photo_limit_reached">空間已滿，不會再保留新照片。</string>
+    <string name="photo_limit_note">照片在此裝置上最多可使用的空間。空間已滿時，不會保留新拍攝或收到的照片，但傷患卡仍會照常儲存。系統不會為了騰出空間而刪除照片，改選較低的上限也一樣。</string>
+    <string-array name="photo_limit_entries"><item>400 MB</item><item>800 MB</item><item>1.6 GB</item><item>3.2 GB</item></string-array>
+    <string name="photo_limit_full">照片空間已滿（上限 %1$s），沒有新增照片。請在設定中提高上限，或移除不再需要的照片或傷患卡。</string>
     <plurals name="photos_go_too">
         <item quantity="other">尚未儲存的 %1$d 張照片也會一併刪除。</item>
     </plurals>

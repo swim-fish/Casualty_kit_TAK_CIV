@@ -354,7 +354,8 @@ class Smoke:
         self.seek("the ten photos", ["^" + re.escape(t) for t in full])
         time.sleep(1)
         tiles = self.bitmaps()
-        d.tap(self.wait("the first photo", ["TEST PHOTO 1"]))
+        # The photos are above the count, so they can be just out of view.
+        d.tap(self.seek("the first photo", ["TEST PHOTO 1"]))
         close = self.wait("the photo over the pane", strings("photo_close"))
         time.sleep(1)
         most = self.bitmaps()

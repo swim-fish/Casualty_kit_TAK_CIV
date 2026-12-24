@@ -226,6 +226,35 @@ public class PhotoFlowTest {
         assertTrue(Live.canPress(R.string.save_only));
     }
 
+    @Test public void whenPhotosAreFullTheCameraDoesNotOpen() throws Exception {
+        assertFalse("a limit of this device is not shared", io.github.vipersq.casualtykit.core.SettingsFile.KEYS.contains(PhotoLimit.KEY));
+        assertEquals("999 MB, 1.0 GB, 1.6 GB, 1.7 GB, 0 MB, 1 MB", PhotoLimit.text(999_000_000) + ", " + PhotoLimit.text(999_000_001) + ", " + PhotoLimit.text(1_600_000_000)
+                + ", " + PhotoLimit.text(1_600_000_001) + ", " + PhotoLimit.text(0) + ", " + PhotoLimit.text(1));
+        int was = PhotoLimit.index();
+        try {
+            PhotoLimit.set(0);
+            Live.photosTake(400_000_000);
+            Live.openCard(A, ROSTER_A);
+            for (int id : new int[] { R.string.photo_take, R.string.photo_pick }) {
+                Live.tap(id);
+                Live.said(InAtak.texts(R.string.photo_limit_full, "400 MB"));
+                assertFalse(Live.asked());
+            }
+            // More room, without a restart.
+            PhotoLimit.set(1);
+            Live.tap(R.string.photo_take);
+            InAtak.waitFor("the camera was asked for", 10, Live::asked);
+            // Full before the photo is there: refused all the same.
+            Live.photosTake(800_000_000);
+            Live.cameraGives(picture(0xff708090));
+            Live.said(InAtak.texts(R.string.photo_limit_full, "800 MB"));
+            assertNull(Live.draft(A));
+        } finally {
+            PhotoLimit.set(was);
+            Live.photosTake(-1);
+        }
+    }
+
     /** Every start of another app fails with this. */
     private static final class Refusing extends Instrumentation.ActivityMonitor {
         final RuntimeException with;

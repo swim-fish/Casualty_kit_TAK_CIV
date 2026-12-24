@@ -16,15 +16,24 @@ import com.atakmap.coremap.io.IOProviderFactory;
 import com.atakmap.coremap.log.Log;
 
 import java.io.ByteArrayOutputStream;
+import java.io.DataInputStream;
 import java.io.File;
 import java.io.IOException;
+import java.io.InputStream;
 import java.io.OutputStream;
+import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
+import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.Collection;
 import java.util.HashMap;
 import java.util.HashSet;
+import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.zip.Deflater;
+import java.util.zip.ZipEntry;
+import java.util.zip.ZipOutputStream;
 
 import io.github.vipersq.casualtykit.core.Photo;
 
@@ -39,46 +48,70 @@ import io.github.vipersq.casualtykit.core.Photo;
  */
 final class AttachmentStore {
     private static final String TAG = "CasualtyKit";
-    static final int LONG_EDGE = 1600, QUALITY = 80;
+    static final int LONG_EDGE = 1600;
+    /** A photo larger than {@link #AIM} is written again at the next of these; at the last it is taken as it is. */
+    static final int[] QUALITIES = { 80, 70, 60 };
+    static final int AIM = 500_000;
     /** Not below this much free space: ATAK and the card database need it more than a photo. */
-    private static final long KEEP_FREE = 50L * 1024 * 1024;
+    private static final long KEEP_FREE = 200_000_000;
     /** A received file no card has named by then is deleted. */
     static final long INCOMING_MS = 24L * 60 * 60 * 1000;
+    /** Largest photo taken in from another device. Those made here are smaller, whatever is on them. */
+    static final long MAX_RECEIVED = 2_000_000;
+    /** Longest edge of one, in pixels: more than is made here, for later versions. */
+    static final int MAX_RECEIVED_EDGE = 4096;
+    /** Files that may wait in {@code incoming/}, and their size, so that packages nobody asked for do not fill the device. */
+    static final int MAX_WAITING = 100;
+    static final long MAX_WAITING_BYTES = 100_000_000;
     private static final String END = ".jpg";
 
     /** The photos cards and drafts need, by hash; asked when files are about to be deleted. */
     interface Holders { Set<String> held(); }
 
+    /** How many bytes the photos may take ({@link PhotoLimit}). */
+    interface Limit { long bytes(); }
+
     /** Why a photo was not added. Nothing was written. */
     static final class Refused extends IOException {
-        enum Why { UNREADABLE, NO_SPACE, FAILED }
+        /** {@code FULL}: the limit on photos is reached. {@code WAITING}: so is the one on photos without a card. */
+        enum Why { UNREADABLE, NO_SPACE, FULL, WAITING, FAILED }
         final Why why;
         Refused(Why why, String what, Throwable cause) { super(what, cause); this.why = why; }
     }
 
-    private final File dir, tmp, incoming;
+    /** {@code incoming/}: received, for a card that is not here yet. {@code outgoing/}: packages being sent. */
+    private final File dir, tmp, incoming, outgoing;
     private final Holders holders;
+    private final Limit limit;
+    /** Bytes of the photos here and in {@code incoming/}, kept up as they come and go; -1 until they were listed once. */
+    private volatile long used = -1;
     /** Photos added to a form that is still open, by card. */
     private final Map<String, Set<String>> forms = new HashMap<>();
 
-    AttachmentStore(File dir, Holders holders) {
+    AttachmentStore(File dir, Holders holders, Limit limit) {
         this.dir = dir;
         this.holders = holders;
+        this.limit = limit;
         tmp = new File(dir, "tmp");
         incoming = new File(dir, "incoming");
+        outgoing = new File(dir, "outgoing");
     }
+
+    /** The name of a photo's file, here and in a package. */
+    static String name(String sha) { return sha + END; }
 
     /** Where the file of a photo is or would be. */
     File file(String sha) {
         if (!Photo.isSha(sha)) throw new IllegalArgumentException("not a SHA-256: " + sha);
-        return new File(dir, sha + END);
+        return new File(dir, name(sha));
     }
 
     boolean has(String sha) { return IOProviderFactory.exists(file(sha)); }
 
     /** The JPEG of a photo that is here. */
     byte[] read(String sha) throws IOException {
-        try (java.io.InputStream is = IOProviderFactory.getInputStream(file(sha))) {
+        File f = file(sha);
+        try (InputStream is = IOProviderFactory.getInputStream(f)) {
             ByteArrayOutputStream out = new ByteArrayOutputStream(512 * 1024);
             byte[] buf = new byte[64 * 1024];
             for (int n; (n = is.read(buf)) > 0; ) out.write(buf, 0, n);
@@ -92,12 +125,37 @@ final class AttachmentStore {
         return new File(tmp, java.util.UUID.randomUUID() + ".in");
     }
 
-    private void make() throws IOException {
-        for (File d : new File[] { dir, tmp })
+    private void make(File... more) throws IOException {
+        List<File> all = new ArrayList<>(Arrays.asList(dir, tmp));
+        all.addAll(Arrays.asList(more));
+        for (File d : all)
             if (!IOProviderFactory.exists(d) && !IOProviderFactory.mkdirs(d) && !IOProviderFactory.exists(d)) throw new IOException("could not make " + d);
         // Without it a media scan would list the photos in the gallery.
         File hide = new File(dir, ".nomedia");
         if (!hide.exists() && !hide.createNewFile() && !hide.exists()) throw new IOException("could not make " + hide);
+    }
+
+    // ------------------------------------------------------------------ how much there is
+
+    /** Bytes the photos take. Known once {@link #tidy} ran, 0 before; lists nothing, so also for the UI thread. */
+    long used() { return Math.max(0, used); }
+
+    /** Whether there is no room left for a photo as large as they usually are. For the UI thread too. */
+    boolean full() { return used() + AIM > limit.bytes(); }
+
+    private long counted() {
+        if (used < 0) {
+            long n = 0;
+            for (File d : new File[] { dir, incoming }) for (File f : files(d)) if (isPhoto(f)) n += IOProviderFactory.length(f);
+            used = n;
+        }
+        return used;
+    }
+
+    /** Refuses {@code more} bytes that would go over the limit. Nothing is deleted to make room: every photo is on a card, or may be soon. */
+    private void room(long more) throws Refused {
+        if (more > 0 && counted() + more > limit.bytes()) throw new Refused(Refused.Why.FULL, "the limit on photos is reached", null);
+        if (dir.getUsableSpace() < KEEP_FREE + more) throw new Refused(Refused.Why.NO_SPACE, "not enough free space for a photo", null);
     }
 
     // ------------------------------------------------------------------ adding
@@ -108,12 +166,13 @@ final class AttachmentStore {
      */
     Photo add(String card, File in, long time) throws Refused {
         Made m;
+        String sha;
         try {
             m = shrink(in);
+            sha = hex(sha256().digest(m.jpeg));
         } catch (IOException | RuntimeException | OutOfMemoryError e) {
             throw new Refused(Refused.Why.UNREADABLE, "could not read the picture", e);
         }
-        String sha = sha(m.jpeg);
         place(card, sha, m.jpeg);
         return new Photo(time, sha, m.jpeg.length, m.width, m.height, "");
     }
@@ -123,13 +182,15 @@ final class AttachmentStore {
         File part = new File(tmp, sha + ".part"), f = file(sha);
         try {
             make();
-            if (dir.getUsableSpace() < KEEP_FREE + jpeg.length) throw new Refused(Refused.Why.NO_SPACE, "not enough space for a photo", null);
+            long more = IOProviderFactory.exists(f) ? 0 : jpeg.length;
+            room(more);
             try (OutputStream os = IOProviderFactory.getOutputStream(part)) { os.write(jpeg); }
             // Also when it is there already: its time then says it was added after a wipe began.
             if (!IOProviderFactory.renameTo(part, f)) throw new IOException("could not move the photo into place");
+            used = counted() + more;
         } catch (Refused e) {
             throw e;
-        } catch (IOException | RuntimeException e) {
+        } catch (IOException | RuntimeException | OutOfMemoryError e) {
             if (IOProviderFactory.exists(part)) IOProviderFactory.delete(part);
             throw new Refused(Refused.Why.FAILED, "could not write the photo", e);
         }
@@ -186,7 +247,11 @@ final class AttachmentStore {
             c.drawColor(Color.WHITE);
             c.drawBitmap(from, m, new Paint(Paint.FILTER_BITMAP_FLAG));
             ByteArrayOutputStream out = new ByteArrayOutputStream(512 * 1024);
-            if (!to.compress(Bitmap.CompressFormat.JPEG, QUALITY, out)) throw new IOException("could not write a JPEG");
+            for (int quality : QUALITIES) {
+                out.reset();
+                if (!to.compress(Bitmap.CompressFormat.JPEG, quality, out)) throw new IOException("could not write a JPEG");
+                if (out.size() <= AIM) break;
+            }
             return new Made(out.toByteArray(), w, h);
         } finally {
             if (from != null) from.recycle();
@@ -235,14 +300,125 @@ final class AttachmentStore {
         }
     }
 
-    private static String sha(byte[] b) {
+    private static MessageDigest sha256() {
         try {
-            StringBuilder s = new StringBuilder();
-            for (byte x : MessageDigest.getInstance("SHA-256").digest(b)) s.append(String.format(java.util.Locale.US, "%02x", x));
-            return s.toString();
+            return MessageDigest.getInstance("SHA-256");
         } catch (java.security.NoSuchAlgorithmException e) {
             throw new IllegalStateException(e);
         }
+    }
+
+    private static String hex(byte[] hash) {
+        StringBuilder s = new StringBuilder();
+        for (byte x : hash) s.append(String.format(java.util.Locale.US, "%02x", x));
+        return s.toString();
+    }
+
+    /** Copies a file piece by piece, so that its size takes no memory, and returns its hash. {@code to} may be null. */
+    private static String copy(File from, OutputStream to) throws IOException {
+        MessageDigest hash = sha256();
+        try (InputStream is = IOProviderFactory.getInputStream(from)) {
+            byte[] buf = new byte[64 * 1024];
+            for (int n; (n = is.read(buf)) > 0; ) {
+                hash.update(buf, 0, n);
+                if (to != null) to.write(buf, 0, n);
+            }
+        }
+        return hex(hash.digest());
+    }
+
+    // ------------------------------------------------------------------ sending and receiving
+
+    /** A Mission Package with these photos, all of which must be here. The caller deletes it ({@link #dropPacked}). */
+    File pack(String name, String manifest, Collection<String> shas) throws IOException {
+        long size = 0;
+        for (String sha : shas) size += IOProviderFactory.length(file(sha));
+        File zip = new File(outgoing, name);
+        synchronized (this) { make(outgoing); }
+        if (dir.getUsableSpace() < KEEP_FREE + size) throw new Refused(Refused.Why.NO_SPACE, "not enough space to send photos", null);
+        try (ZipOutputStream z = new ZipOutputStream(IOProviderFactory.getOutputStream(zip))) {
+            // The photos are compressed as they are.
+            z.setLevel(Deflater.NO_COMPRESSION);
+            z.putNextEntry(new ZipEntry("MANIFEST/manifest.xml"));
+            z.write(manifest.getBytes(StandardCharsets.UTF_8));
+            z.closeEntry();
+            for (String sha : shas) {
+                z.putNextEntry(new ZipEntry(name(sha)));
+                copy(file(sha), z);
+                z.closeEntry();
+            }
+        } catch (IOException | RuntimeException | OutOfMemoryError e) {
+            dropPacked(zip);
+            throw e;
+        }
+        return zip;
+    }
+
+    void dropPacked(File zip) { if (IOProviderFactory.exists(zip)) delete(zip); }
+
+    /** The hash of a received file, or null when it is no photo this device takes. Its name is not looked at. */
+    static String check(File f) {
+        if (IOProviderFactory.length(f) > MAX_RECEIVED) return null;
+        try {
+            byte[] b = new byte[3];
+            try (DataInputStream is = new DataInputStream(IOProviderFactory.getInputStream(f))) { is.readFully(b); }
+            if ((b[0] & 0xff) != 0xff || (b[1] & 0xff) != 0xd8 || (b[2] & 0xff) != 0xff) return null;
+            BitmapFactory.Options o = new BitmapFactory.Options();
+            o.inJustDecodeBounds = true;
+            try (InputStream is = new java.io.BufferedInputStream(IOProviderFactory.getInputStream(f))) { BitmapFactory.decodeStream(is, null, o); }
+            if (o.outWidth <= 0 || o.outHeight <= 0 || Math.max(o.outWidth, o.outHeight) > MAX_RECEIVED_EDGE) return null;
+            return copy(f, null);
+        } catch (IOException | RuntimeException | OutOfMemoryError e) {
+            Log.w(TAG, "could not read a received photo", e);
+            return null;
+        }
+    }
+
+    /**
+     * Takes in a received file with this hash ({@link #check}). True when a card or draft here names
+     * it; false when it waits for its card. Refused when there is no room for it. The source is left for the caller to delete.
+     */
+    synchronized boolean takeIn(String sha, File from) throws IOException {
+        boolean wanted = held().contains(sha);
+        if (has(sha)) return wanted;
+        File to = new File(wanted ? dir : incoming, name(sha));
+        make(incoming);
+        long more = IOProviderFactory.exists(to) ? 0 : IOProviderFactory.length(from);
+        if (!wanted && more > 0) {
+            File[] waiting = files(incoming);
+            long size = more;
+            for (File f : waiting) size += IOProviderFactory.length(f);
+            if (waiting.length >= MAX_WAITING || size > MAX_WAITING_BYTES) throw new Refused(Refused.Why.WAITING, "too many photos wait for a card", null);
+        }
+        room(more);
+        File part = new File(tmp, sha + ".part");
+        try {
+            try (OutputStream os = IOProviderFactory.getOutputStream(part)) {
+                if (!sha.equals(copy(from, os))) throw new IOException("the file changed");
+            }
+            if (!IOProviderFactory.renameTo(part, to)) throw new IOException("could not move a received photo into place");
+            used = counted() + more;
+        } catch (IOException | RuntimeException | OutOfMemoryError e) {
+            if (IOProviderFactory.exists(part)) IOProviderFactory.delete(part);
+            throw new Refused(Refused.Why.FAILED, "could not take in a photo", e);
+        }
+        return wanted;
+    }
+
+    /** Moves photos that waited for a card, now that one names them; returns how many. All that wait when {@code shas} is null. */
+    synchronized int adopt(Collection<String> shas) {
+        File[] waiting = files(incoming);
+        if (waiting.length == 0) return 0;
+        Set<String> held = held();
+        int n = 0;
+        for (File f : waiting) {
+            String sha = shaOf(f);
+            if (!isPhoto(f) || shas != null && !shas.contains(sha) || !held.contains(sha)) continue;
+            if (has(sha)) deleteCounted(f);
+            else if (IOProviderFactory.renameTo(f, file(sha))) n++;
+            else Log.w(TAG, "could not move " + f.getName() + " to its card");
+        }
+        return n;
     }
 
     // ------------------------------------------------------------------ deleting
@@ -260,7 +436,7 @@ final class AttachmentStore {
         int n = 0;
         for (String sha : shas) {
             File f = file(sha);
-            if (!held.contains(sha) && IOProviderFactory.exists(f) && delete(f)) n++;
+            if (!held.contains(sha) && IOProviderFactory.exists(f) && deleteCounted(f)) n++;
         }
         return n;
     }
@@ -269,14 +445,22 @@ final class AttachmentStore {
     synchronized int sweep() {
         Set<String> held = held();
         int n = 0;
-        for (File f : files(dir)) if (isPhoto(f) && !held.contains(shaOf(f)) && delete(f)) n++;
+        for (File f : files(dir)) if (isPhoto(f) && !held.contains(shaOf(f)) && deleteCounted(f)) n++;
         return n;
     }
 
-    /** Deletes what an earlier run left half done: {@code tmp/}, and received files no card asked for. */
+    /** Deletes what an earlier run left half done: {@code tmp/}, packages, and received files no card asked for. */
     synchronized void tidy(long started) {
-        for (File f : files(tmp)) if (IOProviderFactory.lastModified(f) < started) delete(f);
-        for (File f : files(incoming)) if (IOProviderFactory.lastModified(f) < started - INCOMING_MS) delete(f);
+        for (File d : new File[] { tmp, outgoing }) for (File f : files(d)) if (IOProviderFactory.lastModified(f) < started) delete(f);
+        counted();
+        expire(started);
+    }
+
+    /** Deletes received files that waited too long for a card; at a start, and before more are taken in. Returns how many. */
+    synchronized int expire(long now) {
+        int n = 0;
+        for (File f : files(incoming)) if (IOProviderFactory.lastModified(f) < now - INCOMING_MS && deleteCounted(f)) n++;
+        return n;
     }
 
     /**
@@ -291,12 +475,14 @@ final class AttachmentStore {
             if (keepLive ? held.contains(shaOf(f)) : IOProviderFactory.lastModified(f) > at) left = true;
             else delete(f);
         }
-        for (File d : new File[] { tmp, incoming }) for (File f : files(d)) {
+        for (File d : new File[] { tmp, incoming, outgoing }) for (File f : files(d)) {
             // A photo being added right now is not from before.
             if (IOProviderFactory.lastModified(f) > at) left = true; else delete(f);
         }
+        used = -1;
+        counted();
         if (left) return;
-        for (File f : new File[] { tmp, incoming, new File(dir, ".nomedia"), dir }) if (IOProviderFactory.exists(f)) delete(f);
+        for (File f : new File[] { tmp, incoming, outgoing, new File(dir, ".nomedia"), dir }) if (IOProviderFactory.exists(f)) delete(f);
     }
 
     private static boolean isPhoto(File f) { return f.getName().endsWith(END) && Photo.isSha(shaOf(f)); }
@@ -313,10 +499,18 @@ final class AttachmentStore {
         return false;
     }
 
-    /** Debug: how many photos are here and what is in {@code tmp/} and {@code incoming/}. */
+    /** Deletes a photo here or in {@code incoming/}. */
+    private boolean deleteCounted(File f) {
+        long size = isPhoto(f) ? IOProviderFactory.length(f) : 0;
+        if (!delete(f)) return false;
+        if (used >= 0) used -= size;
+        return true;
+    }
+
+    /** Debug: how many photos are here and what is in the folders beside them. */
     synchronized String stats() {
         int n = 0;
         for (File f : files(dir)) if (isPhoto(f)) n++;
-        return "files=" + n + " tmp=" + files(tmp).length + " incoming=" + files(incoming).length + " held=" + held().size() + " forms=" + forms.size();
+        return "files=" + n + " tmp=" + files(tmp).length + " incoming=" + files(incoming).length + " outgoing=" + files(outgoing).length + " held=" + held().size() + " forms=" + forms.size() + " bytes=" + counted();
     }
 }

@@ -288,6 +288,82 @@ final class Live {
         InAtak.onUi(() -> call(repo, "deleteIncident", incident));
     }
 
+    /** Sends as the pane does once contacts were picked. */
+    static void sendPhotos(String uid, List<String> shas, String... to) throws Exception {
+        Object transfer = get(repo(), "transfer");
+        call(transfer, "send", uid, "TEST", shas, to);
+    }
+
+    /** A made-up package among those being sent. */
+    static java.io.File packedPhotos(String name) throws Exception {
+        java.io.File f = new java.io.File(photoFolder("outgoing"), name);
+        assertTrue(f.getParentFile().isDirectory() || f.getParentFile().mkdirs());
+        try (java.io.OutputStream os = new java.io.FileOutputStream(f)) { os.write(1); }
+        return f;
+    }
+
+    /** What the plugin gives ATAK to hear how the sending goes. */
+    static com.atakmap.comms.missionpackage.MPSendListener sending(java.io.File zip, String label, String... to) throws Exception {
+        Object transfer = get(repo(), "transfer");
+        for (Class<?> c : transfer.getClass().getDeclaredClasses()) if (c.getSimpleName().equals("Progress")) {
+            java.lang.reflect.Constructor<?> k = c.getDeclaredConstructor(transfer.getClass(), java.io.File.class, String.class, String[].class);
+            k.setAccessible(true);
+            return (com.atakmap.comms.missionpackage.MPSendListener) k.newInstance(transfer, zip, label, to);
+        }
+        throw new NoSuchFieldException("Progress");
+    }
+
+    /** A file that cannot be read for want of memory while {@code during} is there. */
+    static java.io.File noMemory(java.io.File f, final java.io.File during) {
+        return new java.io.File(f.getPath()) {
+            @Override public String getPath() {
+                if (during.exists()) throw new OutOfMemoryError("made up");
+                return super.getPath();
+            }
+        };
+    }
+
+    /** A list that cannot be gone through for want of memory while {@code during} is there, or a file in it when it is a folder. */
+    static List<String> noMemory(List<String> of, final java.io.File during) {
+        return new ArrayList<String>(of) {
+            @Override public java.util.Iterator<String> iterator() {
+                String[] in = during.list();
+                if (during.isFile() || in != null && in.length > 0) throw new OutOfMemoryError("made up");
+                return super.iterator();
+            }
+        };
+    }
+
+    /** Hands files to the plugin as those of a received package; returns what became of them. */
+    static Object takeIn(String card, java.io.File... files) throws Exception {
+        final java.util.concurrent.BlockingQueue<Object> out = new java.util.concurrent.LinkedBlockingQueue<>();
+        Class<?> then = Class.forName(Repo.class.getName() + "$Taken", false, repo().getClass().getClassLoader());
+        Object heard = java.lang.reflect.Proxy.newProxyInstance(then.getClassLoader(), new Class<?>[] { then }, (p, m, a) -> { if (m.getName().equals("done")) out.add(a[0]); return null; });
+        call(repo(), "takeInPhotos", card, java.util.Arrays.asList(files), heard);
+        Object t = out.poll(10, java.util.concurrent.TimeUnit.SECONDS);
+        assertNotNull("the storage thread answered", t);
+        return t;
+    }
+
+    static int count(Object taken, String what) throws Exception { return (Integer) get(taken, what); }
+
+    /** Makes the plugin believe its photos take this much; counted anew with -1. */
+    static void photosTake(long bytes) throws Exception {
+        Object store = get(repo(), "photos");
+        Field f = store.getClass().getDeclaredField("used");
+        f.setAccessible(true);
+        f.set(store, bytes);
+        if (bytes < 0) call(repo(), "photoStats");
+    }
+
+    static java.io.File photoFolder(String name) throws Exception { return new java.io.File((java.io.File) get(get(repo(), "photos"), "dir"), name); }
+
+    /** The files in a folder of the photo store. */
+    static List<String> inPhotoFolder(String name) throws Exception {
+        String[] in = photoFolder(name).list();
+        return in == null ? new ArrayList<String>() : java.util.Arrays.asList(in);
+    }
+
     // ------------------------------------------------------------------ the settings
 
     /** The texts of the pane from the top down, a column at a time. */
@@ -731,6 +807,12 @@ final class Live {
         });
     }
 
+    /** Waits until no toast is left waiting: Android drops the sixth one of an app. */
+    static void quiet() throws Exception {
+        final long start = heardAt = android.os.SystemClock.uptimeMillis();
+        while (android.os.SystemClock.uptimeMillis() - heardAt < 5_000 && android.os.SystemClock.uptimeMillis() - start < 60_000) Thread.sleep(100);
+    }
+
     /**
      * Waits for a toast with one of these texts. Android shows one at a time, 3.5 s each, and those of
      * the tests before may still be waiting: given up when none was heard for 25 s, or after 90 s.
@@ -738,7 +820,9 @@ final class Live {
     static void said(final String... texts) throws Exception {
         final long start = heardAt = android.os.SystemClock.uptimeMillis();
         while (true) {
-            for (String s : new ArrayList<>(SAID)) for (String t : texts) if (s.contains(t)) { SAID.clear(); return; }
+            List<String> heard = new ArrayList<>(SAID);
+            // Those after it stay, for the next call.
+            for (int i = 0; i < heard.size(); i++) for (String t : texts) if (heard.get(i).contains(t)) { SAID.subList(0, i + 1).clear(); return; }
             long now = android.os.SystemClock.uptimeMillis();
             if (now - heardAt > 25_000 || now - start > 90_000)
                 throw new AssertionError("no message \"" + texts[0] + "\" in " + (now - start) / 1000 + " s; heard " + SAID);

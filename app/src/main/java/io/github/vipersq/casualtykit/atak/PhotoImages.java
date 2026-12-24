@@ -17,6 +17,9 @@ import java.util.Map;
  * screen is, and given back by {@link #clear}, not left for the garbage collector. UI thread.
  */
 final class PhotoImages {
+    /** No image is held larger than this, at 4 bytes a pixel 16 MB. Photos made here are below it. */
+    static final int MAX_EDGE = 2048;
+
     private final Repo repo;
     private final PhotoTaker thread;
     private final Handler ui = new Handler(Looper.getMainLooper());
@@ -47,14 +50,20 @@ final class PhotoImages {
         });
     }
 
+    /** By how much to divide a photo {@code size} pixels long that is shown at {@code edge}: a received one may be larger than those made here. */
+    static int sample(int size, int edge) {
+        int by = 1;
+        while (size / (by * 2) >= edge || size / by > MAX_EDGE) by *= 2;
+        return by;
+    }
+
     private Bitmap read(String sha, int edge) {
         try {
             byte[] jpeg = repo.photoBytes(sha);
             BitmapFactory.Options o = new BitmapFactory.Options();
             o.inJustDecodeBounds = true;
             BitmapFactory.decodeByteArray(jpeg, 0, jpeg.length, o);
-            int size = 1;
-            while (Math.max(o.outWidth, o.outHeight) / (size * 2) >= edge) size *= 2;
+            int size = sample(Math.max(o.outWidth, o.outHeight), edge);
             o = new BitmapFactory.Options();
             o.inSampleSize = size;
             return BitmapFactory.decodeByteArray(jpeg, 0, jpeg.length, o);

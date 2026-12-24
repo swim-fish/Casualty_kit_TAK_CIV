@@ -5,6 +5,23 @@
 Works with 0.7.1 to 0.7.6 on the network. Devices with 0.7 keep the photo records of a card and pass
 them on, but do not show them.
 
+### Photos
+
+- A card can have up to ten photos, taken with the camera app or picked from the device. They are part
+  of the card's edits: in the draft first, on the card with *Save*.
+- Each photo is made smaller (1600 pixels on the long edge, about 500 KB at most in most cases) and the
+  data the camera wrote into it, such as the position, is left out. Photos are kept in the plugin's
+  folder, not in the gallery.
+- *Settings > Photo storage limit* sets how much space photos may take on this device: 400 MB, 800 MB
+  (the default), 1.6 GB or 3.2 GB. When it is full, new and received photos are not kept and a message
+  says so. Cards are still saved and received, and no photo is deleted to make room.
+- Photos can have a caption, be opened large and be removed. Removing one takes it off the card for
+  everyone.
+- Sending a card tells others which photos it has, not the images. *Send photos* sends those to the
+  contacts you choose. Photos that arrive before their card are kept for a day.
+- Withdrawing a card deletes its photos on every device that hears of it; so do the buttons that remove
+  cards, for this device.
+
 ### Settings
 
 - The settings are in groups: *General*, *Casualty cards*, *Photos*, *Handover*, *DD Form 1380*, *Sync

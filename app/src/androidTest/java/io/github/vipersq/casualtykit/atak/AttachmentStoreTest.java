@@ -36,13 +36,14 @@ public class AttachmentStoreTest {
     private File root, dir;
     private final Set<String> needed = new HashSet<>();
     private AttachmentStore store;
+    private long limit = 800_000_000;
 
     @BeforeClass public static void atak() throws Exception { InAtak.start(); }
 
     @Before public void folder() {
         root = InAtak.emptyFolder("photos");
         dir = new File(root, "attachments");
-        store = new AttachmentStore(dir, () -> needed);
+        store = new AttachmentStore(dir, () -> needed, () -> limit);
     }
 
     @After public void clean() { InAtak.delete(root); }
@@ -148,6 +149,190 @@ public class AttachmentStoreTest {
             Bitmap b = BitmapFactory.decodeByteArray(jpeg, 0, jpeg.length);
             near("see-through", Color.WHITE, b.getPixel(32, 32));
         }
+    }
+
+    private static byte[] jpeg(Bitmap b, int quality) {
+        java.io.ByteArrayOutputStream out = new java.io.ByteArrayOutputStream();
+        assertTrue(b.compress(Bitmap.CompressFormat.JPEG, quality, out));
+        return out.toByteArray();
+    }
+
+    /** Every pixel {@code grain} off grey at most: the more, the larger the file. */
+    private static Bitmap noise(int w, int h, int grain) {
+        java.util.Random r = new java.util.Random(7);
+        int[] px = new int[w * h];
+        for (int i = 0; i < px.length; i++) px[i] = Color.rgb(128 + r.nextInt(2 * grain + 1) - grain, 128 + r.nextInt(2 * grain + 1) - grain, 128 + r.nextInt(2 * grain + 1) - grain);
+        return Bitmap.createBitmap(px, w, h, Bitmap.Config.ARGB_8888);
+    }
+
+    @Test public void aPhotoThatIsTooLargeIsWrittenAtALowerQuality() throws Exception {
+        Set<Integer> used = new HashSet<>();
+        // From a calm picture to one no camera makes.
+        for (int grain : new int[] { 2, 10, 15, 20, 25, 30, 40, 127 }) {
+            Bitmap b = noise(1600, 1600, grain);
+            int quality = 80, size = jpeg(b, 80).length;
+            for (int q : new int[] { 70, 60 }) if (size > AttachmentStore.AIM) size = jpeg(b, quality = q).length;
+            File in = new File(root, "noise.png");
+            try (OutputStream os = new FileOutputStream(in)) { b.compress(Bitmap.CompressFormat.PNG, 100, os); }
+            b.recycle();
+            AttachmentStore.Made m = AttachmentStore.shrink(in, true);
+            assertTrue("grain " + grain + ": at " + quality + " " + size + ", is " + m.jpeg.length, Math.abs(size - m.jpeg.length) < 2000);
+            assertTrue("other devices take it: " + m.jpeg.length, m.jpeg.length < AttachmentStore.MAX_RECEIVED);
+            used.add(quality);
+        }
+        assertEquals("each quality was needed once", new HashSet<>(Arrays.asList(80, 70, 60)), used);
+    }
+
+    @Test public void aLargeReceivedPhotoIsNotShownLarger() {
+        assertEquals("ours, on a tablet", 1, PhotoImages.sample(1600, 2560));
+        assertEquals("as a tile", 8, PhotoImages.sample(1600, 200));
+        assertEquals(2, PhotoImages.sample(AttachmentStore.MAX_RECEIVED_EDGE, 2560));
+        assertEquals(4, PhotoImages.sample(8192, 4000));
+    }
+
+    // ------------------------------------------------------------------ how much there is
+
+    /** What the store counted is what is there. */
+    private void counted() {
+        long n = 0;
+        for (File d : new File[] { dir, new File(dir, "incoming") }) {
+            File[] in = d.listFiles((x, name) -> name.endsWith(".jpg"));
+            if (in != null) for (File f : in) n += f.length();
+        }
+        assertEquals(n, store.used());
+    }
+
+    private void refused(AttachmentStore.Refused.Why why, java.util.concurrent.Callable<?> what) throws Exception {
+        Set<String> before = names(dir), waiting = names(new File(dir, "incoming"));
+        try { what.call(); } catch (AttachmentStore.Refused e) {
+            assertEquals(why, e.why);
+            before.add("incoming");
+            Set<String> now = names(dir);
+            now.add("incoming");
+            assertEquals("nothing came or went", before, now);
+            assertEquals(waiting, names(new File(dir, "incoming")));
+            assertEquals("nothing half done", Collections.emptySet(), names(new File(dir, "tmp")));
+            counted();
+            return;
+        }
+        fail("not refused");
+    }
+
+    /** A photo of another device, as ATAK unpacked it. */
+    private File theirs(String name, Bitmap b) throws Exception {
+        File f = new File(root, name);
+        Files.write(f.toPath(), jpeg(b, 80));
+        b.recycle();
+        return f;
+    }
+
+    @Test public void overTheLimitNothingIsTakenAndNothingGoes() throws Exception {
+        String one = add("A", RED).sha;
+        counted();
+        File other = theirs("other.jpg", noise(80, 60, 50)), wanted = theirs("wanted.jpg", noise(60, 80, 50));
+        String sha = AttachmentStore.check(wanted);
+        needed.add(sha);
+        limit = store.used() + 10;
+        assertTrue(store.full());
+        refused(AttachmentStore.Refused.Why.FULL, () -> add("A", GREEN));
+        refused(AttachmentStore.Refused.Why.FULL, () -> store.takeIn(sha, wanted));
+        refused(AttachmentStore.Refused.Why.FULL, () -> store.takeIn(AttachmentStore.check(other), other));
+        assertTrue("left for the caller", wanted.exists() && other.exists());
+
+        // Less than there is: what is here stays, also at a start.
+        limit = 1;
+        assertEquals("one that is here takes no more room", one, add("B", RED).sha);
+        store.tidy(System.currentTimeMillis());
+        assertEquals(0, store.sweep());
+        assertEquals(set(one), photos());
+        refused(AttachmentStore.Refused.Why.FULL, () -> add("A", GREEN));
+
+        limit = 800_000_000;
+        assertFalse(store.full());
+        assertTrue(store.takeIn(sha, wanted));
+        counted();
+    }
+
+    @Test public void theCountFollowsWhatComesAndGoes() throws Exception {
+        String red = add("A", RED).sha;
+        add("A", RED);
+        add("A", GREEN);
+        counted();
+        File f = theirs("f.jpg", noise(80, 60, 50)), g = theirs("g.jpg", noise(80, 60, 60));
+        String waits = AttachmentStore.check(f), late = AttachmentStore.check(g);
+        assertFalse(store.takeIn(waits, f));
+        assertFalse(store.takeIn(waits, f));
+        assertFalse(store.takeIn(late, g));
+        counted();
+        needed.add(waits);
+        assertEquals(1, store.adopt(null));
+        counted();
+        at(new File(dir, "incoming/" + late + ".jpg"), System.currentTimeMillis() - AttachmentStore.INCOMING_MS - 60_000);
+        assertEquals(1, store.expire(System.currentTimeMillis()));
+        counted();
+        store.release("A");
+        assertEquals(1, store.deleteUnheld(Collections.singleton(red)));
+        counted();
+        assertEquals(1, store.sweep());
+        counted();
+        AttachmentStore next = new AttachmentStore(dir, () -> needed, () -> limit);
+        next.tidy(System.currentTimeMillis());
+        assertEquals("counted at a start", store.used(), next.used());
+        store.wipe(System.currentTimeMillis() + 5000, true);
+        counted();
+        needed.clear();
+        store.wipe(Long.MAX_VALUE, false);
+        assertEquals(0, store.used());
+    }
+
+    @Test public void onlySoMuchWaitsForACard() throws Exception {
+        File in = new File(dir, "incoming"), f = theirs("f.jpg", noise(80, 60, 50));
+        String sha = AttachmentStore.check(f);
+        store.newTemp();
+        assertTrue(in.mkdirs());
+        // Takes no room on the disk, as nothing is written to it.
+        try (java.io.RandomAccessFile big = new java.io.RandomAccessFile(new File(in, sha.replaceAll(".", "a") + ".jpg"), "rw")) { big.setLength(AttachmentStore.MAX_WAITING_BYTES - 10); }
+        store.tidy(System.currentTimeMillis());
+        refused(AttachmentStore.Refused.Why.WAITING, () -> store.takeIn(sha, f));
+        needed.add(sha);
+        assertTrue("its card is here", store.takeIn(sha, f));
+        counted();
+        InAtak.delete(in);
+        assertTrue(in.mkdirs());
+        store = new AttachmentStore(dir, () -> needed, () -> limit);
+        needed.clear();
+        InAtak.delete(store.file(sha));
+        for (int i = 0; i < AttachmentStore.MAX_WAITING; i++) at(new File(in, String.format("%064x.jpg", i)), System.currentTimeMillis());
+        store.tidy(System.currentTimeMillis());
+        refused(AttachmentStore.Refused.Why.WAITING, () -> store.takeIn(sha, f));
+    }
+
+    @Test public void aReceivedPhotoLargerThanTheyAreMadeIsNotTaken() throws Exception {
+        int most = AttachmentStore.MAX_RECEIVED_EDGE;
+        assertTrue(AttachmentStore.check(theirs("long.jpg", Bitmap.createBitmap(most, 20, Bitmap.Config.ARGB_8888))) != null);
+        assertEquals(null, AttachmentStore.check(theirs("longer.jpg", Bitmap.createBitmap(most + 1, 20, Bitmap.Config.ARGB_8888))));
+        assertEquals(null, AttachmentStore.check(theirs("higher.jpg", Bitmap.createBitmap(20, most + 1, Bitmap.Config.ARGB_8888))));
+        File heavy = theirs("heavy.jpg", noise(80, 60, 50));
+        byte[] data = Files.readAllBytes(heavy.toPath());
+        Files.write(heavy.toPath(), Arrays.copyOf(data, (int) AttachmentStore.MAX_RECEIVED));
+        assertTrue(AttachmentStore.check(heavy) != null);
+        Files.write(heavy.toPath(), Arrays.copyOf(data, (int) AttachmentStore.MAX_RECEIVED + 1));
+        assertEquals(null, AttachmentStore.check(heavy));
+    }
+
+    @Test public void withoutMemoryNothingIsLeftHalfDone() throws Exception {
+        File f = theirs("f.jpg", noise(80, 60, 50));
+        String sha = AttachmentStore.check(f), here = add("A", RED).sha;
+        needed.add(sha);
+        refused(AttachmentStore.Refused.Why.FAILED, () -> store.takeIn(sha, Live.noMemory(f, new File(dir, "tmp/" + sha + ".part"))));
+        assertTrue("and then it works", store.takeIn(sha, f));
+        try {
+            store.pack("p.zip", "m", Live.noMemory(Arrays.asList(here, sha), new File(dir, "outgoing/p.zip")));
+            fail("packed");
+        } catch (OutOfMemoryError e) {
+            assertEquals("made up", e.getMessage());
+        }
+        assertTrue(names(new File(dir, "outgoing")).isEmpty());
     }
 
     // ------------------------------------------------------------------ the files
