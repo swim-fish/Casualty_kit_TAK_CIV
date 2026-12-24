@@ -2349,7 +2349,12 @@ class Ui {
         item(g, s(R.string.photo_limit));
         final TextView use = text(photoUse(), 15, true, Style.TEXT);
         g.addView(use);
-        g.addView(picker(s(R.string.photo_limit), arr(R.array.photo_limit_entries), PhotoLimit.index(), i -> { PhotoLimit.set(i); use.setText(photoUse()); }));
+        g.addView(picker(s(R.string.photo_limit), arr(R.array.photo_limit_entries), PhotoLimit.index(), i -> {
+            int was = PhotoLimit.index();
+            PhotoLimit.set(i);
+            use.setText(photoUse());
+            photosOver(PhotoLimit.over(res, was, i, repo.photosUsed()));
+        }));
         note(g, s(R.string.photo_limit_note));
         item(g, s(R.string.photos_remove));
         g.addView(danger(s(R.string.photos_remove_unneeded), () -> findPhotos(AttachmentStore.Removal.UNNEEDED)), margins(0, 3, 0, 0));
@@ -2474,6 +2479,22 @@ class Ui {
         if (!settingsVisible || !root.isAttachedToWindow()) return false;
         if (f == null) toast(s(R.string.photos_not_known));
         return f != null;
+    }
+
+    /** After a lower limit was chosen: that there are more photos than it allows, and the way to the removals. Removes nothing itself. */
+    private void photosOver(String message) {
+        if (message == null) return;
+        String[] ways = { s(R.string.photos_remove_unneeded), s(R.string.photos_remove_old), s(R.string.photos_remove_all) };
+        new AlertDialog.Builder(dialogContext())
+                .setTitle(s(R.string.photo_over_title))
+                .setMessage(message)
+                .setNegativeButton(s(R.string.photo_over_keep), null)
+                .setPositiveButton(s(R.string.photo_over_remove), (d, w) -> choose(s(R.string.photos_remove), ways, i -> {
+                    if (i == 0) findPhotos(AttachmentStore.Removal.UNNEEDED);
+                    else if (i == 1) findOldPhotos();
+                    else findPhotos(AttachmentStore.Removal.ALL);
+                }))
+                .show();
     }
 
     private void findPhotos(final AttachmentStore.Removal what) {

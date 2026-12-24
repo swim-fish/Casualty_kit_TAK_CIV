@@ -14,7 +14,8 @@ them on, but do not show them.
   folder, not in the gallery.
 - *Settings > Photo storage limit* sets how much space photos may take on this device: 400 MB, 800 MB
   (the default), 1.6 GB or 3.2 GB. When it is full, new and received photos are not kept and a message
-  says so. Cards are still saved and received, and no photo is deleted to make room.
+  says so. Cards are still saved and received, and no photo is deleted to make room. Choosing less than is
+  in use says how much is over, with a way to the removals below.
 - Photos can have a caption, be opened large and be removed. Removing one takes it off the card for
   everyone.
 - Sending a card tells others which photos it has, not the images. *Send photos* sends those to the

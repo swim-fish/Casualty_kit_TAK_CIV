@@ -854,6 +854,11 @@
     <string name="photo_limit_note">照片在此裝置上最多可使用的空間。空間已滿時，不會保留新拍攝或收到的照片，但傷患卡仍會照常儲存。系統不會為了騰出空間而刪除照片，改選較低的上限也一樣。</string>
     <string-array name="photo_limit_entries"><item>400 MB</item><item>800 MB</item><item>1.6 GB</item><item>3.2 GB</item></string-array>
     <string name="photo_limit_full">照片空間已滿（上限 %1$s），沒有新增照片。請在設定中提高上限，或移除不再需要的照片或傷患卡。</string>
+    <string name="photo_over_title">照片已超出新的上限</string>
+    <string name="photo_over_message">照片已使用 %1$s，新的上限是 %2$s，超出 %3$s。\n\n沒有刪除任何照片。在空出足夠的空間之前，不會保留新拍攝或收到的照片，但傷患卡仍會照常儲存。</string>
+    <string name="photo_over_where">要空出空間，請開啟 CasualtyKit，在「設定」的「照片」中移除照片。</string>
+    <string name="photo_over_remove">移除照片…</string>
+    <string name="photo_over_keep">全部保留</string>
     <string name="photos_remove">移除照片</string>
     <string name="photos_remove_unneeded">移除不需要的照片…</string>
     <string name="photos_remove_old">移除舊照片…</string>

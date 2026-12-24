@@ -675,6 +675,24 @@ made. The details below are proposals built for review.
 - `incoming/`: at most 100 files and 100,000,000 bytes, and what waited 24 hours
   is also deleted when a package arrives, not only at a start.
 
+### A limit below what is in use (2026-12-24)
+
+Choosing a limit lower than before, with more photos here than it allows, keeps the
+choice and then says so: how much is in use, the new limit, how much is over, that
+nothing was deleted, and that photos are not kept until there is room again. Nothing
+is said when the limit is raised, chosen again or still enough.
+
+- *Remove photos…* leads to the three removals below, each with its own count and
+  question. *Keep all* closes the message.
+- ATAK's own settings page says the same, with *OK* only. The removals live on the
+  plugin's screen, so the text says where they are.
+- Over means above the limit. Settings call the space full 500 KB earlier, as one more
+  photo has to fit, so over is always full too, and just below the limit there is only
+  the line. The message gives no size from which photos are kept again: the 200 MB
+  of free space ATAK needs may refuse them as well.
+- Sizes in use and over are in MB, rounded up, also above 1 GB: "1.7 GB of 1.6 GB, 10 MB
+  over" would not add up.
+
 ## Removing photos and settings in groups (2026-12-23)
 
 Asked for by the user: options in the settings to remove old, unneeded or all

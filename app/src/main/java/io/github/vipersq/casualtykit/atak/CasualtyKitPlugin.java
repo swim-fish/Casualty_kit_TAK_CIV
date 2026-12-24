@@ -138,7 +138,7 @@ public class CasualtyKitPlugin implements IPlugin {
                 pluginContext.getString(R.string.prefs_summary),
                 CasualtyKitPreferences.KEY,
                 pluginContext.getResources().getDrawable(R.drawable.ic_launcher, null),
-                new CasualtyKitPreferences(pluginContext)));
+                new CasualtyKitPreferences(pluginContext, repo)));
     }
 
     @Override
@@ -168,6 +168,7 @@ public class CasualtyKitPlugin implements IPlugin {
         if (uiService != null)
             uiService.removeToolbarItem(toolbarItem);
         ToolsPreferenceFragment.unregister(CasualtyKitPreferences.KEY);
+        CasualtyKitPreferences.stopped();
         Dd1380Export.clearCache();
         Dd1380Export.plugin = null;
         ui = null;

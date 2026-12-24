@@ -462,7 +462,7 @@ The settings are in groups, side by side when the pane is wide enough.
 
 *Photos*
 - *Photo reminder*: before the first photo on the device, a reminder to leave out faces, name tapes and tattoos unless they are needed for care. *Off* turns it off; turned on again, it is shown once more.
-- *Photo storage limit*: how much space photos may take on this device, 400 MB, 800 MB (the default), 1.6 GB or 3.2 GB, and how much is in use. When it is full, photos taken here or received are not kept and a message says so; cards still are. No photo is deleted to make room, even if you choose less than is in use. It stays on this device and is never in a settings file.
+- *Photo storage limit*: how much space photos may take on this device, 400 MB, 800 MB (the default), 1.6 GB or 3.2 GB, and how much is in use. When it is full, photos taken here or received are not kept and a message says so; cards still are. No photo is deleted to make room, even if you choose less than is in use: a message then says how much is over, and *Remove photos…* in it leads to the choices below. It stays on this device and is never in a settings file.
 - *Remove photos*: photos no card or draft uses, photos older than 30, 90 or 180 days, or all photos. See Data on the device.
 
 #pagebreak()
