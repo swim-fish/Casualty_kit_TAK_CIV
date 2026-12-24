@@ -55,6 +55,8 @@ EXCLUDE_PREFIXES: tuple[str, ...] = (
     "app/src/test/",
     "app/src/androidTest/",
     "core/src/test/",
+    # Debug builds only: ops for tests, which the main sources find by name and do without.
+    "app/build-types/debug/java/",
 )
 EXCLUDE_EXACT: frozenset[str] = frozenset({
     "AGENTS.md",

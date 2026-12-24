@@ -11,3 +11,4 @@ local.properties
 app/proguard-gradle-repackage.txt
 .idea/
 *.iml
+__pycache__/
