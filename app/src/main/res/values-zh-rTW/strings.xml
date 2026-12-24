@@ -784,8 +784,31 @@
     <string name="photo_send_note">對方要有 CasualtyKit 和這張傷患卡才看得到照片；傷患卡請照常傳送。照片若經過 TAK 伺服器，伺服器會保留一份，直到在伺服器上刪除。</string>
     <string name="photo_send_choose">選擇聯絡人</string>
     <string name="photo_sending">正在傳送 %1$s 的照片…</string>
-    <string name="photo_sent">%2$s 已收到 %1$s 的照片</string>
-    <string name="photo_not_sent">%2$s 沒有收到 %1$s 的照片</string>
+    <string name="photo_sent">%2$s 已保留 %1$s 的照片</string>
+    <string name="photo_not_sent">照片沒有送達：%1$s，傳給 %2$s</string>
+    <string name="photo_no_word">不確定照片是否送達（還沒有回覆）：%1$s，傳給 %2$s</string>
+    <string name="photo_no_answer">照片已送達，不確定是否保留（對方沒有回覆）：%1$s，傳給 %2$s</string>
+    <plurals name="photo_there_kept">
+        <item quantity="other">已保留 %1$d 張照片：%2$s，傳給 %3$s</item>
+    </plurals>
+    <plurals name="photo_there_waiting">
+        <item quantity="other">%1$d 張照片等待傷患卡：%2$s，傳給 %3$s</item>
+    </plurals>
+    <plurals name="photo_there_full">
+        <item quantity="other">未保留 %1$d 張照片，對方照片空間已滿：%2$s，傳給 %3$s</item>
+    </plurals>
+    <plurals name="photo_there_no_space">
+        <item quantity="other">未保留 %1$d 張照片，對方可用空間不足：%2$s，傳給 %3$s</item>
+    </plurals>
+    <plurals name="photo_there_too_many">
+        <item quantity="other">未保留 %1$d 張照片，對方沒有傷患卡且等待的照片已滿：%2$s，傳給 %3$s</item>
+    </plurals>
+    <plurals name="photo_there_unusable">
+        <item quantity="other">未保留 %1$d 張照片，已撤回、移除或無法使用：%2$s，傳給 %3$s</item>
+    </plurals>
+    <plurals name="photo_there_missing">
+        <item quantity="other">未保留 %1$d 張照片，檔案沒有送達：%2$s，傳給 %3$s</item>
+    </plurals>
     <string name="photo_send_failed">無法傳送 %1$s 的照片。</string>
     <plurals name="photo_received">
         <item quantity="other">收到 %2$s 傳來的 %1$d 張傷患照片</item>

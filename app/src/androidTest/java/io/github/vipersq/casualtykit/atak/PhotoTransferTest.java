@@ -32,9 +32,12 @@ import java.util.Arrays;
 import java.util.Collections;
 import java.util.HashSet;
 import java.util.List;
+import java.util.UUID;
 import java.util.Set;
 
 import io.github.vipersq.casualtykit.core.Photo;
+import io.github.vipersq.casualtykit.core.PhotoDelivery;
+import io.github.vipersq.casualtykit.core.PhotoReceipt;
 import io.github.vipersq.casualtykit.core.crdt.Card;
 
 /**
@@ -88,11 +91,15 @@ public class PhotoTransferTest {
     private static Live.Change with(Photo... ps) { return c -> c.photos.addAll(Arrays.asList(ps)); }
     private static void received(Live.Change change) throws Exception { Live.receive(Live.edited(Live.card(A), "TEST-DEVICE-B", "MEDIC-B", change)); }
 
+    private static final String PACKAGE = "0f8fad5b-d9cb-469f-a165-70867728950e", OTHER = "7c9e6679-7425-40de-944b-e07fc1f90ae7";
+    /** The device the packages say they are from; no contact here, so no receipt goes out. */
+    private static final String from = "TEST-DEVICE-B";
+
     /** ATAK's part on the receiving device; returns the folder it unpacked to. */
     private File arrive(String card, Photo... ps) throws Exception {
         List<String> shas = new ArrayList<>();
         for (Photo p : ps) shas.add(p.sha);
-        return arrive(sender.pack("test.zip", PhotoTransfer.manifest("casualtykit-photos-test", card, shas), shas));
+        return arrive(sender.pack("test.zip", PhotoTransfer.manifest(UUID.randomUUID().toString(), "casualtykit-photos-test", card, from, shas), shas));
     }
 
     private File arrive(File zip) throws Exception {
@@ -182,7 +189,7 @@ public class PhotoTransferTest {
     @Test public void thePackageHoldsTheFilesAsTheyAreAndGoes() throws Exception {
         Photo p = theirs(0xff778899);
         List<String> one = Collections.singletonList(p.sha);
-        File zip = sender.pack("test.zip", PhotoTransfer.manifest("n", "a\"<&'b", one), one);
+        File zip = sender.pack("test.zip", PhotoTransfer.manifest(PACKAGE, "n", "a\"<&'b", "d\"<&'e", one), one);
         try (java.util.zip.ZipFile z = new java.util.zip.ZipFile(zip)) {
             assertEquals(2, z.size());
             byte[] in = new byte[(int) p.size];
@@ -190,6 +197,8 @@ public class PhotoTransferTest {
             assertArrayEquals(sender.read(p.sha), in);
         }
         assertEquals("a\"<&'b", MissionPackageExtractorFactory.getManifest(zip).getConfiguration().getParameter(PhotoTransfer.PARAM_CARD).getValue());
+        assertEquals("d\"<&'e", MissionPackageExtractorFactory.getManifest(zip).getConfiguration().getParameter(PhotoTransfer.PARAM_SENDER).getValue());
+        assertEquals(PACKAGE, MissionPackageExtractorFactory.getManifest(zip).getUID());
         sender.dropPacked(zip);
         assertFalse(zip.exists());
         // To a contact that is not there: said, and nothing is left.
@@ -202,17 +211,67 @@ public class PhotoTransferTest {
 
     @Test public void thePackageGoesOnceEveryContactIsDone() throws Exception {
         File one = Live.packedPhotos("one.zip"), two = Live.packedPhotos("two.zip");
-        MPSendListener some = Live.sending(one, "TEST-ONE", "TEST-X", "TEST-Y", "TEST-Z");
+        MPSendListener some = Live.sending(one, PACKAGE, 2, "TEST-ONE", "TEST-X", "TEST-Y", "TEST-Z");
         some.mpSendRecipients(new String[] { "TEST-X", "TEST-Y" });
         some.mpAckReceived("TEST-X", null, 10);
         assertTrue("one is still to come", one.exists());
         some.mpSendFailed("TEST-Y", "made up", 0);
         assertFalse(one.exists());
+        assertFalse("delivered is not kept", Live.hasSaid("TEST-ONE"));
+        Live.receive(receipt("TEST-X", 2, 0, 0, 0, 0, 0));
         Live.said(InAtak.texts(R.string.photo_sent, "TEST-ONE", "TEST-X"));
         Live.said(InAtak.texts(R.string.photo_not_sent, "TEST-ONE", "TEST-Y, TEST-Z"));
-        Live.sending(two, "TEST-TWO", "TEST-X").mpSendRecipients(new String[0]);
+        Live.sending(two, OTHER, 2, "TEST-TWO", "TEST-X").mpSendRecipients(new String[0]);
         assertFalse("nobody was there any more", two.exists());
         Live.said(InAtak.texts(R.string.photo_not_sent, "TEST-TWO", "TEST-X"));
+    }
+
+    private static String receipt(String from, int kept, int waiting, int full, int noSpace, int tooMany, int unusable) throws Exception {
+        return new PhotoReceipt(PACKAGE, from, kept, waiting, full, noSpace, tooMany, unusable).toCot(System.currentTimeMillis(), 60_000);
+    }
+
+    /** The sender hears each outcome as it was, with the reason. */
+    @Test public void theSenderHearsWhatBecameOfThePhotos() throws Exception {
+        int[][] counts = { { 0, 4, 0, 0, 0, 0 }, { 0, 0, 4, 0, 0, 0 }, { 1, 0, 0, 3, 0, 0 }, { 0, 0, 0, 0, 4, 0 }, { 0, 0, 0, 0, 0, 4 }, { 2, 0, 0, 0, 0, 0 } };
+        String[][] says = { { "4 photos wait for their card", "4 張照片等待傷患卡" }, { "4 photos NOT kept, photo space full", "未保留 4 張照片，對方照片空間已滿" },
+                { "3 photos NOT kept, too little free space", "未保留 3 張照片，對方可用空間不足" }, { "4 photos NOT kept, no card there", "未保留 4 張照片，對方沒有傷患卡" },
+                { "4 photos NOT kept, withdrawn", "未保留 4 張照片，已撤回" }, { "2 photos NOT kept, did not arrive", "未保留 2 張照片，檔案沒有送達" } };
+        for (int i = 0; i < counts.length; i++) {
+            int[] n = counts[i];
+            MPSendListener l = Live.sending(Live.packedPhotos("s.zip"), PACKAGE, 4, "TEST-" + i, "TEST-X");
+            l.mpAckReceived("TEST-X", null, 10);
+            Live.receive(receipt("TEST-X", n[0], n[1], n[2], n[3], n[4], n[5]));
+            Live.said(says[i]);
+            if (n[0] > 0) Live.said(n[0] == 1 ? new String[] { "1 photo kept", "已保留 1 張照片" } : new String[] { "2 photos kept", "已保留 2 張照片" });
+        }
+    }
+
+    @Test public void withoutAnAnswerItIsNotKnown() throws Exception {
+        Live.sending(Live.packedPhotos("s.zip"), PACKAGE, 1, "TEST-QUIET", "TEST-X").mpAckReceived("TEST-X", null, 10);
+        Thread.sleep(PhotoDelivery.ANSWER_MS - 5_000);
+        assertFalse("an answer may still come", Live.hasSaid("TEST-QUIET"));
+        Live.said(InAtak.texts(R.string.photo_no_answer, "TEST-QUIET", "TEST-X"));
+        Live.receive(receipt("TEST-X", 1, 0, 0, 0, 0, 0));
+        Live.said(InAtak.texts(R.string.photo_sent, "TEST-QUIET", "TEST-X"));
+    }
+
+    @Test public void onlyAReceiptForWhatWasSentCounts() throws Exception {
+        Live.newCard(A, ROSTER, c -> { });
+        String before = Live.card(A).canonical();
+        Live.sending(Live.packedPhotos("s.zip"), PACKAGE, 1, "TEST-FORGED", "TEST-X").mpAckReceived("TEST-X", null, 10);
+        Live.receive(receipt("TEST-STRANGER", 1, 0, 0, 0, 0, 0));
+        Live.receive(receipt("TEST-X", 1, 0, 0, 0, 0, 0).replace(PACKAGE, OTHER));
+        Live.receive(receipt("TEST-X", 2, 0, 0, 0, 0, 0));
+        Live.receive(receipt("TEST-X", 1, 0, 0, 0, 0, 0).replace("v=\"1\"", "v=\"2\""));
+        Thread.sleep(3000);
+        assertFalse(Live.hasSaid("TEST-FORGED"));
+        Live.receive(receipt("TEST-X", 0, 0, 1, 0, 0, 0));
+        Live.said("1 photo NOT kept, photo space full", "未保留 1 張照片，對方照片空間已滿");
+        Live.receive(receipt("TEST-X", 1, 0, 0, 0, 0, 0));
+        Thread.sleep(3000);
+        assertFalse("the first one stands", Live.hasSaid("TEST-FORGED"));
+        assertEquals("no card changed", before, Live.card(A).canonical());
+        assertEquals("nothing on the map", null, MapView.getMapView().getRootGroup().deepFindUID("CASKIT-PHOTOS-" + PACKAGE + "-TEST-X"));
     }
 
     @Test public void onlyPhotosOnTheCardAndHereAreOffered() throws Exception {
@@ -284,7 +343,7 @@ public class PhotoTransferTest {
         File in = new File(dir, "there/incoming");
         long now = System.currentTimeMillis();
         assertTrue(new File(in, p.sha + ".jpg").setLastModified(now - AttachmentStore.INCOMING_MS - 60_000));
-        File zip = sender.pack("left.zip", PhotoTransfer.manifest("n", A, Collections.singletonList(p.sha)), Collections.singletonList(p.sha));
+        File zip = sender.pack("left.zip", PhotoTransfer.manifest(PACKAGE, "n", A, "TEST-DEVICE-B", Collections.singletonList(p.sha)), Collections.singletonList(p.sha));
         there.tidy(now);
         sender.tidy(System.currentTimeMillis() + 5000);
         assertFalse(zip.exists());

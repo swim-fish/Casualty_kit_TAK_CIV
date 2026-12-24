@@ -174,6 +174,15 @@ class CotSchemaTest {
     }
 
     @Test
+    void photoReceiptMatchesTheSchema() throws Exception {
+        String xml = new PhotoReceipt("0f8fad5b-d9cb-469f-a165-70867728950e", "ANDROID-0000000000000002", 2, 0, 1, 0, 0, 0).toCot(T0 + 960000, 60000);
+        valid("Photo Receipt", xml);
+        example("photo-receipt.cot", xml);
+        for (String[] bad : new String[][] { { "kept=\"2\"", "kept=\"51\"" }, { "full=\"1\"", "" }, { "v=\"1\"", "v=\"2\"" }, { "package=\"0", "package=\"X" } })
+            assertThrows(org.xml.sax.SAXException.class, () -> valid("Photo Receipt", xml.replace(bad[0], bad[1])), bad[1]);
+    }
+
+    @Test
     void nineLineMatchesTheSchema() throws Exception {
         NineLine n = NineLine.fromCasualties("MED.13.113000", Arrays.asList(legacyCard()), 25.0341200, 121.5650100);
         n.uid = "CASKIT-9L-EXAMPLE-0001"; n.updated = T0 + 300000; n.callsign = "MEDIC-1"; n.freq = "38.90";

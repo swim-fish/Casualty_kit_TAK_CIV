@@ -1,0 +1,39 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- __casualtykit_photos, schema v1: what became of the photos of one package (plugin 0.8). -->
+<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema" elementFormDefault="qualified">
+  <xs:simpleType name="ck_photo_count">
+    <xs:restriction base="xs:string"><xs:pattern value="[0-9]|[1-4][0-9]|50"/></xs:restriction>
+  </xs:simpleType>
+  <xs:element name="__casualtykit_photos">
+    <xs:annotation><xs:documentation>Counts of photos, at most 50 together.</xs:documentation></xs:annotation>
+    <xs:complexType>
+      <xs:attribute name="v" use="required" fixed="1"/>
+      <xs:attribute name="package" use="required">
+        <xs:annotation><xs:documentation>The uid of the Mission Package, a random UUID in lower case.</xs:documentation></xs:annotation>
+        <xs:simpleType><xs:restriction base="xs:string"><xs:pattern value="[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}"/></xs:restriction></xs:simpleType>
+      </xs:attribute>
+      <xs:attribute name="from" use="required">
+        <xs:annotation><xs:documentation>The device uid of the receiver of the package: 1 to 128 printable ASCII characters.</xs:documentation></xs:annotation>
+        <xs:simpleType><xs:restriction base="xs:string"><xs:pattern value="[ -~]{1,128}"/></xs:restriction></xs:simpleType>
+      </xs:attribute>
+      <xs:attribute name="kept" use="required" type="ck_photo_count">
+        <xs:annotation><xs:documentation>On a card or draft of that device.</xs:documentation></xs:annotation>
+      </xs:attribute>
+      <xs:attribute name="waiting" use="required" type="ck_photo_count">
+        <xs:annotation><xs:documentation>Kept until their card comes, for 24 hours.</xs:documentation></xs:annotation>
+      </xs:attribute>
+      <xs:attribute name="full" use="required" type="ck_photo_count">
+        <xs:annotation><xs:documentation>Not kept: the limit on photos of that device is reached.</xs:documentation></xs:annotation>
+      </xs:attribute>
+      <xs:attribute name="nospace" use="required" type="ck_photo_count">
+        <xs:annotation><xs:documentation>Not kept: too little free space.</xs:documentation></xs:annotation>
+      </xs:attribute>
+      <xs:attribute name="toomany" use="required" type="ck_photo_count">
+        <xs:annotation><xs:documentation>Not kept: the card is not there, and too many photos wait for a card already.</xs:documentation></xs:annotation>
+      </xs:attribute>
+      <xs:attribute name="unusable" use="required" type="ck_photo_count">
+        <xs:annotation><xs:documentation>Not kept: the card was withdrawn, the photo was removed from it, or the file is no photo or too large.</xs:documentation></xs:annotation>
+      </xs:attribute>
+    </xs:complexType>
+  </xs:element>
+</xs:schema>

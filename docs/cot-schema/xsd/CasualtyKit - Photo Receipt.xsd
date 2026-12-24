@@ -1,0 +1,37 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  What became of the photos of one package, as a CoT event (plugin 0.8).
+  type t-x-caskit-photos, sent only to the device the package came from and never put on the map.
+  detail holds:
+    __casualtykit_photos   the package, the device that received it, and the counts (required)
+  The point is the CoT unknown point (0, 0, 9999999). Element order is not significant.
+-->
+<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema" elementFormDefault="qualified">
+  <xs:include schemaLocation="event/point.xsd"/>
+  <xs:include schemaLocation="details/__casualtykit_photos.xsd"/>
+
+  <xs:element name="event">
+    <xs:complexType>
+      <xs:sequence>
+        <xs:element name="point" type="ck_event_point"/>
+        <xs:element name="detail">
+          <xs:complexType>
+            <xs:sequence>
+              <xs:any processContents="lax" minOccurs="0" maxOccurs="unbounded"/>
+            </xs:sequence>
+          </xs:complexType>
+        </xs:element>
+      </xs:sequence>
+      <xs:attribute name="version" type="xs:string" use="required" fixed="2.0"/>
+      <xs:attribute name="uid" type="xs:string" use="required">
+        <xs:annotation><xs:documentation>"CASKIT-PHOTOS-", the uid of the package, "-" and the sending device's uid, with characters other than A-Z, a-z, 0-9, ".", "_" and "-" written as "_".</xs:documentation></xs:annotation>
+      </xs:attribute>
+      <xs:attribute name="type" type="xs:string" use="required" fixed="t-x-caskit-photos"/>
+      <xs:attribute name="how" type="xs:string" use="required"/>
+      <xs:attribute name="time" type="xs:dateTime" use="required"/>
+      <xs:attribute name="start" type="xs:dateTime" use="required"/>
+      <xs:attribute name="stale" type="xs:dateTime" use="required"/>
+      <xs:anyAttribute processContents="skip"/>
+    </xs:complexType>
+  </xs:element>
+</xs:schema>

@@ -837,8 +837,38 @@
     <string name="photo_send_note">The contacts need CasualtyKit to see them, and the card, which is sent as usual. A TAK Server the photos go through keeps a copy until it is deleted there.</string>
     <string name="photo_send_choose">Choose contacts</string>
     <string name="photo_sending">Sending the photos of %1$s…</string>
-    <string name="photo_sent">Photos of %1$s received by %2$s</string>
-    <string name="photo_not_sent">Photos of %1$s NOT received by %2$s</string>
+    <string name="photo_sent">Photos of %1$s kept by %2$s</string>
+    <string name="photo_not_sent">Photos NOT delivered: %1$s, to %2$s</string>
+    <string name="photo_no_word">Not known if photos arrived (no answer yet): %1$s, to %2$s</string>
+    <string name="photo_no_answer">Photos delivered, not known if kept (no answer): %1$s, to %2$s</string>
+    <plurals name="photo_there_kept">
+        <item quantity="one">%1$d photo kept: %2$s, to %3$s</item>
+        <item quantity="other">%1$d photos kept: %2$s, to %3$s</item>
+    </plurals>
+    <plurals name="photo_there_waiting">
+        <item quantity="one">%1$d photo waits for its card: %2$s, to %3$s</item>
+        <item quantity="other">%1$d photos wait for their card: %2$s, to %3$s</item>
+    </plurals>
+    <plurals name="photo_there_full">
+        <item quantity="one">%1$d photo NOT kept, photo space full there: %2$s, to %3$s</item>
+        <item quantity="other">%1$d photos NOT kept, photo space full there: %2$s, to %3$s</item>
+    </plurals>
+    <plurals name="photo_there_no_space">
+        <item quantity="one">%1$d photo NOT kept, too little free space there: %2$s, to %3$s</item>
+        <item quantity="other">%1$d photos NOT kept, too little free space there: %2$s, to %3$s</item>
+    </plurals>
+    <plurals name="photo_there_too_many">
+        <item quantity="one">%1$d photo NOT kept, no card there and too many waiting: %2$s, to %3$s</item>
+        <item quantity="other">%1$d photos NOT kept, no card there and too many waiting: %2$s, to %3$s</item>
+    </plurals>
+    <plurals name="photo_there_unusable">
+        <item quantity="one">%1$d photo NOT kept, withdrawn, removed or unusable: %2$s, to %3$s</item>
+        <item quantity="other">%1$d photos NOT kept, withdrawn, removed or unusable: %2$s, to %3$s</item>
+    </plurals>
+    <plurals name="photo_there_missing">
+        <item quantity="one">%1$d photo NOT kept, did not arrive: %2$s, to %3$s</item>
+        <item quantity="other">%1$d photos NOT kept, did not arrive: %2$s, to %3$s</item>
+    </plurals>
     <string name="photo_send_failed">The photos of %1$s could not be sent.</string>
     <plurals name="photo_received">
         <item quantity="one">%1$d casualty photo received from %2$s</item>

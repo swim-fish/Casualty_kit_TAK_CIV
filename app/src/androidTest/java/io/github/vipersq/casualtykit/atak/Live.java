@@ -303,12 +303,14 @@ final class Live {
     }
 
     /** What the plugin gives ATAK to hear how the sending goes. */
-    static com.atakmap.comms.missionpackage.MPSendListener sending(java.io.File zip, String label, String... to) throws Exception {
+    static com.atakmap.comms.missionpackage.MPSendListener sending(java.io.File zip, String id, int photos, String label, String... to) throws Exception {
         Object transfer = get(repo(), "transfer");
+        Class<?> delivery = Class.forName(io.github.vipersq.casualtykit.core.PhotoDelivery.class.getName(), true, transfer.getClass().getClassLoader());
+        Object of = delivery.getConstructor(String.class, int.class, java.util.Collection.class, long.class).newInstance(id, photos, java.util.Arrays.asList(to), android.os.SystemClock.elapsedRealtime());
         for (Class<?> c : transfer.getClass().getDeclaredClasses()) if (c.getSimpleName().equals("Progress")) {
-            java.lang.reflect.Constructor<?> k = c.getDeclaredConstructor(transfer.getClass(), java.io.File.class, String.class, String[].class);
+            java.lang.reflect.Constructor<?> k = c.getDeclaredConstructor(transfer.getClass(), java.io.File.class, String.class, delivery);
             k.setAccessible(true);
-            return (com.atakmap.comms.missionpackage.MPSendListener) k.newInstance(transfer, zip, label, to);
+            return (com.atakmap.comms.missionpackage.MPSendListener) k.newInstance(transfer, zip, label, of);
         }
         throw new NoSuchFieldException("Progress");
     }
@@ -838,6 +840,12 @@ final class Live {
                 throw new AssertionError("no message \"" + texts[0] + "\" in " + (now - start) / 1000 + " s; heard " + SAID);
             Thread.sleep(100);
         }
+    }
+
+    /** Whether a message with this text came since the last one asked for. */
+    static boolean hasSaid(String text) {
+        for (String s : new ArrayList<>(SAID)) if (s.contains(text)) return true;
+        return false;
     }
 
     static void said(int id) throws Exception { said(InAtak.texts(id)); }

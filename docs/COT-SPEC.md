@@ -178,7 +178,8 @@ stored there takes that casualty's records as records without a dot, and `rev0` 
 The images of `att` records travel apart from the card, in a Mission Package sent to contacts the
 user picks; nothing is sent by itself. Its configuration has `onReceiveImport` `false`,
 `onReceiveDelete` `true`, `onReceiveAction` `io.github.vipersq.casualtykit.ATTACHMENTS_RECEIVED` and
-`casualtykitCard`, the uid of the card. Its contents are the files, named `<sha>.jpg`, and nothing
+`casualtykitCard`, the uid of the card, and `casualtykitSender`, the device uid of the sender. Its `uid`
+is a random UUID. Its contents are the files, named `<sha>.jpg`, and nothing
 else: the card is not in it.
 
 A receiver goes by the SHA-256 of the bytes, not by the name. It takes a JPEG of at most
@@ -186,7 +187,37 @@ A receiver goes by the SHA-256 of the bytes, not by the name. It takes a JPEG of
 keeps one that an `att` in force here names; keeps one that nothing names yet for 24 hours, as the
 card may come later, up to 100 files and 100,000,000 bytes of them; and drops one whose card was
 withdrawn or that was removed from that card. A device whose space for photos is full (a setting of
-that device) keeps none, and takes the card and its `att` records as usual. The sender is not told. A device without CasualtyKit unpacks the files and shows nothing.
+that device) keeps none, and takes the card and its `att` records as usual. The sender is told with a photo receipt.
+A device without CasualtyKit unpacks the files, shows nothing and sends no receipt.
+
+### Photo receipt (plugin v0.8)
+
+ATAK acknowledges that a device fetched the package, which does not say that its photos were kept. The
+plugin that took it in says so itself, in an event sent to `casualtykitSender` only:
+
+```xml
+<event version="2.0" uid="CASKIT-PHOTOS-0f8fad5b-…-ANDROID-0000000000000002" type="t-x-caskit-photos" how="m-g"
+       time="…" start="…" stale="… 60 s later …">
+  <point lat="0" lon="0" hae="9999999" ce="9999999" le="9999999"/>
+  <detail><__casualtykit_photos v="1" package="0f8fad5b-…" from="ANDROID-0000000000000002"
+      kept="2" waiting="0" full="1" nospace="0" toomany="0" unusable="0"/></detail>
+</event>
+```
+
+- `uid` is `CASKIT-PHOTOS-`, the package's `uid`, `-` and the device uid of the receiver, characters other
+  than `A-Za-z0-9._-` replaced by `_`. `package` and `from` are those two as they are.
+- The counts are of photos: `kept` are on a card or draft there; `waiting` are kept until their card
+  comes, for 24 hours. The others were not kept: `full`, the limit on photos is reached; `nospace`, too
+  little free space; `toomany`, too many photos wait for a card; `unusable`, the card was withdrawn, the
+  photo was removed from it, or the file is no photo or too large. Together at most 50.
+- It is sent once per package, only to a single contact the receiver has, and never without being asked: a
+  package without `casualtykitSender` gets none. It changes no card, is not kept and has no marker.
+- The sender takes the first receipt from each contact the package went to, for ten minutes, and nothing
+  that is not exactly as above or counts more photos than were sent. Without one within 60 seconds after the
+  delivery it says that it is not known whether the photos were kept, and without a word from ATAK within
+  180 seconds after sending, that it is not known whether they arrived. What comes later is still shown.
+- It is not signed. The id is random and known only to those who got the package or can read the traffic,
+  so one of them could send a false receipt. That changes a message on the sender's screen, nothing else.
 
 ## Card digest (catching up)
 

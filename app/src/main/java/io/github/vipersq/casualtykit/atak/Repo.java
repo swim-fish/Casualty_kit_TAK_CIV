@@ -1886,6 +1886,11 @@ class Repo implements CotServiceRemote.CotEventListener {
     public void onCotEvent(CotEvent ev, Bundle extras) {
         try {
             if (ev != null && Digest.TYPE.equals(ev.getType())) { onDigest(ev); return; }
+            if (ev != null && io.github.vipersq.casualtykit.core.PhotoReceipt.TYPE.equals(ev.getType())) {
+                PhotoTransfer to = transfer;
+                if (to != null) to.receipt(ev);
+                return;
+            }
             if (ev == null || !CotCodec.TYPE_CASUALTY.equals(ev.getType()) || !carriesCasualty(ev)) return;
             final String xml = ev.toString();
             if (whenLoaded(new Runnable() { @Override public void run() { receive(xml); } })) return;

@@ -365,6 +365,11 @@ Photos on cards. `v` stays 2, so a reader that follows section 2 needs no change
   (`photo`), `w`, `h`, optional `cap` (up to 80 characters) and `over`.
 - `void` gains the reason `caption`.
 - The photo files are not in the event. They travel in a separate data package.
+- A device that took in such a package tells its sender what became of the photos: an event
+  `t-x-caskit-photos`, uid `CASKIT-PHOTOS-<package uid>-<device uid>`, detail `__casualtykit_photos`
+  (`v="1"`), stale after 60 s. It goes to the sender only, so other clients do not get it, except a server
+  or a listener that sees directed events: ignore it. To take in photos and answer, see "Photo receipt" in
+  COT-SPEC. A client that does not answer is shown as "not known whether they were kept", which is true.
 
 ## 12. Checklist
 

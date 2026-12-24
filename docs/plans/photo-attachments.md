@@ -578,7 +578,7 @@ Both devices used the same client certificate, so another group was not tried.
 
 How to set it up, for the next time:
 
-- Two emulators on one virtual Wi-Fi: start the first with `-wifi-server-port 9500`
+- Two emulators on one virtual Wi-Fi (seen since to be so without options too): start the first with `-wifi-server-port 9500`
   and the second with `-wifi-client-port 9500`. Multicast works between them and
   no relay is needed. Without these options only a server joins them.
 - A copied AVD cannot read ATAK's certificate database, so its file server stays
@@ -587,6 +587,37 @@ How to set it up, for the next time:
   `shared_prefs/atak_encrypted_prefs.xml` away on the copy; ATAK makes new ones.
 - Two emulators, Docker and an idle Gradle daemon fill 32 GB. `-no-window
   -memory 2048` for both emulators leaves enough.
+
+### What the sender is told (2026-12-24)
+
+Until here the sender read "received" as soon as ATAK had fetched the package,
+also when the other device kept nothing. Now the plugin there answers with a photo
+receipt (COT-SPEC, "Photo receipt"), and the sender shows that. ATAK gives the
+receiver only the callsign of the sender, so the package carries the device uid
+too. The answer goes to that contact alone, over the way ATAK sends to it.
+
+| Case | Direct link | TAK Server | The sender reads |
+|---|---|---|---|
+| Kept, both directions | pass | pass | Photos of X kept by Y |
+| Card not there yet | pass | pass | 2 photos wait for their card |
+| Photo space full there | pass | pass | 2 photos NOT kept, photo space full there |
+| Too little free space there | pass | pass | 2 photos NOT kept, too little free space there |
+| One of two taken off the card there | pass | pass | 1 photo NOT kept, withdrawn, removed or unusable; and 1 photo kept |
+| No plugin there | pass | pass | after 60 s: Photos delivered, not known if kept (no answer) |
+| ATAK stopped there | pass | not run | after 3 min: Not known if photos arrived (no answer yet) |
+| Receipts made up by another device: package never sent, second answer, device it was not sent to | pass, left alone | not run | nothing |
+
+- ATAK did not say within five minutes that a contact cannot be reached, so the
+  plugin has a time limit of its own. The package stays in `outgoing/` until ATAK
+  is done with it or the plugin starts again.
+- Android cuts a message after two lines. Each outcome is a message of its own and
+  comes before the names.
+- Too many photos waiting, a file that is no photo or too large, and photos that did
+  not arrive were tried with made-up receipts only (`PhotoTransferTest`). An actual
+  0.7 device was not tried: it takes only cards and digests, and gets no receipt, as it
+  sends no photos.
+- Two emulators share a virtual Wi-Fi also without the `-wifi-` options, so test runs
+  on two of them at once disturb each other.
 
 ## Step 5 results (2026-12-23)
 

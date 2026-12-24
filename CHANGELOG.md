@@ -19,6 +19,10 @@ them on, but do not show them.
   everyone.
 - Sending a card tells others which photos it has, not the images. *Send photos* sends those to the
   contacts you choose. Photos that arrive before their card are kept for a day.
+- The sender is told what became of the photos on each device: kept, waiting for their card, or not kept
+  and why, such as no space left for photos. A device that does not answer within a minute, as it has no
+  CasualtyKit or an earlier version, is shown as delivered but not known. One that cannot be reached is
+  shown as not delivered, or after three minutes as not known.
 - Withdrawing a card deletes its photos on every device that hears of it; so do the buttons that remove
   cards, for this device.
 - *Settings > Remove photos* removes the photos no card or draft uses, those older than 30, 90 or 180

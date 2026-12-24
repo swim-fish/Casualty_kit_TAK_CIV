@@ -10,6 +10,7 @@ schema per detail element under `xsd/details/`, and examples under `examples/`.
 | Casualty card, CoT event `b-m-p-s-m` | `xsd/CasualtyKit - Casualty Card.xsd` | `casualty-card-v1.cot`, `casualty-card-v2.cot`, `casualty-card-v2-withdrawn.cot` |
 | 9-line MEDEVAC request, CoT event `b-r-f-h-c` | `xsd/CasualtyKit - 9-Line Request.xsd` | `nine-line.cot` |
 | Card digest, CoT event `t-x-caskit-digest` (ADR 0002) | `xsd/CasualtyKit - Card Digest.xsd` | `card-digest.cot` |
+| Photo receipt, CoT event `t-x-caskit-photos` (0.8) | `xsd/CasualtyKit - Photo Receipt.xsd` | `photo-receipt.cot` |
 | Settings file (`.pref`) | `xsd/CasualtyKit - Settings Preferences.xsd` | `casualtykit-settings.pref` |
 | `MANIFEST/manifest.xml` of a settings data package | `xsd/CasualtyKit - Settings Data Package Manifest.xsd` | `casualtykit-settings-manifest.xml` |
 
@@ -49,6 +50,8 @@ It picks the schema by the root element and the event type, validates, then chec
 section 3. It prints `PASS` or `FAIL` with the reasons for each file and exits with 0 when all pass.
 Any XSD 1.0 validator (`xmllint --schema`, for example) checks the schemas alone.
 
+Checked on 2026-12-24: `photo-receipt.cot` passes `tools/Validate.java`.
+
 Checked on 2026-12-19: the seven examples, including `card-digest.cot`, pass `tools/Validate.java`.
 
 Checked on 2026-12-14:
@@ -74,6 +77,7 @@ These are stated in the schema annotations and checked by `tools/Validate.java`:
 | the format of `f/@v` depends on `f/@n` (`pos`, `nat`, `ptype`, `toi`, `moi`) | casualty card v2 |
 | `detail` has `_medevac_` | 9-line |
 | `h` holds 4 hex digits for each of the `n` buckets | card digest |
+| the counts are at most 50 together; the event `uid` is made from `package` and `from` | photo receipt |
 | no key twice; `time`, `language` and `nationality` values as in `xsd/CasualtyKit - Settings Preferences.xsd` | settings file |
 | `uid` and `name` present; one content with a `.pref` entry and `contentType` `ATAK Preferences` | manifest |
 
@@ -106,4 +110,4 @@ as `__casualtykt`; the first rule above does.
 | 0.4 | status `KIA` |
 | 0.6 | `__casualtykit/@incident`; burns (`pct`, `depth`, `injury/@tbsa`); 9-line writes one count per A to E category (0.4 and earlier folded B into A and E into D) |
 | 0.7 | `__casualtykit_crdt` (schema v2) with handover, void and corrected times, written without `__casualtykit` (v1 is read only from cards stored by an earlier version); settings file and settings data package |
-| 0.8 | record `att` in `__casualtykit_crdt`, a reference to a photo, and `void` reason `caption`; schema v2 as before, 0.7 keeps and passes on both |
+| 0.8 | record `att` in `__casualtykit_crdt`, a reference to a photo, and `void` reason `caption`; schema v2 as before, 0.7 keeps and passes on both; photo receipt, sent only to a 0.8 device that sent photos |
