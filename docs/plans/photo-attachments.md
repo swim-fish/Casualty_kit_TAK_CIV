@@ -4,7 +4,8 @@ Status: planned (2026-12-20; step 0 run on 0.7.3 on 2026-12-22, see Step 0
 results; rebased and checked against 0.7.6 on 2026-12-23; step 1 built on
 2026-12-23, see Step 1 results; step 2 built on 2026-12-23, see Step 2
 results; step 3 built on 2026-12-23, see Step 3 results; step 4 built on
-2026-12-23 and tried between two devices on 2026-12-24, see Step 4 results; step 5 run on
+2026-12-23 and tried between two and three devices (emulators) on 2026-12-24,
+see Step 4 results; step 5 run on
 2026-12-23, see Step 5 results; limits on space and size added on 2026-12-23,
 see Limits and hardening; rebased onto `main` `257f8ec` on 2026-12-24). Target:
 0.8, on branch `feature/attachments` from `main` (0.7.6, build 1020, and the
@@ -461,7 +462,7 @@ On emulator `supply-tablet`, ATAK 5.8.0.12:
 | AT3 | pass | all eight orientations upright, by `ImageDecoder` and by the way used before Android 9; place, make and time gone. Checked by reading the JPEG segments, not with exiftool |
 | AT15 | pass | full removal leaves no photo or folder; one stopped half way (made up: marker and older files put there with ATAK stopped) is finished at the next start, and a card saved after it began keeps its photo |
 | AT17 | pass | a draft's photo is there after a force-stop; discard and removal of the incident delete it unless a card names it; a draft that cannot be read keeps its photo. *Remove all drafts* was not run, as it takes every draft on the device |
-| AT14 | partly | one device, the other's edits given to ATAK as received events: removal and withdrawal delete the files. Two devices: see Step 4 results. Three: not tried |
+| AT14 | partly | one device, the other's edits given to ATAK as received events: removal and withdrawal delete the files. Two and three devices: see Step 4 results |
 
 All 92 instrumented tests pass, 19 of them new (`AttachmentStoreTest`,
 `AttachmentFlowTest`); so do the core tests (289), app unit tests, lint, both
@@ -562,7 +563,7 @@ photos of the later rounds were about 470 KB or more each, all different.
 |---|---|---|
 | AT5 mesh | pass | photos there in 1 to 3 s with the same bytes, and the sender told; from B to A as well. Photos sent before their card wait and take their place with it. Nothing left in ATAK's data package folders or in `outgoing/` |
 | AT6 TAK Server | pass | the same through a local TAK Server 5.9 with no other way between the two: received in 3 to 13 s, same bytes, both directions, nothing left on the devices |
-| AT14 | two devices only | a photo removed on A, and a card withdrawn on B: the files gone on both, by mesh and through the server. A photo that was removed stays away when the rest is sent again. **Three devices were not tried** |
+| AT14 | two devices only | a photo removed on A, and a card withdrawn on B: the files gone on both, by mesh and through the server. A photo that was removed stays away when the rest is sent again. Three devices: see "Between three devices" |
 | Remove all photos | pass | done by hand on B: its files gone, its card and A's photos as they were; A sent them again and B had them back |
 | No way to fetch | pass | B could not hand out the file (see below): after 81 s the sender was told that the photos were not received |
 
@@ -616,6 +617,49 @@ too. The answer goes to that contact alone, over the way ATAK sends to it.
   sends no photos.
 - Two emulators share a virtual Wi-Fi also without the `-wifi-` options, so test runs
   on two of them at once disturb each other.
+
+### Between three devices (2026-12-24)
+
+Three **emulators**, not physical devices: `supply-tablet` (A) and two throwaway
+copies of it (B and C, deleted afterwards), each with its own ATAK device uid, on
+one PC. ATAK 5.8.0.12 and the same debug build of `1875e08` on all three (same
+APK by SHA-256). Every check ran twice: over the direct link (multicast on one
+virtual Wi-Fi) and through the local TAK Server with SA multicast off (the photo
+packages were in the server's database, and ATAK logged the streaming endpoint).
+Photos were noise of about 470 KB each. Files were checked on disk, their bytes
+by SHA-256, and what the sender reads was taken from the messages ATAK showed.
+
+| Check | Direct link | TAK Server |
+|---|---|---|
+| A sends to B and C | pass; both keep both photos; A reads one message with both names, after 2 to 3 s | pass; after 7 s |
+| Mixed: B keeps, C does not have the card yet | pass; A reads "kept" for B and "wait for their card" for C; the card comes, C has them | pass |
+| Mixed: B keeps, C's photo space is full | pass; A reads "kept" for B and "photo space full" for C; with room again, kept | pass |
+| To B only | pass; C has the references, no file, no message, and shows *Not on this device* | pass |
+| B, who did not take them, sends them on to C | pass; C keeps them, the result goes to B and nothing to A | pass |
+| AT14: a photo removed on A | pass; its file gone on A, B and C within 1 s, the other one stays | pass; 1 s |
+| AT14: the card withdrawn on B | pass; its files gone on A, B and C within 1 s | pass; 1 s |
+| B and C each add a photo at the same time, then both share | pass; the same card and the same four files on all three | pass |
+| The same with nine photos on the card | 11 on all three, the same card: all are kept (Q4) | the same |
+| Removed or withdrawn while C's ATAK is stopped | **C does not catch up by itself**; it does once anyone sends the card, C itself included | pass; by itself 8 to 9 s after it is back |
+| The same while C's network is off | the same as above | pass; by itself after 14 s |
+| C, still behind, sends the removed photo | pass; A does not take it back, and C reads that one was not kept | does not come up |
+| The rest sent again | pass; the removed photo stays away on all three | pass |
+| Crash or ANR | none on the three | none on the three |
+
+On the direct link nothing tells a device what it missed: digests are sent only
+with a server link up (ADR 0002). That is so for every change to a card, not
+only for photos. Until someone sends the card, the device that was away keeps the
+photo files of a photo that was removed, or of a card that was withdrawn.
+
+The direct-link checks ran twice. In the first run A and B kept their cards in
+files, not in the database, because the test had used the full removal to clear
+them (ATAK has to start again after it); the checks passed there too. The table
+is the second run, with the cards in the database; the case "C, still behind,
+sends the removed photo" is from both.
+
+Not tried: physical devices, a slow or lossy link, three devices with different
+client certificates or in different server groups, more than ten photos in one
+sending, the three devices in zh-TW.
 
 ## Step 5 results (2026-12-23)
 
