@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased (0.8)
+## 0.8.0 (2026-12-24)
 
 Works with 0.7.1 to 0.7.6 on the network. Devices with 0.7 keep the photo records of a card and pass
 them on, but do not show them.

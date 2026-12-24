@@ -6,7 +6,7 @@ Everything is shared with the team as standard Cursor-on-Target (CoT).
 
 <p align="center"><img src="docs/icons/icon_C.png" width="96" alt="CasualtyKit icon"></p>
 
-> **Status: early test build (v0.7.6).** The plugin targets ATAK 5.5.0 and loads in
+> **Status: early test build (v0.8.0).** The plugin targets ATAK 5.5.0 and loads in
 > ATAK 5.5 and later. Releases are built and signed by the tak.gov pipeline; 0.7.3 was tested on
 > a tablet with the release build of ATAK 5.8.0. The core logic is unit-tested. Device testing
 > so far is brief and informal. This software is unvalidated and is **not a medical device**.
@@ -26,6 +26,9 @@ Everything is shared with the team as standard Cursor-on-Target (CoT).
   corrected; a timeline shows the casualty's course.
 - **Drafts**: edits to a card are kept on the device until it is saved, also when ATAK stops, and are
   never sent before that.
+- **Photos**: up to ten on a card, taken or picked, made smaller and stored without position data. The
+  card tells others which photos it has; the images go only to the contacts you choose, and you see
+  whether each device kept them. A setting limits the space they take.
 - **Handover** to another team and place, chosen from lists, recent values or online contacts;
   the card keeps the chain of handovers.
 - **DD Form 1380**: export a card as a filled TCCC Card (PDF on Letter or A4, PNG or JPEG), on the
@@ -83,7 +86,7 @@ These two pictures are design previews drawn from the plugin's geometry and colo
 
 | Platform | State |
 |---|---|
-| ATAK (Android) | v0.7.6, this repository |
+| ATAK (Android) | v0.8.0, this repository |
 | WinTAK (Windows) | Planned. Will share the CoT format in [`docs/COT-SPEC.md`](docs/COT-SPEC.md) |
 | iTAK (iOS) | No plugin planned; iTAK users see the markers and MIST text |
 

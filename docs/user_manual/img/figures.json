@@ -439,11 +439,11 @@
    "version": "0.7"
   },
   "18_settings_1": {
-   "build": 1020,
-   "commit": "e782677",
+   "build": 1021,
+   "commit": "548ab8d",
    "date": "2026-12-24",
    "device": "emulator",
-   "image": "7400badd40123eaa",
+   "image": "2e0498fa7717899a",
    "texts": {
     "language": "Language",
     "language_en": "English",
@@ -455,7 +455,7 @@
     "time_local": "Local time",
     "time_note": "For times on these screens only. MIST and 9-line reports always use Zulu time."
    },
-   "version": "0.7.6"
+   "version": "0.8.0"
   },
   "21_settings_data_1": {
    "build": 1020,
@@ -1786,11 +1786,11 @@
    "version": "0.7"
   },
   "18_settings_1": {
-   "build": 1020,
-   "commit": "e782677",
+   "build": 1021,
+   "commit": "548ab8d",
    "date": "2026-12-24",
    "device": "emulator",
-   "image": "54ceb569a2e7bbff",
+   "image": "a9057a9f1ebac600",
    "texts": {
     "language": "語言",
     "language_note": "只切換本外掛套件的畫面語言。地圖標籤、MIST 與 9-Line 報告固定為英文。",
@@ -1802,7 +1802,7 @@
     "time_local": "當地時間",
     "time_note": "只影響畫面上的時間。MIST 與 9-Line 報告固定使用 ZULU 時間。"
    },
-   "version": "0.7.6"
+   "version": "0.8.0"
   },
   "21_settings_data_1": {
    "build": 1020,

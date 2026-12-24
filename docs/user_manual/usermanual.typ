@@ -3,7 +3,7 @@
 
 #show: userguide.with(
    plugin-name: "CasualtyKit",
-   plugin-version: "0.7.5",
+   plugin-version: "0.8.0",
    platform: "ATAK",
    platform-version: "5.8.0",
 )
@@ -303,7 +303,7 @@ When a field, the status or the precedence is changed on two devices at once, bo
 
 When the open card is changed on another device, an amber bar reads *This card was updated*. *Reload* shows the new data and keeps your unsaved changes and picks. What both of you changed is listed with a button for each value: tap the one to keep, or *Keep both texts* for notes. You can also save without a choice: both values are kept and the card is marked *TO CONFIRM*.
 
-This version does not work with 0.6.1: every device of the team needs 0.7. A casualty a 0.6.1 device sends is listed as *FROM 0.6.1: read only*; its card cannot be saved, sent, handed over or withdrawn here. Cards an earlier version stored on this device are updated to the new format when they are edited, or from *Settings* (see Settings).
+This version does not work with 0.6.1: every device of the team needs 0.7 or later. A casualty a 0.6.1 device sends is listed as *FROM 0.6.1: read only*; its card cannot be saved, sent, handed over or withdrawn here. Cards an earlier version stored on this device are updated to the new format when they are edited, or from *Settings* (see Settings).
 ]
 
 #ui([Values to confirm], "12_conflict_1", (

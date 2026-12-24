@@ -1,7 +1,7 @@
 # Integrating with CasualtyKit: TAK Server, WinTAK, TAKX
 
 For developers who want another TAK product to show, store or edit CasualtyKit casualty cards and
-9-line requests. It describes CasualtyKit 0.7.6; section 11 previews 0.8.
+9-line requests. It describes CasualtyKit 0.8.0; section 11 is what 0.8 added.
 
 | Document | Read it for |
 |---|---|
@@ -357,7 +357,7 @@ From the public 5.8.1 source *(not tested)*:
 - The digest type starts with `t`, so TAKX ignores it. Listeners still receive it.
 - From a 9-line TAKX reads the title only.
 
-## 11. Coming in 0.8 (not released, may change)
+## 11. Photos (from 0.8)
 
 Photos on cards. `v` stays 2, so a reader that follows section 2 needs no change.
 
