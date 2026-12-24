@@ -19,7 +19,8 @@ public class SettingsTest {
     private static final int[][] GROUPS = {
             { R.string.settings_general, R.string.language, R.string.time_display },
             { R.string.settings_cards, R.string.nationality_default, R.string.incident_current, R.string.incident_change, R.string.burn_marking },
-            { R.string.section_photos, R.string.photo_reminder, R.string.photo_limit },
+            { R.string.section_photos, R.string.photo_reminder, R.string.photo_limit, R.string.photos_remove, R.string.photos_remove_unneeded,
+                    R.string.photos_remove_old, R.string.photos_remove_all },
             { R.string.section_handover, R.string.handover_teams, R.string.handover_teams_edit, R.string.handover_places, R.string.handover_teams_edit },
             { R.string.dd1380_title, R.string.dd1380_settings_note, R.string.dd1380_my_last4_edit },
             { R.string.settings_sync, R.string.catch_up_title, R.string.catch_up_button, R.string.share_title, R.string.share_export, R.string.share_import,
@@ -70,6 +71,10 @@ public class SettingsTest {
         Live.tap(R.string.handover_teams_edit);
         Live.tap(R.string.ok);
         stays(y, "a list");
+        Live.tap(R.string.photos_remove_old);
+        Live.waitFor(android.widget.TextView.class, Live.has(InAtak.texts(R.string.photos_older, 30, "")), "the ages");
+        Live.tap(R.string.cancel);
+        stays(y, "looking for photos");
         // Its texts are of other lengths in the other language, so only near.
         int to = Live.shows(Live.is(InAtak.texts(R.string.settings_general)[0])) ? 2 : 1;
         Live.tap(Button.class, Live.has(InAtak.texts(R.string.language)), "the language");

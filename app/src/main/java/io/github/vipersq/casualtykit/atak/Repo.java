@@ -742,6 +742,58 @@ class Repo implements CotServiceRemote.CotEventListener {
         }
     }
 
+    interface PhotosFound { void done(AttachmentStore.Found found); }
+
+    /**
+     * Looks for the photos {@code what} would take from this device, those older than {@code days}
+     * for {@link AttachmentStore.Removal#OLD}. {@code then} runs on the UI thread, with null when it
+     * is not known which are needed, as not every card and draft could be read.
+     */
+    void findPhotos(final AttachmentStore.Removal what, final int days, final PhotosFound then) { photosFor(what, days, null, then); }
+
+    /**
+     * Takes the photos {@link #findPhotos} found from this device, but for those needed since. Only
+     * files go: no card or draft changes and nothing is sent. {@code then} gets what went.
+     */
+    void removePhotos(final AttachmentStore.Removal what, final int days, AttachmentStore.Found asked, final PhotosFound then) {
+        photosFor(what, days, asked.shas, then);
+    }
+
+    private void photosFor(final AttachmentStore.Removal what, final int days, final java.util.Set<String> remove, final PhotosFound then) {
+        final AttachmentStore files = photos;
+        onIo(() -> {
+            AttachmentStore.Found f = null;
+            if (photosKnown || what == AttachmentStore.Removal.ALL) {
+                java.util.Set<String> old = what == AttachmentStore.Removal.OLD
+                        ? photosBefore(System.currentTimeMillis() - days * 24L * 60 * 60 * 1000) : java.util.Collections.<String>emptySet();
+                f = remove == null ? files.find(what, old) : files.remove(what, old, remove);
+                for (Draft d : drafts.values()) if (!java.util.Collections.disjoint(d.photos(), f.shas)) f.drafts++;
+                for (java.util.Set<String> named : photosOfUnreadDrafts.values()) if (!java.util.Collections.disjoint(named, f.shas)) f.drafts++;
+                if (remove != null) {
+                    Log.i(TAG, "removed " + f.shas.size() + " photos from this device, " + f.bytes + " bytes: " + what);
+                    if (!f.shas.isEmpty()) photosCame();
+                }
+            }
+            final AttachmentStore.Found found = f;
+            postToMap(() -> then.done(found), 0);
+        });
+    }
+
+    /**
+     * The photos taken before {@code time}, as every card that names them says. Not those on the form
+     * of a draft, which someone is still at work on, nor those of a card or draft that cannot be read.
+     */
+    private java.util.Set<String> photosBefore(long time) {
+        java.util.Set<String> old = new java.util.HashSet<>(), keep = new java.util.HashSet<>();
+        for (Summary s : summaries.values()) if (s.casualty != null)
+            for (Photo p : s.casualty.photos) (p.time > 0 && p.time < time ? old : keep).add(p.sha);
+        for (Draft d : drafts.values()) keep.addAll(Photo.shasIn(d.form));
+        for (java.util.Set<String> named : photosOfUnread.values()) keep.addAll(named);
+        for (java.util.Set<String> named : photosOfUnreadDrafts.values()) keep.addAll(named);
+        old.removeAll(keep);
+        return old;
+    }
+
     /** Bytes the photos on this device take, and whether another one is refused ({@link PhotoLimit}). */
     long photosUsed() { return photos.used(); }
     boolean photosFull() { return photos.full(); }

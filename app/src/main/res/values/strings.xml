@@ -708,9 +708,9 @@
     <string name="remove_note">Removes casualty cards from this device only. 9-line requests and other devices are not affected.</string>
     <string name="card_unreadable">%1$s could not be read from storage and was not opened.</string>
     <string name="remove_everything">Remove all card data</string>
-    <string name="remove_everything_note">Also removes the card database, withdrawn cards, the send log and the backup of the card files kept when this version first started.</string>
+    <string name="remove_everything_note">Also removes the photos, the card database, withdrawn cards, the send log and the backup of the card files kept when this version first started.</string>
     <string name="remove_everything_title">Remove all card data on this device?</string>
-    <string name="remove_everything_message">This removes every casualty card on this device, the withdrawn cards that keep old copies from coming back, the send log, the card database and the backup of the card files kept when this version first started. Nothing is sent. Other devices keep their copies.</string>
+    <string name="remove_everything_message">This removes every casualty card and photo on this device, the withdrawn cards that keep old copies from coming back, the send log, the card database and the backup of the card files kept when this version first started. Nothing is sent. Other devices keep their copies.</string>
     <string name="remove_everything_next">Continue</string>
     <string name="remove_everything_confirm_title">Are you sure?</string>
     <string name="remove_everything_confirm">This cannot be undone. Remove all card data now?</string>
@@ -891,6 +891,34 @@
     <string-array name="photo_limit_entries"><item>400 MB</item><item>800 MB</item><item>1.6 GB</item><item>3.2 GB</item></string-array>
     <string-array name="photo_limit_values" translatable="false"><item>400</item><item>800</item><item>1600</item><item>3200</item></string-array>
     <string name="photo_limit_full">The space for photos is full (limit %1$s). No photo was added. Raise the limit in Settings, or remove photos or cards no longer needed.</string>
+    <string name="photos_remove">Remove photos</string>
+    <string name="photos_remove_unneeded">Remove unneeded photos…</string>
+    <string name="photos_remove_old">Remove old photos…</string>
+    <string name="photos_remove_all">Remove all photos…</string>
+    <string name="photos_remove_note">Each shows first how many photos it takes, then asks. Only the files on this device go; the cards stay as they are.</string>
+    <plurals name="photos_found">
+        <item quantity="one">%1$d photo, %2$s</item>
+        <item quantity="other">%1$d photos, %2$s</item>
+    </plurals>
+    <string name="photos_older">Older than %1$d days: %2$s</string>
+    <string name="photos_none">There are no photos on this device.</string>
+    <string name="photos_none_unneeded">There are no unneeded photos on this device.</string>
+    <string name="photos_none_old">There are no photos older than %1$d days to remove.</string>
+    <string name="photos_not_known">Not every card and draft has been read, so it is not known which photos are needed. No photo was removed.</string>
+    <string name="photos_remove_title">Remove %1$s?</string>
+    <string name="photos_unneeded_message">No card, draft or open form on this device uses them.</string>
+    <string name="photos_old_message">They were taken more than %1$d days ago. Their cards stay and then show “Not on this device”. Photos in drafts are left out.</string>
+    <string name="photos_all_message">Every photo on this device goes, those in drafts too. The cards stay and then show “Not on this device”.</string>
+    <plurals name="photos_waiting">
+        <item quantity="one">%1$d of them came from another device for a card that is not here and may still come.</item>
+        <item quantity="other">%1$d of them came from other devices for cards that are not here and may still come.</item>
+    </plurals>
+    <plurals name="photos_of_drafts">
+        <item quantity="one">%1$d draft has photos that were never saved. No other device has them.</item>
+        <item quantity="other">%1$d drafts have photos that were never saved. No other device has them.</item>
+    </plurals>
+    <string name="photos_remove_message">Only files on this device are removed: no card changes and nothing is sent. This cannot be undone here. A photo that no other device has is lost for good.</string>
+    <string name="photos_removed">Removed from this device: %1$s</string>
     <plurals name="photos_go_too">
         <item quantity="one">%1$d photo that is not saved is deleted too.</item>
         <item quantity="other">%1$d photos that are not saved are deleted too.</item>

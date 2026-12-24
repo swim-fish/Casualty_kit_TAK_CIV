@@ -21,6 +21,9 @@ them on, but do not show them.
   contacts you choose. Photos that arrive before their card are kept for a day.
 - Withdrawing a card deletes its photos on every device that hears of it; so do the buttons that remove
   cards, for this device.
+- *Settings > Remove photos* removes the photos no card or draft uses, those older than 30, 90 or 180
+  days, or all of them, from this device only. Each shows the number and size first and asks. Cards
+  stay as they are, and nothing is sent.
 
 ### Settings
 

@@ -485,6 +485,45 @@ final class AttachmentStore {
         for (File f : new File[] { tmp, incoming, outgoing, new File(dir, ".nomedia"), dir }) if (IOProviderFactory.exists(f)) delete(f);
     }
 
+    /** A removal the user asks for in Settings. {@code UNNEEDED}: what nothing here needs, also what waits for its card. */
+    enum Removal { UNNEEDED, OLD, ALL }
+
+    /** The photos a removal takes, or took. */
+    static final class Found {
+        final Set<String> shas = new HashSet<>();
+        long bytes;
+        /** Of these, how many came from another device for a card that is not here yet. */
+        int waiting;
+        /** How many drafts have photos among these that were never saved, so that no other device has them. */
+        int drafts;
+    }
+
+    /**
+     * The photos {@code what} takes; {@code old} are those that count as old. A photo being added at
+     * this moment, whose form is still to get it, is in none of them.
+     */
+    synchronized Found find(Removal what, Set<String> old) { return go(what, old, null); }
+
+    /** Deletes those of {@code asked} that {@code what} still takes, and returns them. What cards say about them stays. */
+    synchronized Found remove(Removal what, Set<String> old, Set<String> asked) { return go(what, old, asked); }
+
+    /** Only finds them when {@code delete} is null. */
+    private Found go(Removal what, Set<String> old, Set<String> delete) {
+        Found out = new Found();
+        Set<String> held = what == Removal.UNNEEDED ? held() : new HashSet<String>();
+        for (Set<String> of : forms.values()) held.addAll(of);
+        for (File d : new File[] { dir, incoming }) for (File f : files(d)) {
+            String sha = shaOf(f);
+            if (!isPhoto(f) || held.contains(sha) || what == Removal.OLD && (d == incoming || !old.contains(sha))) continue;
+            long size = IOProviderFactory.length(f);
+            if (delete != null && (!delete.contains(sha) || !deleteCounted(f))) continue;
+            // Once, should it be in both folders.
+            if (out.shas.add(sha) && d == incoming) out.waiting++;
+            out.bytes += size;
+        }
+        return out;
+    }
+
     private static boolean isPhoto(File f) { return f.getName().endsWith(END) && Photo.isSha(shaOf(f)); }
     private static String shaOf(File f) { return f.getName().substring(0, Math.max(0, f.getName().length() - END.length())); }
 

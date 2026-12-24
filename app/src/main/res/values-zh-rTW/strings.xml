@@ -669,9 +669,9 @@
     <string name="remove_note">只從這台裝置移除傷患卡，不影響 9-Line 請求和其他裝置。</string>
     <string name="card_unreadable">無法從儲存空間讀取 %1$s，所以沒有開啟。</string>
     <string name="remove_everything">完整移除傷患卡資料</string>
-    <string name="remove_everything_note">連同傷患卡資料庫、已撤回的卡、送出紀錄，以及此版本第一次啟動時保留的傷患卡檔案備份一起移除。</string>
+    <string name="remove_everything_note">連同照片、傷患卡資料庫、已撤回的卡、送出紀錄，以及此版本第一次啟動時保留的傷患卡檔案備份一起移除。</string>
     <string name="remove_everything_title">要完整移除這台裝置的傷患卡資料嗎？</string>
-    <string name="remove_everything_message">會移除這台裝置上的全部傷患卡、防止舊副本回來的已撤回卡、送出紀錄、傷患卡資料庫，以及此版本第一次啟動時保留的傷患卡檔案備份。不會送出任何資料，其他裝置仍保有副本。</string>
+    <string name="remove_everything_message">會移除這台裝置上的全部傷患卡和照片、防止舊副本回來的已撤回卡、送出紀錄、傷患卡資料庫，以及此版本第一次啟動時保留的傷患卡檔案備份。不會送出任何資料，其他裝置仍保有副本。</string>
     <string name="remove_everything_next">繼續</string>
     <string name="remove_everything_confirm_title">確定要移除嗎？</string>
     <string name="remove_everything_confirm">此操作無法復原。現在完整移除傷患卡資料？</string>
@@ -831,6 +831,31 @@
     <string name="photo_limit_note">照片在此裝置上最多可使用的空間。空間已滿時，不會保留新拍攝或收到的照片，但傷患卡仍會照常儲存。系統不會為了騰出空間而刪除照片，改選較低的上限也一樣。</string>
     <string-array name="photo_limit_entries"><item>400 MB</item><item>800 MB</item><item>1.6 GB</item><item>3.2 GB</item></string-array>
     <string name="photo_limit_full">照片空間已滿（上限 %1$s），沒有新增照片。請在設定中提高上限，或移除不再需要的照片或傷患卡。</string>
+    <string name="photos_remove">移除照片</string>
+    <string name="photos_remove_unneeded">移除不需要的照片…</string>
+    <string name="photos_remove_old">移除舊照片…</string>
+    <string name="photos_remove_all">移除全部照片…</string>
+    <string name="photos_remove_note">每一項都會先顯示要移除幾張，再請你確認。只會移除此裝置上的檔案，傷患卡維持原樣。</string>
+    <plurals name="photos_found">
+        <item quantity="other">%1$d 張照片，%2$s</item>
+    </plurals>
+    <string name="photos_older">超過 %1$d 天：%2$s</string>
+    <string name="photos_none">此裝置沒有照片。</string>
+    <string name="photos_none_unneeded">此裝置沒有不需要的照片。</string>
+    <string name="photos_none_old">沒有超過 %1$d 天且可移除的照片。</string>
+    <string name="photos_not_known">還沒讀完所有傷患卡和暫存，無法判斷哪些照片仍需要，所以沒有移除照片。</string>
+    <string name="photos_remove_title">要移除 %1$s 嗎？</string>
+    <string name="photos_unneeded_message">此裝置的傷患卡、暫存和開啟中的表單都沒有使用這些照片。</string>
+    <string name="photos_old_message">這些照片是 %1$d 天前或更早拍攝的。傷患卡會保留，並顯示「此裝置沒有這張照片」。暫存裡的照片不會移除。</string>
+    <string name="photos_all_message">會移除此裝置上的每一張照片，包括暫存裡的。傷患卡會保留，並顯示「此裝置沒有這張照片」。</string>
+    <plurals name="photos_waiting">
+        <item quantity="other">其中 %1$d 張來自其他裝置，所屬的傷患卡還沒送到，之後仍可能送達。</item>
+    </plurals>
+    <plurals name="photos_of_drafts">
+        <item quantity="other">有 %1$d 份暫存含有從未儲存的照片，其他裝置都沒有這些照片。</item>
+    </plurals>
+    <string name="photos_remove_message">只會移除此裝置上的檔案，不會更改傷患卡，也不會傳送任何內容。移除後無法在此裝置復原；如果其他裝置都沒有這張照片，就會永久遺失。</string>
+    <string name="photos_removed">已從此裝置移除：%1$s</string>
     <plurals name="photos_go_too">
         <item quantity="other">尚未儲存的 %1$d 張照片也會一併刪除。</item>
     </plurals>

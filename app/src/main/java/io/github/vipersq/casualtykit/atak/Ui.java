@@ -2351,6 +2351,11 @@ class Ui {
         g.addView(use);
         g.addView(picker(s(R.string.photo_limit), arr(R.array.photo_limit_entries), PhotoLimit.index(), i -> { PhotoLimit.set(i); use.setText(photoUse()); }));
         note(g, s(R.string.photo_limit_note));
+        item(g, s(R.string.photos_remove));
+        g.addView(danger(s(R.string.photos_remove_unneeded), () -> findPhotos(AttachmentStore.Removal.UNNEEDED)), margins(0, 3, 0, 0));
+        g.addView(danger(s(R.string.photos_remove_old), this::findOldPhotos), margins(0, 6, 0, 0));
+        g.addView(danger(s(R.string.photos_remove_all), () -> findPhotos(AttachmentStore.Removal.ALL)), margins(0, 6, 0, 0));
+        note(g, s(R.string.photos_remove_note));
         return g;
     }
 
@@ -2453,6 +2458,63 @@ class Ui {
         g.addView(danger(s(R.string.remove_everything), this::confirmRemoveEverything), margins(0, 10, 0, 0));
         g.addView(text(s(R.string.remove_everything_note), 12, false, Style.MUTED), margins(0, 6, 0, 0));
         return g;
+    }
+
+    // ------------------------------------------------------------------ removing photos
+
+    /** How old a photo is to be to count as old, in days. */
+    private static final int[] PHOTO_DAYS = { 30, 90, 180 };
+
+    /** "12 photos, 5 MB". */
+    private String photosFound(AttachmentStore.Found f) { return res.getQuantityString(R.plurals.photos_found, f.shas.size(), f.shas.size(), PhotoLimit.text(f.bytes)); }
+
+    /** Whether what was found can be asked about; says why not. */
+    private boolean canAsk(AttachmentStore.Found f) {
+        // The user went on to something else while the files were counted.
+        if (!settingsVisible || !root.isAttachedToWindow()) return false;
+        if (f == null) toast(s(R.string.photos_not_known));
+        return f != null;
+    }
+
+    private void findPhotos(final AttachmentStore.Removal what) {
+        repo.findPhotos(what, 0, f -> {
+            if (!canAsk(f)) return;
+            if (f.shas.isEmpty()) toast(s(what == AttachmentStore.Removal.ALL ? R.string.photos_none : R.string.photos_none_unneeded));
+            else confirmPhotos(what, 0, f);
+        });
+    }
+
+    /** Counts the photos of every age offered, then asks which. */
+    private void findOldPhotos() {
+        final List<AttachmentStore.Found> found = new ArrayList<>();
+        for (final int days : PHOTO_DAYS) repo.findPhotos(AttachmentStore.Removal.OLD, days, f -> {
+            found.add(f);
+            // They come in the order asked for.
+            if (found.size() < PHOTO_DAYS.length || !canAsk(f) || found.contains(null)) return;
+            String[] ages = new String[PHOTO_DAYS.length];
+            for (int i = 0; i < ages.length; i++) ages[i] = s(R.string.photos_older, PHOTO_DAYS[i], photosFound(found.get(i)));
+            choose(s(R.string.photos_remove_old), ages, i -> {
+                if (found.get(i).shas.isEmpty()) toast(s(R.string.photos_none_old, PHOTO_DAYS[i]));
+                else confirmPhotos(AttachmentStore.Removal.OLD, PHOTO_DAYS[i], found.get(i));
+            });
+        });
+    }
+
+    private void confirmPhotos(final AttachmentStore.Removal what, final int days, final AttachmentStore.Found f) {
+        String text = what == AttachmentStore.Removal.UNNEEDED ? s(R.string.photos_unneeded_message)
+                : what == AttachmentStore.Removal.OLD ? s(R.string.photos_old_message, days) : s(R.string.photos_all_message);
+        if (what == AttachmentStore.Removal.UNNEEDED && f.waiting > 0) text += "\n\n" + q(R.plurals.photos_waiting, f.waiting);
+        if (f.drafts > 0) text += "\n\n" + q(R.plurals.photos_of_drafts, f.drafts);
+        new AlertDialog.Builder(dialogContext())
+                .setTitle(s(R.string.photos_remove_title, photosFound(f)))
+                .setMessage(text + "\n\n" + s(R.string.photos_remove_message))
+                .setNegativeButton(s(R.string.cancel), null)
+                .setPositiveButton(s(R.string.remove), (d, w) -> repo.removePhotos(what, days, f, gone -> {
+                    if (!root.isAttachedToWindow()) return;
+                    toast(gone == null ? s(R.string.photos_not_known) : s(R.string.photos_removed, photosFound(gone)));
+                    redrawSettings();
+                }))
+                .show();
     }
 
     /** A settings list shown one entry per line, in its order, each cut to one line. */

@@ -364,6 +364,16 @@ final class Live {
         return in == null ? new ArrayList<String>() : java.util.Arrays.asList(in);
     }
 
+    /** Every stored card with the hash of its event, once what was asked of the storage thread is done. */
+    @SuppressWarnings("unchecked")
+    static List<String> storedHashes() throws Exception {
+        keepsPhoto(String.format("%064x", 0));
+        return (List<String>) call(repo(), "storedHashes");
+    }
+
+    /** Bytes the plugin counts its photos as. */
+    static long photosUsed() throws Exception { return (Long) call(repo(), "photosUsed"); }
+
     // ------------------------------------------------------------------ the settings
 
     /** The texts of the pane from the top down, a column at a time. */

@@ -458,6 +458,53 @@ public class AttachmentStoreTest {
         assertEquals("and it works again", 1, photos().size());
     }
 
+    @Test public void aRemovalTakesWhatItSaysAndNothingElse() throws Exception {
+        String held = add("A", RED).sha, loose = add("B", GREEN).sha, form = add("C", BLUE).sha;
+        store.release("A"); store.release("B");
+        needed.add(held);
+        // Another device's photo, whose card is not here.
+        AttachmentStore other = new AttachmentStore(new File(root, "other"), () -> new HashSet<>(), () -> limit);
+        String waits = other.add("X", picture(flat(YELLOW), Bitmap.CompressFormat.PNG), 1).sha;
+        assertFalse(store.takeIn(waits, other.file(waits)));
+        store.tidy(0);
+        long all = store.used();
+
+        AttachmentStore.Found f = store.find(AttachmentStore.Removal.UNNEEDED, new HashSet<>());
+        assertEquals(set(loose, waits), f.shas);
+        assertEquals(1, f.waiting);
+        assertEquals(store.file(loose).length() + other.file(waits).length(), f.bytes);
+        assertEquals("only looked", all, store.used());
+        assertTrue(store.has(loose));
+
+        // Not what was not asked about, nor what is needed since.
+        assertEquals(set(loose), store.remove(AttachmentStore.Removal.UNNEEDED, new HashSet<>(), set(loose, held)).shas);
+        assertFalse(store.has(loose));
+        needed.add(waits);
+        assertTrue(store.remove(AttachmentStore.Removal.UNNEEDED, new HashSet<>(), set(waits)).shas.isEmpty());
+
+        // Old: only of those it is told, and not the one a form is still to get.
+        assertEquals(set(held), store.find(AttachmentStore.Removal.OLD, set(held, form, waits)).shas);
+        assertTrue(store.find(AttachmentStore.Removal.OLD, new HashSet<>()).shas.isEmpty());
+
+        f = store.find(AttachmentStore.Removal.ALL, new HashSet<>());
+        assertEquals(set(held, waits), f.shas);
+        assertEquals(f.bytes, store.remove(AttachmentStore.Removal.ALL, new HashSet<>(), f.shas).bytes);
+        assertEquals(set(form), photos());
+        assertEquals(store.file(form).length(), store.used());
+
+        // A card still names them: no error at a start, and one that comes again is taken in.
+        store.tidy(0);
+        assertEquals(0, store.sweep());
+        assertTrue(store.takeIn(waits, other.file(waits)));
+        assertEquals(store.file(form).length() + store.file(waits).length(), store.used());
+    }
+
+    private static Bitmap flat(int colour) {
+        Bitmap b = Bitmap.createBitmap(80, 60, Bitmap.Config.ARGB_8888);
+        b.eraseColor(colour);
+        return b;
+    }
+
     @Test public void aPhotoAddedWhileFilesAreCheckedIsNotLost() throws Exception {
         final String sha = add("X", RED).sha;
         store.release("X");
