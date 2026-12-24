@@ -201,6 +201,31 @@ Drafts do not expire. *Remove all drafts* in the settings removes every one of t
 ), note: [*+ Other treatment / medication* records any other treatment or a drug.])
 
 #tak-slide[
+  = Photos
+
+The *Photos* section of a card holds up to ten photos, such as a wound, a tag or an injury mechanism.
+
+- *Take photo* opens the camera app and *Choose photo* uses a picture already on the device. The photo is put on the card as an edit: it is in the draft at once, reads *NOT SAVED*, and is on the card with *Save + Send* or *Save only*.
+- Tap a photo to see it large, to write a caption or to remove it. A removed photo is off the card for everyone after the save.
+- The photo is made smaller, and what the camera wrote into the file, such as the position, is left out. It is kept in `atak/tools/casualtykit/attachments/`, not in the gallery. A picture that was picked also stays where it was.
+
+*Sending the card does not send the images.* The others see that the card has a photo, who took it and that it is not on their device. *Send photos* sends the saved photos to the contacts you choose, and a message says who received them. The contacts need CasualtyKit and the card; photos that arrive first are kept for a day until the card is there. ATAK shows its own notification of a received data package.
+
+A TAK Server the photos go through keeps a copy until it is deleted there. Photos are not encrypted unless ATAK is set up with an encrypting provider. Take only what the treatment needs, and follow the rules of your unit for pictures of patients.
+
+Withdrawing a card, or removing it from the device, deletes its photos too. To free space and keep the cards, use *Settings > Photos > Remove photos*.
+]
+
+#ui([Card: photos], "07c_card_photos", (
+  [A photo on the card, with its caption or the time it was taken.],
+  [A photo that is not saved yet.],
+  [A photo another device has. It shows here once someone sends it.],
+  [*Take photo*: the camera app.],
+  [*Choose photo*: a picture already on the device.],
+  [*Send photos*: send the saved ones to contacts you choose.],
+))
+
+#tak-slide[
   = Card buttons and map icons
 
 - *Save + Send* stores the card, updates the marker and sends it to the team.
@@ -424,13 +449,37 @@ The list and the screen sit side by side when the pane is at least 840 dp wide: 
 
 The *Current incident* (a disaster, an exercise or a mission) is shown beside *Filter* at the top of the list, and under *Settings*. Select it to type a name or pick one of the incidents on cards already received. New cards take it, and a card keeps its incident afterwards. The list shows the current incident; under *Filter* choose *All incidents* to see every card. Cards from another incident are tagged with its name, and cards without an incident are always shown. Every device still receives every card: the incident is a label, not access control.
 
-- *Handover teams* and *Handover places*: the lists offered by *Choose* when handing over. *Edit list* adds, removes and reorders them.
-- *Default nationality*: new cards start with it.
-- *Marking burns*: *Tap marks the region* or *Tap opens a menu*, for how the Burns view starts each time the pane opens. It stays on this device.
+The settings are in groups, side by side when the pane is wide enough.
+
+*General*
+- *Language*: follow ATAK, English or Chinese (Taiwan). The text on cards and in the data sent to other devices stays in English.
 - *Time display*: *Local time* or *Zulu time*.
+
+*Casualty cards*
+- *Default nationality*: new cards start with it.
+- *Current incident*: described above.
+- *Marking burns*: *Tap marks the region* or *Tap opens a menu*, for how the Burns view starts each time the pane opens. It stays on this device.
+
+*Photos*
+- *Photo reminder*: before the first photo on the device, a reminder to leave out faces, name tapes and tattoos unless they are needed for care. *Off* turns it off; turned on again, it is shown once more.
+- *Photo storage limit*: how much space photos may take on this device, 400 MB, 800 MB (the default), 1.6 GB or 3.2 GB, and how much is in use. When it is full, photos taken here or received are not kept and a message says so; cards still are. No photo is deleted to make room, even if you choose less than is in use. It stays on this device and is never in a settings file.
+- *Remove photos*: photos no card or draft uses, photos older than 30, 90 or 180 days, or all photos. See Data on the device.
+
+#pagebreak()
+
+*Handover*
+- *Handover teams* and *Handover places*: the lists offered by *Choose* when handing over. *Edit list* adds, removes and reorders them.
+
+*DD Form 1380*
 - *DD1380 page size* (Letter or A4) and *DD1380 form language*: the defaults for the export. *My LAST 4 (first responder)* fills FIRST RESPONDER; it stays on this device and is never in a settings file.
+
+*Sync and sharing*
 - *Missed cards*: *Catch up* sets how often the device catches up with the online devices: *Fast (every 5 min)*, *Default (every 15 min)*, *Slow (every 60 min)* or *Off (only when the link comes back)*. *Catch up with online devices* does it now.
-- *Language*: follow ATAK, English or Chinese (Taiwan). The same choice is under ATAK Settings > Tool Preferences > CasualtyKit. The text on cards and in the data sent to other devices stays in English.
+- *Share settings*: see Sharing settings.
+
+*Data*: removing drafts and cards. See Data on the device.
+
+ATAK Settings > Tool Preferences > CasualtyKit has the same groups, without what removes or sends something.
 ]
 
 #ui([Settings], "18_settings_1", (
@@ -438,7 +487,7 @@ The *Current incident* (a disaster, an exercise or a mission) is shown beside *F
   [*Language* of the plugin screens.],
   [What the setting changes.],
   [*Time display*: local time or Zulu time.],
-), note: [Scroll down for the current incident, handover teams and places, default nationality, marking burns, DD1380, missed cards, sharing and the data on the device.])
+), note: [Scroll down for the groups Casualty cards, Photos, Handover, DD Form 1380, Sync and sharing, and Data.])
 
 #tak-slide[
   = Sharing settings
@@ -461,13 +510,22 @@ Cards are kept in a database, `atak/tools/casualtykit/cards.sqlite`. On the firs
 
 *Remove data* first offers *Remove all drafts*: the edits not saved go, and saved cards stay as they are. Its other buttons remove the cards of the current incident, or all cards, with their drafts, from this device only. 9-line requests and other devices keep theirs, and a removed card comes back when another device sends it again or answers a catch-up.
 
-*Remove all card data* removes every card on this device, the withdrawn cards that keep old copies from coming back, the send log, the card database and the `migrated/` backup. It asks twice. Nothing is sent, and other devices keep their copies.
+*Remove photos*, in the group *Photos*, frees space and keeps the cards:
+
+- *Remove unneeded photos*: those no card, draft or open form uses, also received photos whose card is not here.
+- *Remove old photos*: those taken more than 30, 90 or 180 days ago. Photos on cards with a draft are left out.
+- *Remove all photos*: every photo on this device, those in drafts too.
+
+Each shows first how many photos it removes and their size, then asks. Only files on this device go: no card changes, nothing is sent, and the card then shows *Not on this device*. A photo no other device has is lost for good; one that another device has can be sent again from there.
+
+*Remove all card data* removes every card on this device, the withdrawn cards that keep old copies from coming back, the photos, the send log, the card database and the `migrated/` backup. It asks twice. Nothing is sent, and other devices keep their copies.
 ]
 
 #ui([Settings: data on the device], "21_settings_data_1", (
-  [*Update* the old-format cards so that they merge.],
   [*Remove all drafts*: the edits that are not saved.],
-), note: [Below it are the buttons that remove the cards of the current incident and all cards from this device. Each removal asks first. Nothing is sent, and other devices keep their cards.])
+  [*Remove all cards* from this device. With a current incident, a button above it removes only the cards of that incident.],
+  [*Remove all card data*: the cards, the photos and everything else the plugin keeps about them.],
+), note: [Each removal asks first. Nothing is sent, and other devices keep their cards. With old-format cards on the device, *Update* is at the top of this group.])
 
 #flow([Workflow: record a new casualty], section: [Workflows], intro: [Each step shows the screen, with a frame round what to tap.], (
   ("flow1-1_list", [On the list, select *+ At my position* (or *+ At map centre*).]),

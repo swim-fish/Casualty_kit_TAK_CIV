@@ -3,10 +3,12 @@
 Status: planned (2026-12-20; step 0 run on 0.7.3 on 2026-12-22, see Step 0
 results; rebased and checked against 0.7.6 on 2026-12-23; step 1 built on
 2026-12-23, see Step 1 results; step 2 built on 2026-12-23, see Step 2
-results; step 3 built on 2026-12-23, see Step 3 results). Photos do not leave
-the device yet (step 4). Target: 0.8, on branch `feature/attachments`
-from `main` (0.7.6, `fffce8e`, build 1020). The 0.7.x releases are not
-changed.
+results; step 3 built on 2026-12-23, see Step 3 results; step 4 built on
+2026-12-23 and tried between two devices on 2026-12-24, see Step 4 results; step 5 run on
+2026-12-23, see Step 5 results; limits on space and size added on 2026-12-23,
+see Limits and hardening; rebased onto `main` `257f8ec` on 2026-12-24). Target:
+0.8, on branch `feature/attachments` from `main` (0.7.6, build 1020, and the
+fixes after it). The 0.7.x releases are not changed.
 
 Research behind this plan (zh-TW, with source references):
 `atak_docs/docs/casualtykit-attachments/README.zh-TW.md` (commit `34efc0f`).
@@ -44,7 +46,8 @@ Not in 0.8 (each gets its own plan when wanted):
 ## Decisions (user: accepted as proposed, D1-D6 on 2026-12-21, D7-D9 on 2026-12-23)
 
 - D1 Photos only; video later.
-- D2 Long edge 1600 px, JPEG quality 80; at most 10 live photos per card.
+- D2 Long edge 1600 px, JPEG quality 80, lower when the photo is large (see
+  Limits and hardening); at most 10 live photos per card.
 - D3 Nothing is sent automatically. Photos travel only when a user presses
   Send photos and picks contacts or a TAK Server.
 - D4 Withdrawing a card deletes its photo files on every device with the
@@ -226,7 +229,7 @@ New in 0.7.4 to 0.7.6, and what it means for photos
   `IOProviderFactory` so an encrypting IO provider applies where ATAK has one.
   Content-addressed: one file per `sha`, however many cards name it.
 - Received files wait in `attachments/incoming/` until a card names their
-  `sha`; unclaimed ones are deleted after 24 hours.
+  `sha`; unclaimed ones are deleted after 24 hours, at a start or when more come.
 - A file is kept while something holds it:
   - a live `att` on a stored card that is not withdrawn;
   - a draft, for the photos on its form that are not on its `base`. Those on
@@ -272,7 +275,7 @@ New in 0.7.4 to 0.7.6, and what it means for photos
 3. Shrink: from Android 9 `ImageDecoder` decodes at the wanted size, at most
    1600 px on the long edge, and upright, whatever the format (HEIC too).
    Before, `BitmapFactory` with `inSampleSize`, turned as EXIF says. The result
-   is drawn anew on white and written with `Bitmap.compress(JPEG, 80)`, so it
+   is drawn anew on white and written with `Bitmap.compress(JPEG, 80)`, or 70 or 60, so it
    has no EXIF or XMP, and no second image as in Ultra HDR.
    On a thread of its own (`casualtykit-photo`), one photo at a time, not on
    `ioExecutor`: shrinking took 0.14-0.18 s on the test phone and may take
@@ -290,7 +293,8 @@ New in 0.7.4 to 0.7.6, and what it means for photos
    Each request has a request code of its own, so a late result is not taken for
    that of the next one.
 6. Errors: camera permission denied for ATAK, no camera app, cancelled,
-   unreadable image, not enough space (keep 50 MB free): a message, nothing
+   unreadable image, not enough space (keep 200 MB free), or the limit on
+   photos reached: a message, nothing
    written.
 7. Android may stop ATAK while the camera is open. The draft is then still
    there, the photo is not: the result goes to an ATAK that has not loaded the
@@ -313,35 +317,48 @@ New in 0.7.4 to 0.7.6, and what it means for photos
 - Works in the 0.5 pane, full screen and split view.
 - With ten photos Take and Pick are off, and the section says why. Photos that
   come from other devices can still take a card over ten (Q4).
-- Until step 4 the section says that sending the card does not send the images
-  (string `photo_stay`); step 4 replaces it.
+- The section says that sending the card does not send the images.
 - Strings in English and zh-TW.
 
 ### Sending and receiving
 
-- Send photos on the card: `prepareSend` with a manifest made by
-  `new MissionPackageManifest(name, <datapackage>/transfer/<random>)` and
-  `setImportInstructions(false, true, ACTION_RECEIVED)`, one entry per
-  saved photo the device holds, plus manifest parameters `casualtykit=1` and
-  `card=<uid>`. ATAK shows its contact and server choice. The card itself is
-  not in the package; it travels as usual. Photos still in a draft are left
-  out and the dialog says so: a draft is never sent, and the receiver would
-  have no `att` for them.
-- Not `CreateTempManifest`: it writes the zip to `datapackage/incoming/`, which
-  ATAK watches, so the sender's own ATAK unpacked it and kept a second copy of
-  the photo in `datapackage/files/` and the zip in `incoming/` (step 0). D4
-  could not delete those. `fileUpdateCallback` ignores `transfer/`
-  (`A/android/missionpackage/MissionPackageReceiver.java:1255`); step 4 must
-  show that nothing is left on the sender, `transfer/` copy included.
-- `ACTION_RECEIVED` = `io.github.vipersq.casualtykit.ATTACHMENTS_RECEIVED`.
-  On it, the plugin reads the manifest, hashes each file, and moves files
-  whose hash is a 64-hex name it expects into `attachments/` (or `incoming/`
-  when no card names it yet). Anything else is deleted. Then the extracted
-  folder, `datapackage/files/<uuid>/`, is deleted: ATAK leaves it. ATAK also
-  shows its own "Data Package Download Complete" notification.
+Changed while building step 4 (2026-12-23): the package goes to ATAK's file
+transfer directly instead of through `MissionPackageApi`.
+
+- Send photos on the card says how many go and what is left out, then opens
+  ATAK's contact list (`ContactPresenceDropdown.SEND_LIST`) with an action of our
+  own as its `sendCallback`. So nothing is packed when the user goes back.
+- `PhotoTransfer` packs the saved photos this device holds into
+  `attachments/outgoing/casualtykit-photos-<random>.zip` and hands it to
+  `CommsMapComponent.sendMissionPackage(contacts, file, ..., MPSendListener)`,
+  which is in the SDKs of 5.7 to 5.9. The listener hears of each contact: the zip
+  is deleted when all have it or did not get it, and a message names them. One
+  left by a stopped ATAK is deleted at the next start.
+- Not `MissionPackageApi`: `CreateTempManifest` writes the zip to
+  `datapackage/incoming/`, which ATAK watches, so the sender's own ATAK unpacked
+  it and kept a second copy (step 0). A manifest in `transfer/` avoids that, but
+  `CopyAndSendTask` still puts a copy in `transfer/<random>/` and in ATAK's
+  database. `DirectoryCleanup` does not delete it: it compares the file's date
+  with the time since the device started. D4 could not reach that copy.
+- The package has `onReceiveImport=false`, `onReceiveDelete=true`,
+  `onReceiveAction` and `casualtykitCard=<uid>`. The card itself is not in it; it
+  travels as usual. Photos still in a draft are left out and the dialog says so:
+  a draft is never sent, and the receiver would have no `att` for them.
+- `onReceiveAction` = `io.github.vipersq.casualtykit.ATTACHMENTS_RECEIVED`.
+  Anyone can send such a package, so the plugin only looks at files that really
+  are in the package's own folder under `datapackage/files/`, at most 50, and takes a JPEG of at most
+  2,000,000 bytes and 4096 pixels an edge, by the hash of its bytes. It goes to `attachments/`
+  when a card or draft here names it, else to `incoming/` (at most 100 files and
+  100,000,000 bytes).
+  A card that comes later takes its photos from there. Then ATAK's extracted
+  files and their folders are deleted. ATAK also shows its own "Data Package
+  Download Complete" notification.
+- A photo of a withdrawn card, or one removed from its card, is dropped (Q3).
 - Over mesh this needs a TCP path from the receiver to the sender; over a TAK
   Server ATAK uploads the package to Enterprise Sync (`tool=private`) and it
   stays there until deleted on the server. The send dialog says so.
+- A contact without CasualtyKit gets the files unpacked in `datapackage/files/`
+  and is told nothing. The dialog says that contacts need CasualtyKit.
 
 ## Steps
 
@@ -446,7 +463,7 @@ On emulator `supply-tablet`, ATAK 5.8.0.12:
 | AT3 | pass | all eight orientations upright, by `ImageDecoder` and by the way used before Android 9; place, make and time gone. Checked by reading the JPEG segments, not with exiftool |
 | AT15 | pass | full removal leaves no photo or folder; one stopped half way (made up: marker and older files put there with ATAK stopped) is finished at the next start, and a card saved after it began keeps its photo |
 | AT17 | pass | a draft's photo is there after a force-stop; discard and removal of the incident delete it unless a card names it; a draft that cannot be read keeps its photo. *Remove all drafts* was not run, as it takes every draft on the device |
-| AT14 | partly | one device, the other's edits given to ATAK as received events: removal and withdrawal delete the files. Three devices: with step 4 |
+| AT14 | partly | one device, the other's edits given to ATAK as received events: removal and withdrawal delete the files. Two devices: see Step 4 results. Three: not tried |
 
 All 92 instrumented tests pass, 19 of them new (`AttachmentStoreTest`,
 `AttachmentFlowTest`); so do the core tests (289), app unit tests, lint, both
@@ -514,12 +531,171 @@ Two test runs failed on the way, and neither fault was in the photos:
   down the class passes; `aDialogIsKeptThoughTheFocusDoesNotComeBack` checks it
   and fails without the change.
 
+## Step 4 results (2026-12-23)
+
+New: `atak/PhotoTransfer.java` (send, receive, messages); `AttachmentStore` packs,
+checks and takes in files; `Repo` decides what a received photo is for. The
+package format is in `COT-SPEC.md`.
+
+On emulator `supply-tablet`, ATAK 5.8.0.12, one device:
+
+| # | Result | Seen |
+|---|---|---|
+| Receive | pass | `PhotoTransferTest`: a package made as for sending, unpacked by ATAK's own extractor and handed over with its broadcast. Photos shown on the open card, ATAK's copy and its folder gone |
+| Order | pass | photos before the card wait in `incoming/` and go to it when it comes; after 24 h without a card they are deleted at the next start (since then also when more come) |
+| Late files | pass | not kept when the card was withdrawn or the photo was removed from it (Q3) |
+| Bad files | pass | no JPEG, cut short, too large, or not in the package's own folder (also one of another package): not taken, and the last kind not deleted |
+| Send | partly | dialog, ATAK's contact list and going back from it: by hand. A contact that is not there: a message, no file left. Who received and who did not: with a made-up answer from ATAK |
+
+All 111 instrumented tests in one run, core tests (289), app unit tests, lint,
+both builds and the smoke test pass (bitmaps 10.9 MB, with ten photos 12.2 MB,
+one open 19.2 MB, card closed 10.9 MB). After that run only the check of the
+package's own folder was added; the 37 photo tests, unit tests, lint and the
+release build were run again with it. The release build has none of the debug
+operations.
+
+### Between two devices (2026-12-24)
+
+`supply-tablet` (A) and a throwaway copy of it (B, deleted afterwards), both with
+ATAK 5.8.0.12 and the same debug build. The cards and photos were test data; the
+photos of the later rounds were about 470 KB or more each, all different.
+
+| # | Result | Seen |
+|---|---|---|
+| AT5 mesh | pass | photos there in 1 to 3 s with the same bytes, and the sender told; from B to A as well. Photos sent before their card wait and take their place with it. Nothing left in ATAK's data package folders or in `outgoing/` |
+| AT6 TAK Server | pass | the same through a local TAK Server 5.9 with no other way between the two: received in 3 to 13 s, same bytes, both directions, nothing left on the devices |
+| AT14 | two devices only | a photo removed on A, and a card withdrawn on B: the files gone on both, by mesh and through the server. A photo that was removed stays away when the rest is sent again. **Three devices were not tried** |
+| Remove all photos | pass | done by hand on B: its files gone, its card and A's photos as they were; A sent them again and B had them back |
+| No way to fetch | pass | B could not hand out the file (see below): after 81 s the sender was told that the photos were not received |
+
+What the TAK Server keeps: each package stays as an Enterprise Sync file with
+`tool=private`, no expiration, and the groups of the sender. `private` hides it
+only from a search for public files: a client certificate from the same group finds
+it with a plain search and downloads it by its hash. Without a certificate the
+server refuses. Taking the photo off the card or withdrawing the card does not
+remove it there. The dialog and the manual say that the server keeps a copy.
+Both devices used the same client certificate, so another group was not tried.
+
+How to set it up, for the next time:
+
+- Two emulators on one virtual Wi-Fi: start the first with `-wifi-server-port 9500`
+  and the second with `-wifi-client-port 9500`. Multicast works between them and
+  no relay is needed. Without these options only a server joins them.
+- A copied AVD cannot read ATAK's certificate database, so its file server stays
+  on the loopback address and the other device cannot fetch from it. Move
+  `databases/certificates.sqlite`, `databases/credentials.sqlite` and
+  `shared_prefs/atak_encrypted_prefs.xml` away on the copy; ATAK makes new ones.
+- Two emulators, Docker and an idle Gradle daemon fill 32 GB. `-no-window
+  -memory 2048` for both emulators leaves enough.
+
+## Step 5 results (2026-12-23)
+
+Emulator `supply-tablet`, ATAK 5.8.0.12, debug build, cards made by the debug op
+`attbulk`. Two photos (1600x1200, about 560 KB) on every tenth card, against the
+same cards with photos on one only:
+
+| 2,000 cards | 1 card with photos | 200 cards with photos |
+|---|---|---|
+| Photo files | 2, 1 MB | 400, 225 MB |
+| List built, after making them / after a restart | 80 / 116 ms | 84 / 133 ms |
+| Card without photos opened, after a restart | 213-234 ms | 163-172 ms |
+| Card with two photos opened, after a restart | 353, then 177 ms | 328, then 188 ms |
+| Cards read at start | 291 ms | 393 ms |
+| Start sweep of the photo files | within 0.2 s of the read | within 0.3 s of the read |
+| Digest | 256 buckets, 1,409 characters | the same |
+| Java heap, after a restart | 78 MB | 71 MB |
+| Database | 2.8 MB | 3.4 MB |
+| All removed | 13 ms, 2 files deleted | 16 ms, 400 files deleted |
+
+No crash and no ANR. All summaries equal those made again from the events. One
+run each, so differences of a few tens of ms mean nothing. A digest was made but
+not sent, as there was no server.
+
+## Limits and hardening (2026-12-23)
+
+Asked for by the user after step 5: limit the quality with automatic
+compression, and a total for photos, 800 MB unless another of a few choices is
+made. The details below are proposals built for review.
+
+- One photo: at JPEG 80 a photo over 500,000 bytes is written again at 70, then
+  60, from the picture already decoded. At 60 it is taken as it is: even noise at
+  1600x1600 is below what other devices take. Received photos are never written
+  anew, as that would change the hash the `att` names.
+- All photos: *Settings > Photo storage limit*, 400 MB, 800 MB, 1.6 GB or 3.2 GB
+  (`PhotoLimit`, MB of 1,000,000 bytes as Android counts). It counts
+  `attachments/` and `incoming/`; the store keeps the total as files come and go
+  and lists the folders only at a start and after a full removal.
+- Full: a photo taken, picked or received is refused with a message. With less
+  than 500,000 bytes left this is said before the camera opens. The card and its
+  `att` are saved and merged as usual. Nothing is deleted to make room, also not
+  when a limit below what is in use is chosen.
+- The setting is of this device: its key is not one of `SettingsFile.KEYS`, the
+  only ones written to or read from settings files.
+- Free space: 200 MB stay free instead of 50 MB, also when a package is packed.
+- Memory: received files are copied and hashed in pieces, and packages are
+  written so. An `OutOfMemoryError` is a photo not taken or not sent, and the
+  `.part` or zip goes. Before, it ended the storage thread or the sending thread
+  and with it ATAK. `Repo.guarded` is unchanged: it also runs the card writes,
+  where going on after such an error is a decision of its own.
+- Large received photos: at most 2,000,000 bytes and 4096 pixels an edge, instead
+  of 8 MB and 8192. That alone is not enough: on a 2560 pixel screen a 4096x4096
+  photo was still decoded whole, 64 MB. So no image is held larger than 2048
+  pixels an edge (16 MB).
+- `incoming/`: at most 100 files and 100,000,000 bytes, and what waited 24 hours
+  is also deleted when a package arrives, not only at a start.
+
+## Removing photos and settings in groups (2026-12-23)
+
+Asked for by the user: options in the settings to remove old, unneeded or all
+photos, and the settings items in groups. The details are proposals built for
+review.
+
+Three removals, in the group *Photos*. All delete files on this device only. No
+`att` is voided, no card or draft is changed and nothing is sent; the card then
+shows the photo as not on this device.
+
+| Removal | Takes | Leaves |
+|---|---|---|
+| Unneeded | files nothing names, and what waits in `incoming/` | everything a card, a draft or an open form names |
+| Old (30, 90 or 180 days) | files whose `att` time is that long ago on every card that names them | every photo on the form of a draft, also those of the card itself; files of cards or drafts that cannot be read; photos without a time |
+| All | every file, those of drafts and `incoming/` too | a photo being made or put on a form at that moment |
+
+- The dialog names the number and the size, the drafts that lose photos, and that
+  a photo no other device has is lost. The buttons show no number, as counting
+  needs the storage thread.
+- Only what was counted for the dialog is deleted, and only if it still fits: a
+  photo put in a draft while the dialog is open stays.
+- Unneeded and old do nothing while not every card and draft has been read. All
+  works then too.
+- A package being sent is a finished copy in `outgoing/` and goes on. A photo
+  removed before it is packed is reported as not sent.
+- *Remove all card data* removed photos already; its text now says so.
+
+Groups, on the settings screen and on the page under ATAK's settings: General,
+Casualty cards, Photos, Handover, DD Form 1380, Sync and sharing, Data. No key,
+stored value or default changed. From 720 dp the screen has two columns. A screen
+drawn again after a setting changed keeps its scroll place.
+
+ATAK reads the preference page with the context of the plugin and moves only the
+top entries to its own preferences. Entries inside a category kept those of the
+plugin, where nothing reads them: a value chosen there had no effect.
+`CasualtyKitPreferences` adds them to their category again, which gives them the
+preferences of ATAK. Checked on `supply-tablet`: seven choices and four texts
+changed there were stored in ATAK's preferences and set back.
+
+Tests: `AttachmentStoreTest`, `PhotoRemovalTest` (three, with cards and drafts;
+skipped if the device holds other photos) and `SettingsTest` (two). Looked at in
+both languages at 640 dp, at 767 dp in two columns and at the size of a phone in
+landscape. Not tested: a removal on one device with the photo on another, which is
+part of the test with two devices.
+
 ## Open questions
 
 - Q1 D1-D8: decided, see Decisions.
 - Q2 Caption edits: decided, see D9.
 - Q3 Should a device that receives a withdrawn card's photos later (a late
-  package) drop them at once? (Proposed: yes.)
+  package) drop them at once? Built as proposed: yes, and so for a photo that was
+  removed from its card.
 - Q4 Max photos per card: refuse the 11th, or allow more with a warning? Two
   devices that each add photos can go over ten when their cards merge; all are
   then shown, and only adding more is refused.

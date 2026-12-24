@@ -210,8 +210,9 @@ UI = {
         ("m", 4, r"Time display: .*|時間顯示：.*", "TL"),
     ],
     "21_settings_data_1": [
-        ("m", 1, r"Update \d+ to the new format|更新 \d+ 張為新格式", "TL"),
-        ("m", 2, r"Remove all drafts .*|移除所有暫存.*", "TL"),
+        ("m", 1, r"Remove all drafts .*|移除所有暫存.*", "TL"),
+        ("m", 2, r"Remove all cards .*|移除全部傷患卡.*", "TL"),
+        ("m", 3, r"Remove all card data|完整移除傷患卡資料", "TL"),
     ],
 }
 
@@ -261,6 +262,15 @@ FLOW = {
 # (x, y, w, h): below the status bar and the ATAK toolbar, above the navigation bar.
 TABLET = {
     "tab1_half_pane": [("m", 1, r"Full screen|全畫面", "TL")],
+    # The photos of a card, in the half pane: one saved, one in the draft, one on another device.
+    "07c_card_photos": [
+        ("m", 1, {"en": ("px", 1342, 506), "zh": ("px", 1342, 530)}, "C"),
+        ("m", 2, {"en": ("px", 1750, 506), "zh": ("px", 1750, 530)}, "C"),
+        ("m", 3, r"Not on this device.*|此裝置沒有這張照片.*", "TL"),
+        ("m", 4, r"Take photo|拍照", "TL"),
+        ("m", 5, r"Choose photo|選擇照片", "TL"),
+        ("m", 6, r"Send photos|傳送照片", "TL"),
+    ],
     "tab2_full_list": [
         ("m", 1, r"Exit full screen|離開全畫面", "TL"),
         # The hint's view fills the column, so the callout is placed just left of its text.
@@ -285,6 +295,7 @@ TABLET = {
 TABLET_FULL = (0, 170, 2800, 1550)
 TABLET_CROPS = {name: TABLET_FULL for name in TABLET}
 TABLET_CROPS["tab1_half_pane"] = (1404, 170, 1396, 1550)  # the pane only, not the map beside it
+TABLET_CROPS["07c_card_photos"] = (1300, 408, 1240, 668)  # the photos section, on a 2560x1600 tablet
 TABLET_WIDTH = 1100  # px of a tablet image
 
 # Map shot: the English capture serves both manuals (the cut shows no plugin text, and

@@ -22,6 +22,7 @@ valid for later versions as long as `python scripts/manual-figure-versions.py` d
 | `06b_burn_menu` | 0.7.5 (1019), `39cb670`, 2026-12-22, emulator | 0.7.5 (1019), `39cb670`, 2026-12-22, emulator |
 | `07_vitals_treatments_1` | 0.7 (1011), `69a5146`, 2026-12-20, emulator | 0.7.4 (1018), `f57f823`, 2026-12-22, emulator |
 | `07_vitals_treatments_2` | 0.7 (1011), `69a5146`, 2026-12-20, emulator | 0.7 (1011), `69a5146`, 2026-12-20, emulator |
+| `07c_card_photos` | 0.7.6 (1020), `e782677`, 2026-12-24, emulator, tablet | 0.7.6 (1020), `e782677`, 2026-12-24, emulator, tablet |
 | `08_card_buttons` | 0.7 (1011), `69a5146`, 2026-12-20, emulator | 0.7 (1011), `69a5146`, 2026-12-20, emulator |
 | `09_time_picker` | 0.7 (1011), `69a5146`, 2026-12-20, emulator | 0.7 (1011), `69a5146`, 2026-12-20, emulator |
 | `10_timeline_3` | 0.7 (1011), `69a5146`, 2026-12-20, emulator | 0.7 (1011), `10537f0`, 2026-12-20, emulator |
@@ -33,8 +34,8 @@ valid for later versions as long as `python scripts/manual-figure-versions.py` d
 | `16c_request_1` | 0.7.2 (1016), `45686cc`, 2026-12-21, phone | 0.7.2 (1016), `45686cc`, 2026-12-21, phone |
 | `16c_request_2` | 0.7.2 (1016), `45686cc`, 2026-12-21, phone | 0.7.2 (1016), `45686cc`, 2026-12-21, phone |
 | `17_overview_1` | 0.7 (1011), `69a5146`, 2026-12-20, emulator | 0.7 (1011), `69a5146`, 2026-12-20, emulator |
-| `18_settings_1` | 0.7.6 (1020), `9ba4972`, 2026-12-23, emulator | 0.7.6 (1020), `9ba4972`, 2026-12-23, emulator |
-| `21_settings_data_1` | 0.7.5 (1019), `ab94b40`, 2026-12-22, emulator | 0.7.5 (1019), `ab94b40`, 2026-12-22, emulator |
+| `18_settings_1` | 0.7.6 (1020), `e782677`, 2026-12-24, emulator | 0.7.6 (1020), `e782677`, 2026-12-24, emulator |
+| `21_settings_data_1` | 0.7.6 (1020), `e782677`, 2026-12-24, emulator | 0.7.6 (1020), `e782677`, 2026-12-24, emulator |
 | `flow1-10_vitals_dialog_filled` | 0.7 (1011), `69a5146`, 2026-12-20, emulator | 0.7 (1011), `69a5146`, 2026-12-20, emulator |
 | `flow1-11_vitals_added` | 0.7 (1011), `69a5146`, 2026-12-20, emulator | 0.7.4 (1018), `f57f823`, 2026-12-22, emulator |
 | `flow1-12_treatments_quick_add` | 0.7 (1011), `69a5146`, 2026-12-20, emulator | 0.7 (1011), `69a5146`, 2026-12-20, emulator |
@@ -69,7 +70,7 @@ valid for later versions as long as `python scripts/manual-figure-versions.py` d
 | `flow5-3_time_changed` | 0.7 (1011), `69a5146`, 2026-12-20, emulator | 0.7 (1011), `69a5146`, 2026-12-20, emulator |
 | `flow5-4_corrected_row` | 0.7 (1011), `69a5146`, 2026-12-20, emulator | 0.7.4 (1018), `f57f823`, 2026-12-22, emulator |
 | `flow5-6_corrected_row_after_save` | 0.7 (1011), `69a5146`, 2026-12-20, emulator | 0.7.4 (1018), `f57f823`, 2026-12-22, emulator |
-| `flow6-1_settings_share` | 0.7 (1011), `69a5146`, 2026-12-20, emulator | 0.7.4 (1018), `f57f823`, 2026-12-22, emulator |
+| `flow6-1_settings_share` | 0.7.6 (1020), `e782677`, 2026-12-24, emulator | 0.7.6 (1020), `e782677`, 2026-12-24, emulator |
 | `flow6-2_export_dialog` | 0.7 (1011), `69a5146`, 2026-12-20, emulator | 0.7 (1011), `10537f0`, 2026-12-20, emulator |
 | `flow7-1_conflict_buttons` | 0.7.5 (1019), `bb2198d`, 2026-12-22, emulator | 0.7.5 (1019), `bb2198d`, 2026-12-22, emulator |
 | `flow7-2_value_tapped` | 0.7.5 (1019), `bb2198d`, 2026-12-22, emulator | 0.7.5 (1019), `bb2198d`, 2026-12-22, emulator |

@@ -249,6 +249,23 @@
    },
    "version": "0.7"
   },
+  "07c_card_photos": {
+   "build": 1020,
+   "commit": "e782677",
+   "date": "2026-12-24",
+   "device": "emulator, tablet",
+   "image": "e7b575094f55c957",
+   "texts": {
+    "photo_count": "%1$d of %2$d photos",
+    "photo_pick": "Choose photo",
+    "photo_send": "Send photos",
+    "photo_stay": "Sending the card tells others which photos it has, not the images. Send those with Send photos.",
+    "photo_take": "Take photo",
+    "photo_unsaved": "NOT SAVED",
+    "section_photos": "PHOTOS"
+   },
+   "version": "0.7.6"
+  },
   "08_card_buttons": {
    "build": 1011,
    "commit": "69a5146",
@@ -423,14 +440,16 @@
   },
   "18_settings_1": {
    "build": 1020,
-   "commit": "9ba4972",
-   "date": "2026-12-23",
+   "commit": "e782677",
+   "date": "2026-12-24",
    "device": "emulator",
-   "image": "fc3d44c4abeb3ca0",
+   "image": "7400badd40123eaa",
    "texts": {
     "language": "Language",
     "language_en": "English",
     "language_note": "Changes the screens of this plugin only. Map labels, MIST and 9-line reports stay in English.",
+    "settings": "SETTINGS",
+    "settings_general": "GENERAL",
     "settings_version": "Version %1$s · build %2$d",
     "time_display": "Time display",
     "time_local": "Local time",
@@ -439,21 +458,22 @@
    "version": "0.7.6"
   },
   "21_settings_data_1": {
-   "build": 1019,
-   "commit": "ab94b40",
-   "date": "2026-12-22",
+   "build": 1020,
+   "commit": "e782677",
+   "date": "2026-12-24",
    "device": "emulator",
-   "image": "eba00f115d65d5bd",
+   "image": "af8dfc4f1d2b023d",
    "texts": {
-    "catch_up_button": "Catch up with online devices",
-    "old_format_button": "Update %1$d to the new format",
-    "old_format_note": "These cards were stored by an earlier version. Once updated they merge record by record; a card is also updated when it is edited.",
-    "old_format_title": "OLD-FORMAT CARDS",
+    "remove_all": "Remove all cards (%1$d)",
     "remove_data": "Remove data",
     "remove_drafts": "Remove all drafts (%1$d)",
-    "remove_drafts_note": "Removes edits that are not saved. Saved cards stay as they are."
+    "remove_drafts_note": "Removes edits that are not saved. Saved cards stay as they are.",
+    "remove_everything": "Remove all card data",
+    "remove_everything_note": "Also removes the photos, the card database, withdrawn cards, the send log and the backup of the card files kept when this version first started.",
+    "remove_note": "Removes casualty cards from this device only. 9-line requests and other devices are not affected.",
+    "settings_data": "DATA"
    },
-   "version": "0.7.5"
+   "version": "0.7.6"
   },
   "flow1-10_vitals_dialog_filled": {
    "build": 1011,
@@ -1009,22 +1029,22 @@
    "version": "0.7"
   },
   "flow6-1_settings_share": {
-   "build": 1011,
-   "commit": "69a5146",
-   "date": "2026-12-20",
+   "build": 1020,
+   "commit": "e782677",
+   "date": "2026-12-24",
    "device": "emulator",
-   "image": "9e852c505601f4d1",
+   "image": "f9d6882f0a4ed6a8",
    "texts": {
-    "catch_up_entries[1]": "Default (every 15 min)",
-    "catch_up_every": "Catch up",
-    "catch_up_title": "Missed cards",
+    "remove_data": "Remove data",
+    "remove_drafts": "Remove all drafts (%1$d)",
+    "settings_data": "DATA",
     "share_export": "Export…",
     "share_import": "Import…",
     "share_note": "Export the current incident, handover lists and other settings as an ATAK preference file (.pref) or data package (.dpk), import one, or send one to team members. A list in a file replaces the whole list.",
     "share_send": "Send to team members…",
     "share_title": "Share settings"
    },
-   "version": "0.7"
+   "version": "0.7.6"
   },
   "flow6-2_export_dialog": {
    "build": 1011,
@@ -1577,6 +1597,23 @@
    },
    "version": "0.7"
   },
+  "07c_card_photos": {
+   "build": 1020,
+   "commit": "e782677",
+   "date": "2026-12-24",
+   "device": "emulator, tablet",
+   "image": "15b13abf301f94a3",
+   "texts": {
+    "photo_count": "照片 %1$d 張，上限 %2$d 張",
+    "photo_pick": "選擇照片",
+    "photo_send": "傳送照片",
+    "photo_stay": "傳送傷患卡只會讓其他人知道有哪些照片，不含影像。影像要用「傳送照片」傳送。",
+    "photo_take": "拍照",
+    "photo_unsaved": "尚未儲存",
+    "section_photos": "照片"
+   },
+   "version": "0.7.6"
+  },
   "08_card_buttons": {
    "build": 1011,
    "commit": "69a5146",
@@ -1750,14 +1787,16 @@
   },
   "18_settings_1": {
    "build": 1020,
-   "commit": "9ba4972",
-   "date": "2026-12-23",
+   "commit": "e782677",
+   "date": "2026-12-24",
    "device": "emulator",
-   "image": "7353e3085b1cedb5",
+   "image": "54ceb569a2e7bbff",
    "texts": {
     "language": "語言",
     "language_note": "只切換本外掛套件的畫面語言。地圖標籤、MIST 與 9-Line 報告固定為英文。",
     "language_zh_tw": "中文（臺灣正體）",
+    "settings": "設定",
+    "settings_general": "一般",
     "settings_version": "版本 %1$s · 組建編號 %2$d",
     "time_display": "時間顯示",
     "time_local": "當地時間",
@@ -1766,21 +1805,22 @@
    "version": "0.7.6"
   },
   "21_settings_data_1": {
-   "build": 1019,
-   "commit": "ab94b40",
-   "date": "2026-12-22",
+   "build": 1020,
+   "commit": "e782677",
+   "date": "2026-12-24",
    "device": "emulator",
-   "image": "48266f4171bc56fb",
+   "image": "93fa4d1ddabf8845",
    "texts": {
-    "old_format_button": "更新 %1$d 張為新格式",
-    "old_format_note": "這些卡片由舊版儲存。更新後才會逐筆合併；編輯存檔時也會自動更新。",
-    "old_format_title": "舊格式傷患卡",
     "remove_all": "移除全部傷患卡（%1$d 張）",
     "remove_data": "移除資料",
     "remove_drafts": "移除所有暫存（%1$d 張）",
-    "remove_drafts_note": "只移除尚未儲存的修改，已儲存的傷患卡不受影響。"
+    "remove_drafts_note": "只移除尚未儲存的修改，已儲存的傷患卡不受影響。",
+    "remove_everything": "完整移除傷患卡資料",
+    "remove_everything_note": "連同照片、傷患卡資料庫、已撤回的卡、送出紀錄，以及此版本第一次啟動時保留的傷患卡檔案備份一起移除。",
+    "remove_note": "只從這台裝置移除傷患卡，不影響 9-Line 請求和其他裝置。",
+    "settings_data": "資料管理"
    },
-   "version": "0.7.5"
+   "version": "0.7.6"
   },
   "flow1-10_vitals_dialog_filled": {
    "build": 1011,
@@ -2349,22 +2389,22 @@
    "version": "0.7.4"
   },
   "flow6-1_settings_share": {
-   "build": 1018,
-   "commit": "f57f823",
-   "date": "2026-12-22",
+   "build": 1020,
+   "commit": "e782677",
+   "date": "2026-12-24",
    "device": "emulator",
-   "image": "4c26ca6ce94c0e55",
+   "image": "df3fcbabe2e2a8fc",
    "texts": {
-    "catch_up_entries[1]": "預設（每 15 分鐘）",
-    "catch_up_every": "補齊頻率",
-    "catch_up_title": "漏收的傷患卡",
+    "remove_data": "移除資料",
+    "remove_drafts": "移除所有暫存（%1$d 張）",
+    "settings_data": "資料管理",
     "share_export": "匯出…",
     "share_import": "匯入…",
     "share_note": "把目前事故、交接清單等設定匯出成 ATAK 偏好設定檔（.pref）或 DPK 資料集（.dpk）、從檔案匯入，或傳送給隊員。檔案裡的清單會整份取代本機清單。",
     "share_send": "傳送給隊員…",
     "share_title": "分享設定"
    },
-   "version": "0.7.4"
+   "version": "0.7.6"
   },
   "flow6-2_export_dialog": {
    "build": 1011,
