@@ -312,3 +312,51 @@ build and one timeline open:
 
 Not covered: a second device with the plugin answering (scripted instead),
 0.6.1 receiving a digest, and a fast feed that actually lost cards.
+
+## Photos up to each limit with 10,000 cards (2026-12-24)
+
+Phone (Android 17, ATAK 5.8.0.12), offline, debug build 0.7.6
+(1020) of `feature/attachments`. 10,000 generated cards
+(`CASKIT-E2E-LP00000`–`LP09999`) next to 1 other card. Photos of noise, about
+470 KB each, ten on a card, added until the limit refused one. "Start" is
+from `am start` to `loaded … stored cards`, two cold starts per limit;
+"plugin reload" is stopping and starting only the plugin, three times.
+
+| | No photos | 400 MB | 800 MB | 1.6 GB | 3.2 GB |
+|---|---|---|---|---|---|
+| Photos here | 2 | 863 | 1,715 | 3,420 | 6,829 |
+| Bytes used | 938,530 | 399,958,558 | 799,777,014 | 1,599,892,973 | 3,199,618,934 |
+| Own photo over the limit | – | refused | refused | refused | refused |
+| Received photo over the limit | – | not kept | not kept | not kept | not kept |
+| That card still saves | – | yes | yes | yes | yes |
+| Start of ATAK until the cards are there | 8.9–9.5 s | 11.1–12.5 s | 12.8 s | 10.8–13.7 s | 12.7–14.7 s |
+| of it, reading the cards | 1.0 s | 1.3–1.4 s | 1.6–1.7 s | 1.4–1.6 s | 1.4–1.7 s |
+| Photo files checked, after the cards | <0.1 s | 0.2 s | 0.5 s | 0.8–0.9 s | 1.5–1.6 s |
+| Plugin reload | – | 0.5–0.6 s | 0.6–0.7 s | 0.8–0.9 s | 0.7 s |
+| List open (`list built`) | 24–59 ms | 20–55 ms | 36–44 ms | 23–52 ms | 30–60 ms |
+| List scrolled, late frames | 0.34% | 0.17% | 0.17% | 0.35% | 0.35% |
+| Card with ten photos open (`built in`) | 36–45 ms (no photos on most) | 50–77 ms | 50–71 ms | 45–62 ms | 49–71 ms |
+| ATAK memory after a start (PSS) | 610–664 MB | 516–625 MB | 582–591 MB | 608–640 MB | 612–620 MB |
+| with a photo open | – | 669 MB | 667 MB | 668 MB | 668 MB |
+| 20 s after browsing | – | 686 MB | 685 MB | 692 MB | 685 MB |
+| Bitmaps, photo open / after | – | 33.7 / 22.1 MB | 33.4 / 21.8 MB | 33.0 / 21.5 MB | 32.8 / 21.3 MB |
+| Battery after filling | – | 40.1 °C | 41.5 °C | 41.7 °C | 42.1 °C |
+
+With 1 card and no photos ATAK started in 9.4 s and took 575 MB. No crash
+and no ANR. Memory does not grow with the photos stored. The phone was 37–40 °C
+warm in the runs with photos, which may be part of their longer starts.
+
+- A picture of 8000 × 6000 (4.6 MB) was made 1600 × 1200 (414 KB) in 0.16 s; the
+  same file received from another device was not kept.
+- The limit of ten photos on a card is in the form only: a card saved with
+  eleven by a debug op kept all eleven.
+- Removing the 10,000 cards took the 6,829 photo files with them, in about 55 s
+  on the storage thread. 0 test cards and 0 photos were left, also after a restart.
+  The other card had the same SHA-256 before, at every limit and after.
+- **Open: ATAK freezes while many photos are deleted.** Closing a card waits for the lock
+  on the photo store (`AttachmentStore.release` on the UI thread) until all of them are gone. On
+  supply-tablet the list came back 0.2 s after *Back*, but 7.4 s after it while 852 photos were deleted. With
+  6,829 photos on the phone the deletion took about 55 s, so there it could be as long (not tried).
+
+Evidence: `build/e2e/phone-limit/phone/results.json`. Not covered: real
+photos in such numbers, and sending while the store is full with a second device.

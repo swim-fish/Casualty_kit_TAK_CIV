@@ -63,6 +63,13 @@ import io.github.vipersq.casualtykit.core.store.Draft;
  * op attmany   --es uid U [--ei n 10]     that many made-up photos on a saved card, with captions; saved, not sent
  * op attsend   --es uid U --es to CONTACT_UID[,...]   sends the photos of a card, without the contact list
  * op attbulk   --es uid PREFIX --ei n 2000 --ei photos 200   that many cards, and two photos on so many of them; saved, not sent
+ * op attfill   --es uid PREFIX [--ei n 10]   photos on the cards of attbulk, up to n on each, until the limit on photos refuses one
+ * op uiwatch   [--ez on false]           the longest hold-up of the UI thread since the last uiwatch; watches on unless told to stop
+ * op attover   --es uid U               at the limit: adds and receives a photo for a test card, then saves an edit of it; logs what became of each
+ * op attbig    --es uid U               a picture of 8000 x 6000 for a test card, and one too large received; neither is saved on it
+ * op others                             how many cards are stored, and the hash of each that is not a CASKIT-E2E- one: dump is too long for logcat with thousands
+ * op photolimit [--ei index 0..3]       the limit on photos, set first when index is given
+ * op reload                             stops the plugin and starts it again, ATAK stays
  * op digestsize                           how large this device's digest is and how long it takes to make
  * op attremove --es uid U --es sha S     takes a photo off a card, saved and not sent
  * op atts                                 the photo files, and the photos of every card and draft
@@ -141,6 +148,7 @@ final class AttachmentProbe implements DebugCommands.Extra {
     }
 
     @Override public void unregister() {
+        ui.removeCallbacks(uiTick);
         try { AtakBroadcast.getInstance().unregisterReceiver(activityFinished); } catch (Exception ignored) { }
         try { AtakBroadcast.getInstance().unregisterReceiver(received); } catch (Exception ignored) { }
     }
@@ -166,6 +174,25 @@ final class AttachmentProbe implements DebugCommands.Extra {
             }
             case "att": att(uid, i); return true;
             case "attbulk": attBulk(uid, i.getIntExtra("n", 100), i.getIntExtra("photos", 10)); return true;
+            case "attfill": attFill(uid, i.getIntExtra("n", Photo.MAX_PER_CARD)); return true;
+            case "uiwatch": watch(i.getBooleanExtra("on", true)); return true;
+            case "attover": attOver(uid); return true;
+            case "attbig": attBig(uid); return true;
+            case "others":
+                new Thread(() -> {
+                    try {
+                        java.util.List<String> rows = repo.storedHashes();
+                        int n = 0;
+                        for (String r : rows) if (!isTest(r)) { n++; Log.i(TAG, "others stored " + r); }
+                        Log.i(TAG, "others count: " + rows.size() + " stored, " + n + " not test cards");
+                    } catch (Exception e) { Log.e(TAG, "others failed", e); }
+                }, "casualtykit-others").start();
+                return true;
+            case "photolimit":
+                if (i.hasExtra("index")) PhotoLimit.set(i.getIntExtra("index", 1));
+                Log.i(TAG, "photolimit index=" + PhotoLimit.index() + " bytes=" + PhotoLimit.bytes() + " used=" + repo.photosUsed() + " full=" + repo.photosFull());
+                return true;
+            case "reload": reload(); return true;
             case "digestsize": Log.i(TAG, "digestsize " + repo.digestStats()); return true;
             case "attmany": attMany(uid, i.getIntExtra("n", Photo.MAX_PER_CARD)); return true;
             case "attremove": {
@@ -286,6 +313,163 @@ final class AttachmentProbe implements DebugCommands.Extra {
                 Log.i(TAG, "attbulk saved " + n + " cards in " + (SystemClock.uptimeMillis() - start) + " ms");
             } catch (Exception e) { Log.e(TAG, "attbulk failed", e); }
         }, "casualtykit-photo").start();
+    }
+
+    /** A picture of noise, about as large as a real photo once it is made smaller. */
+    private static void noise(java.util.Random random, File f) throws Exception {
+        int[] px = new int[400 * 300];
+        for (int x = 0; x < px.length; x++) px[x] = 0xff000000 | random.nextInt(0x1000000);
+        Bitmap small = Bitmap.createBitmap(px, 400, 300, Bitmap.Config.ARGB_8888), b = Bitmap.createScaledBitmap(small, 1600, 1200, true);
+        try (OutputStream os = new FileOutputStream(f)) { b.compress(Bitmap.CompressFormat.JPEG, 90, os); }
+        small.recycle(); b.recycle();
+    }
+
+    private final android.os.Handler ui = new android.os.Handler(android.os.Looper.getMainLooper());
+    private long uiLast, uiLongest;
+    private final Runnable uiTick = new Runnable() {
+        @Override public void run() {
+            long now = SystemClock.uptimeMillis();
+            uiLongest = Math.max(uiLongest, now - uiLast);
+            uiLast = now;
+            ui.postDelayed(this, 10);
+        }
+    };
+
+    /** Logs the longest time the UI thread did not get to a message since the last call. */
+    private void watch(boolean on) {
+        long now = SystemClock.uptimeMillis();
+        if (uiLast > 0) Log.i(TAG, "uiwatch longest=" + Math.max(uiLongest, now - uiLast) + " ms");
+        ui.removeCallbacks(uiTick);
+        uiLongest = 0;
+        uiLast = on ? now : 0;
+        if (on) ui.post(uiTick);
+    }
+
+    private static boolean isTest(String uid) { return uid != null && uid.startsWith("CASKIT-E2E-"); }
+
+    private void attFill(final String prefix, final int each) {
+        if (!isTest(prefix)) { Log.i(TAG, "attfill needs a CASKIT-E2E- prefix"); return; }
+        final java.util.List<String> uids = new java.util.ArrayList<>();
+        for (Casualty c : repo.store.sorted()) if (c.uid.startsWith(prefix) && c.photos.size() < each) uids.add(c.uid);
+        java.util.Collections.sort(uids);
+        new Thread(() -> {
+            final long start = SystemClock.uptimeMillis();
+            java.util.concurrent.ExecutorService makers = java.util.concurrent.Executors.newFixedThreadPool(4);
+            final java.util.concurrent.atomic.AtomicReference<String> refused = new java.util.concurrent.atomic.AtomicReference<>();
+            int cards = 0, made = 0;
+            try {
+                for (final String uid : uids) {
+                    final Casualty c = form(uid);
+                    java.util.List<java.util.concurrent.Future<Photo>> jobs = new java.util.ArrayList<>();
+                    for (int k = c.photos.size(); k < each; k++) jobs.add(makers.submit(() -> {
+                        if (refused.get() != null) return null;
+                        File f = new File(dir(), "fill-" + java.util.UUID.randomUUID() + ".jpg");
+                        try {
+                            noise(new java.util.Random(), f);
+                            return repo.addPhoto(uid, f, System.currentTimeMillis());
+                        } catch (AttachmentStore.Refused e) {
+                            refused.compareAndSet(null, String.valueOf(e.why));
+                            return null;
+                        } finally { if (!f.delete()) Log.w(TAG, "could not delete " + f); }
+                    }));
+                    int before = c.photos.size();
+                    for (java.util.concurrent.Future<Photo> j : jobs) { Photo p = j.get(); if (p != null) c.photos.add(p); }
+                    if (c.photos.size() > before) {
+                        java.util.concurrent.CountDownLatch saved = new java.util.concurrent.CountDownLatch(1);
+                        MapView.getMapView().post(() -> {
+                            try { repo.save(c, repo.snapshot(uid), false); }
+                            catch (Exception e) { Log.e(TAG, "attfill could not save " + uid, e); }
+                            finally { repo.releasePhotos(uid); saved.countDown(); }
+                        });
+                        saved.await();
+                        cards++; made += c.photos.size() - before;
+                        if (cards % 50 == 0) Log.i(TAG, "attfill at " + made + " photos, " + repo.photosUsed() + " bytes, " + (SystemClock.uptimeMillis() - start) / 1000 + " s");
+                    }
+                    if (refused.get() != null) break;
+                }
+                Log.i(TAG, "attfill done: " + made + " photos on " + cards + " cards in " + (SystemClock.uptimeMillis() - start) / 1000 + " s, refused=" + refused.get()
+                        + ", " + repo.photosUsed() + " of " + PhotoLimit.bytes() + " bytes");
+            } catch (Exception e) { Log.e(TAG, "attfill failed", e); }
+            finally { makers.shutdown(); }
+        }, "casualtykit-photo").start();
+    }
+
+    private void attOver(final String uid) {
+        if (!isTest(uid)) { Log.i(TAG, "attover needs a CASKIT-E2E- card"); return; }
+        final Casualty c = form(uid);
+        new Thread(() -> {
+            try {
+                String before = repo.photoStats();
+                File mine = new File(dir(), "over-mine.jpg"), theirs = new File(dir(), "over-theirs.jpg");
+                noise(new java.util.Random(), mine);
+                // As another device would send it: made smaller already, or it is dropped for another reason.
+                noise(new java.util.Random(), theirs);
+                byte[] ready = AttachmentStore.shrink(theirs, true).jpeg;
+                try (OutputStream os = new FileOutputStream(theirs)) { os.write(ready); }
+                long size = theirs.length();
+                String added;
+                try { added = "taken " + repo.addPhoto(uid, mine, System.currentTimeMillis()).size; }
+                catch (AttachmentStore.Refused e) { added = "refused " + e.why; }
+                if (!mine.delete()) Log.w(TAG, "could not delete " + mine);
+                final String own = added;
+                repo.takeInPhotos(uid, java.util.Collections.singletonList(theirs), t -> {
+                    Log.i(TAG, "attover " + uid + " own photo: " + own + "; received " + size + " bytes: here=" + t.here + " waiting=" + t.waiting + " dropped=" + t.dropped
+                            + " full=" + t.full + " noSpace=" + t.noSpace + " tooMany=" + t.tooMany);
+                    MapView.getMapView().post(() -> {
+                        repo.releasePhotos(uid);
+                        c.notes = "TEST over the limit " + System.currentTimeMillis();
+                        repo.save(c, repo.snapshot(uid), false);
+                        Log.i(TAG, "attover " + uid + " card saved: " + c.notes.equals(repo.store.get(uid).notes) + ", photos " + repo.store.get(uid).photos.size());
+                        Log.i(TAG, "attover before " + before);
+                        Log.i(TAG, "attover after  " + repo.photoStats());
+                    });
+                });
+            } catch (Exception e) { Log.e(TAG, "attover failed for " + uid, e); }
+        }, "casualtykit-photo").start();
+    }
+
+    private void attBig(final String uid) {
+        if (!isTest(uid)) { Log.i(TAG, "attbig needs a CASKIT-E2E- card"); return; }
+        new Thread(() -> {
+            File big = new File(dir(), "big.jpg"), raw = new File(dir(), "big-received.jpg");
+            try {
+                java.util.Random random = new java.util.Random();
+                Bitmap b = Bitmap.createBitmap(8000, 6000, Bitmap.Config.RGB_565);
+                Canvas canvas = new Canvas(b);
+                Paint paint = new Paint();
+                for (int k = 0; k < 20000; k++) {
+                    paint.setColor(0xff000000 | random.nextInt(0x1000000));
+                    int x = random.nextInt(8000), y = random.nextInt(6000);
+                    canvas.drawRect(x, y, x + 20 + random.nextInt(200), y + 20 + random.nextInt(200), paint);
+                }
+                try (OutputStream os = new FileOutputStream(big)) { b.compress(Bitmap.CompressFormat.JPEG, 95, os); }
+                b.recycle();
+                long from = big.length(), t = SystemClock.uptimeMillis();
+                try {
+                    Photo p = repo.addPhoto(uid, big, System.currentTimeMillis());
+                    Log.i(TAG, "attbig own 8000x6000 " + from + " bytes: " + p.width + "x" + p.height + " " + p.size + " bytes in " + (SystemClock.uptimeMillis() - t) + " ms");
+                } catch (AttachmentStore.Refused e) { Log.i(TAG, "attbig own refused " + e.why); }
+                try (InputStream is = new java.io.FileInputStream(big); OutputStream os = new FileOutputStream(raw)) {
+                    byte[] buf = new byte[64 * 1024];
+                    for (int n; (n = is.read(buf)) > 0; ) os.write(buf, 0, n);
+                }
+                repo.takeInPhotos(uid, java.util.Collections.singletonList(raw), r -> {
+                    Log.i(TAG, "attbig received " + from + " bytes: here=" + r.here + " waiting=" + r.waiting + " dropped=" + r.dropped + " full=" + r.full);
+                    MapView.getMapView().post(() -> repo.releasePhotos(uid));
+                });
+            } catch (Throwable e) { Log.e(TAG, "attbig failed", e); }
+            finally { if (big.exists() && !big.delete()) Log.w(TAG, "could not delete " + big); }
+        }, "casualtykit-photo").start();
+    }
+
+    /** After this command is done, as it takes away what heard it. */
+    private static void reload() {
+        final String me = "io.github.vipersq.casualtykit.atak";
+        MapView.getMapView().post(() -> {
+            com.atak.plugins.impl.AtakPluginRegistry all = com.atak.plugins.impl.AtakPluginRegistry.get();
+            boolean off = all.unloadPlugin(me), on = all.loadPlugin(me);
+            Log.i(TAG, "reload: stopped " + off + ", started " + on);
+        });
     }
 
     private void atts() {
