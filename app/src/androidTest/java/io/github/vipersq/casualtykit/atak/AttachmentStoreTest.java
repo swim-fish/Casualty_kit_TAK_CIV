@@ -369,6 +369,27 @@ public class AttachmentStoreTest {
         assertTrue("nothing left half done", names(new File(dir, "tmp")).isEmpty());
     }
 
+    /** Around the size of the pieces a file is read in, and an empty one. */
+    @Test public void aCopyIsWholeAndHasTheHashOfTheFile() throws Exception {
+        int piece = 64 * 1024;
+        for (int size : new int[] { 0, 1, piece - 1, piece, piece + 1, 3 * piece + 7 }) {
+            byte[] data = new byte[size];
+            new java.util.Random(size).nextBytes(data);
+            File f = new File(root, "data");
+            Files.write(f.toPath(), data);
+            StringBuilder hex = new StringBuilder();
+            for (byte b : java.security.MessageDigest.getInstance("SHA-256").digest(data)) hex.append(String.format("%02x", b));
+            java.io.ByteArrayOutputStream to = new java.io.ByteArrayOutputStream();
+            assertEquals(size + " bytes", hex.toString(), AttachmentStore.copy(f, to));
+            assertArrayEquals(size + " bytes", data, to.toByteArray());
+            assertEquals(size + " bytes, hash only", hex.toString(), AttachmentStore.copy(f, null));
+        }
+        try {
+            AttachmentStore.copy(new File(root, "missing"), null);
+            fail("a hash of a file that is not there");
+        } catch (java.io.IOException expected) { }
+    }
+
     @Test public void whatIsNoPictureIsRefusedAndLeavesNothing() throws Exception {
         File text = new File(root, "text");
         Files.write(text.toPath(), "no picture".getBytes(StandardCharsets.UTF_8));

@@ -439,11 +439,11 @@
    "version": "0.7"
   },
   "18_settings_1": {
-   "build": 1021,
-   "commit": "548ab8d",
-   "date": "2026-12-24",
+   "build": 1022,
+   "commit": "2b0c7d4",
+   "date": "2026-12-25",
    "device": "emulator",
-   "image": "2e0498fa7717899a",
+   "image": "9b80c6eddb48b49f",
    "texts": {
     "language": "Language",
     "language_en": "English",
@@ -1786,11 +1786,11 @@
    "version": "0.7"
   },
   "18_settings_1": {
-   "build": 1021,
-   "commit": "548ab8d",
-   "date": "2026-12-24",
+   "build": 1022,
+   "commit": "2b0c7d4",
+   "date": "2026-12-25",
    "device": "emulator",
-   "image": "a9057a9f1ebac600",
+   "image": "7f635f80c8300cf9",
    "texts": {
     "language": "語言",
     "language_note": "只切換本外掛套件的畫面語言。地圖標籤、MIST 與 9-Line 報告固定為英文。",

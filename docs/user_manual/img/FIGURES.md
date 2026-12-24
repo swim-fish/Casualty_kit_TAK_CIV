@@ -34,7 +34,7 @@ valid for later versions as long as `python scripts/manual-figure-versions.py` d
 | `16c_request_1` | 0.7.2 (1016), `45686cc`, 2026-12-21, phone | 0.7.2 (1016), `45686cc`, 2026-12-21, phone |
 | `16c_request_2` | 0.7.2 (1016), `45686cc`, 2026-12-21, phone | 0.7.2 (1016), `45686cc`, 2026-12-21, phone |
 | `17_overview_1` | 0.7 (1011), `69a5146`, 2026-12-20, emulator | 0.7 (1011), `69a5146`, 2026-12-20, emulator |
-| `18_settings_1` | 0.8.0 (1021), `548ab8d`, 2026-12-24, emulator | 0.8.0 (1021), `548ab8d`, 2026-12-24, emulator |
+| `18_settings_1` | 0.8.0 (1022), `2b0c7d4`, 2026-12-25, emulator | 0.8.0 (1022), `2b0c7d4`, 2026-12-25, emulator |
 | `21_settings_data_1` | 0.7.6 (1020), `e782677`, 2026-12-24, emulator | 0.7.6 (1020), `e782677`, 2026-12-24, emulator |
 | `flow1-10_vitals_dialog_filled` | 0.7 (1011), `69a5146`, 2026-12-20, emulator | 0.7 (1011), `69a5146`, 2026-12-20, emulator |
 | `flow1-11_vitals_added` | 0.7 (1011), `69a5146`, 2026-12-20, emulator | 0.7.4 (1018), `f57f823`, 2026-12-22, emulator |

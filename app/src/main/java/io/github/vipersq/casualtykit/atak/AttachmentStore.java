@@ -336,17 +336,21 @@ final class AttachmentStore {
         return s.toString();
     }
 
-    /** Copies a file piece by piece, so that its size takes no memory, and returns its hash. {@code to} may be null. */
-    private static String copy(File from, OutputStream to) throws IOException {
-        MessageDigest hash = sha256();
+    /**
+     * Copies a file piece by piece, so that its size takes no memory, and returns its hash. {@code to} may be null.
+     * Every way to digest() goes through update(), also for an empty file: Fortify reports a hash made without it.
+     */
+    static String copy(File from, OutputStream to) throws IOException {
         try (InputStream is = IOProviderFactory.getInputStream(from)) {
+            MessageDigest hash = sha256();
             byte[] buf = new byte[64 * 1024];
-            for (int n; (n = is.read(buf)) > 0; ) {
+            int n = Math.max(0, is.read(buf));
+            do {
                 hash.update(buf, 0, n);
                 if (to != null) to.write(buf, 0, n);
-            }
+            } while ((n = is.read(buf)) > 0);
+            return hex(hash.digest());
         }
-        return hex(hash.digest());
     }
 
     // ------------------------------------------------------------------ sending and receiving
