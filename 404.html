@@ -1,0 +1,39 @@
+<!doctype html>
+<html lang="zh-Hant-TW">
+  <head>
+    <meta charset="UTF-8" />
+    <link rel="icon" href="/Casualty_kit_TAK_CIV/assets/favicon-CiLACtJO.ico" sizes="32x32" />
+    <link rel="icon" href="/Casualty_kit_TAK_CIV/assets/favicon-29jEF2vw.svg" type="image/svg+xml" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>CasualtyKit 操作模擬</title>
+    <meta name="description" content="在瀏覽器裡操作 CasualtyKit 0.8.0 的模擬畫面。傷患資料皆為虛構，不會連到 ATAK；本軟體未經驗證，不是醫療器材。" />
+    <meta property="og:title" content="CasualtyKit 操作模擬" />
+    <meta property="og:description" content="在瀏覽器裡操作 CasualtyKit 0.8.0 的模擬畫面。傷患資料皆為虛構，不會連到 ATAK；本軟體未經驗證，不是醫療器材。" />
+    <meta property="og:url" content="https://swim-fish.github.io/Casualty_kit_TAK_CIV/" />
+    <style>
+      #turn { display: none; position: fixed; inset: auto 16px 24px; z-index: 9; padding: 14px 18px; border-radius: 12px; background: #fff; color: #132433; font: 600 16px/1.5 system-ui, sans-serif; text-align: center; }
+      @media (max-width: 700px) and (orientation: portrait) { #turn { display: block; } }
+    </style>
+    <style>html{background-color:oklch(99% 0 0)}html.dark{background-color:oklch(14.5% 0 0)}</style>
+    <script>
+      // Apply the stored theme before first paint; next-themes only runs
+      // after the bundle loads, which flashes white for dark-mode users.
+      let stored = null;
+      try {
+        stored = localStorage.getItem('theme');
+      } catch (_) {}
+      const dark =
+        stored === 'dark' ||
+        (stored !== 'light' && matchMedia('(prefers-color-scheme: dark)').matches);
+      document.documentElement.classList.toggle('dark', dark);
+      document.documentElement.style.colorScheme = dark ? 'dark' : 'light';
+    </script>
+    <script type="module" crossorigin src="/Casualty_kit_TAK_CIV/assets/index-C1qzcg-9.js"></script>
+    <link rel="stylesheet" crossorigin href="/Casualty_kit_TAK_CIV/assets/index-CXrqTJ8J.css">
+  </head>
+  <body>
+    <div id="root"></div>
+    <div id="turn">畫面是橫式的，請把手機轉成橫向；用電腦或平板比較好操作。</div>
+    <noscript>CasualtyKit 操作模擬需要開啟 JavaScript。在瀏覽器裡操作 CasualtyKit 0.8.0 的模擬畫面。傷患資料皆為虛構，不會連到 ATAK；本軟體未經驗證，不是醫療器材。</noscript>
+  </body>
+</html>
