@@ -1,6 +1,6 @@
 # Changelog
 
-## 0.8.1 (not released)
+## 0.8.1 (2026-12-25)
 
 Works with 0.7.1 to 0.8.0 on the network.
 

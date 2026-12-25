@@ -3,7 +3,7 @@
 
 #show: userguide.with(
    plugin-name: "CasualtyKit",
-   plugin-version: "0.8.0",
+   plugin-version: "0.8.1",
    platform: "ATAK",
    platform-version: "5.8.0",
 )
@@ -302,6 +302,8 @@ Cards are merged, not replaced. Vitals, treatments and injuries added on differe
 When a field, the status or the precedence is changed on two devices at once, both values are kept. The list marks the card *TO CONFIRM*, and the card lists the fields changed at the same time. Each value has a button with who wrote it and when, and the field further down has an amber frame. Tap the value to keep, or change the field; the button turns blue, *Not chosen* turns to *Chosen*, and saving settles it. A field you neither pick nor change stays to confirm, and an unrelated edit does not choose a side. Until then every device shows the same value: the later one, and for precedence the more urgent.
 
 When the open card is changed on another device, an amber bar reads *This card was updated*. *Reload* shows the new data and keeps your unsaved changes and picks. What both of you changed is listed with a button for each value: tap the one to keep, or *Keep both texts* for notes. You can also save without a choice: both values are kept and the card is marked *TO CONFIRM*.
+
+*Update every device of the team to 0.8.1.* When WinTAK sends or broadcasts the marker of a card, it leaves out a name, unit or note with an emoji or a rare Han character. This version keeps such a value; 0.8.0 and earlier take it for deleted. A device that only got the incomplete card shows the field empty until the whole card arrives.
 
 This version does not work with 0.6.1: every device of the team needs 0.7 or later. A casualty a 0.6.1 device sends is listed as *FROM 0.6.1: read only*; its card cannot be saved, sent, handed over or withdrawn here. Cards an earlier version stored on this device are updated to the new format when they are edited, or from *Settings* (see Settings).
 ]

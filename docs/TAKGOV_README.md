@@ -13,7 +13,7 @@ This software is unvalidated and is not a medical device.
 _________________________________________________________________
 STATUS
 
-In progress. Version 0.8.0, test build.
+In progress. Version 0.8.1, test build.
 
 _________________________________________________________________
 POINT OF CONTACTS
@@ -56,4 +56,7 @@ DEVELOPER NOTES
 - Deleting a marker on the map does not delete the card.
 - 0.7 does not work with plugin 0.6.1 on the network: every device of a team needs 0.7 or later.
   Cards an earlier version stored on a device still load and update to the new format.
+- WinTAK leaves out names, units and notes with an emoji or a rare Han character when it sends or
+  broadcasts the marker of a card. 0.8.1 keeps them, earlier versions delete them: update every
+  device of a team.
 - No third-party libraries are bundled.
