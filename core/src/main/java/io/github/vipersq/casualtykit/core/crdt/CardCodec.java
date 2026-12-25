@@ -2,7 +2,9 @@ package io.github.vipersq.casualtykit.core.crdt;
 
 import java.util.LinkedHashMap;
 import java.util.Map;
+import java.util.Set;
 import java.util.TreeMap;
+import java.util.TreeSet;
 
 import org.w3c.dom.Document;
 import org.w3c.dom.Element;
@@ -32,6 +34,14 @@ public final class CardCodec {
     /** Name of the detail element. Kept in one place: it changes if the format moves to another plugin. */
     public static final String DETAIL = "__casualtykit_crdt";
     public static final int SCHEMA = 2;
+    /**
+     * Attributes of the detail element that name what another program may drop: WinTAK leaves out an
+     * element with a character outside the BMP in an attribute when it sends an event on. {@code held}
+     * lists such values as {@code field=dot}, {@code saw} such devices of the version vector as
+     * {@code device:n}. Plain ASCII, only written when needed, and unknown to versions before 0.8.1,
+     * which ignore them.
+     */
+    static final String HELD = "held", SAW = "saw";
 
     public static String encode(Card c) {
         try {
@@ -49,12 +59,14 @@ public final class CardCodec {
             root.setAttribute("v", String.valueOf(SCHEMA));
             root.setAttribute("uid", c.uid);
             if (c.revFloor > 0) root.setAttribute("rev0", String.valueOf(c.revFloor));
+            Set<String> held = new TreeSet<>(), saw = new TreeSet<>();
             Element vv = d.createElement("vv");
             root.appendChild(vv);
             for (Map.Entry<String, Long> e : c.vv.entrySet()) {
                 Element x = d.createElement("d");
                 x.setAttribute("id", e.getKey()); x.setAttribute("n", String.valueOf(e.getValue()));
                 if (c.names.containsKey(e.getKey())) x.setAttribute("cs", c.names.get(e.getKey()));
+                if (mayGetLost(x)) saw.add(e.getKey() + ":" + e.getValue());
                 vv.appendChild(x);
             }
             for (Map.Entry<String, TreeMap<Dot, FieldValue>> f : c.fields.entrySet()) for (FieldValue v : f.getValue().values()) {
@@ -62,8 +74,12 @@ public final class CardCodec {
                 x.setAttribute("n", f.getKey()); x.setAttribute("d", v.dot.toString());
                 x.setAttribute("t", String.valueOf(v.time)); x.setAttribute("v", v.value);
                 if (!v.over.isEmpty()) x.setAttribute("over", v.over);
+                if (mayGetLost(x)) held.add(f.getKey() + "=" + v.dot);
                 root.appendChild(x);
             }
+            for (Map.Entry<String, TreeSet<Dot>> f : c.lost.entrySet()) for (Dot l : f.getValue()) held.add(f.getKey() + "=" + l);
+            if (!held.isEmpty()) root.setAttribute(HELD, Card.join(held));
+            if (!saw.isEmpty()) root.setAttribute(SAW, Card.join(saw));
             for (Entry e : c.entries.values()) {
                 Element x = d.createElement(e.kind);
                 if (e.dot != null) x.setAttribute("d", e.dot.toString());
@@ -72,6 +88,16 @@ public final class CardCodec {
                 root.appendChild(x);
             }
             return root;
+    }
+
+    /** True when WinTAK drops {@code x} as it sends the event on: an attribute has a character outside the BMP. */
+    private static boolean mayGetLost(Element x) {
+        NamedNodeMap all = x.getAttributes();
+        for (int i = 0; i < all.getLength(); i++) {
+            String s = all.item(i).getNodeValue();
+            for (int k = 0; k < s.length(); k++) if (Character.isSurrogate(s.charAt(k))) return true;
+        }
+        return false;
     }
 
     /**
@@ -124,6 +150,17 @@ public final class CardCodec {
                     if (x.hasAttribute("d") && dot == null) continue;
                     c.put(new Entry(dot, name, lng(x, "t"), attrs(x, "d", "t")));
                 }
+            }
+            for (String s : root.getAttribute(SAW).split(" ")) {
+                Dot d = Dot.parse(s);
+                if (d != null) c.sawUpTo(d.device, d.n);
+            }
+            for (String s : root.getAttribute(HELD).split(" ")) {
+                int eq = s.indexOf('=');
+                Dot d = eq < 1 ? null : Dot.parse(s.substring(eq + 1));
+                if (d == null) continue;
+                c.lose(s.substring(0, eq), d);
+                c.sawUpTo(d.device, d.n);
             }
             // A card always has seen its own content, whatever the vector it arrived with says.
             for (Entry e : c.entries.values()) if (e.dot != null) c.sawUpTo(e.dot.device, e.dot.n);

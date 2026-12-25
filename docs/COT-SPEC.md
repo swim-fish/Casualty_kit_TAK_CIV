@@ -94,7 +94,7 @@ order of elements or attributes: stock ATAK reorders attributes when it sends an
 
 | Element | Meaning |
 |---|---|
-| root | `v` schema, `uid` must equal the event uid, `rev0` see Revision below. A reader that finds a higher `v` must neither merge the card nor send it on |
+| root | `v` schema, `uid` must equal the event uid, `rev0` see Revision below. A reader that finds a higher `v` must neither merge the card nor send it on. `held` and `saw` (0.8.1) see Values lost on the way below |
 | `vv` / `d` | Version vector: device `id` has made `n` edits on this card, all of which this card has seen. `cs` is the callsign the device edits under, for display |
 | `f` | One value of field `n`, written as edit `d` (`device:counter`) at clock time `t`. Two `f` with the same `n` are values written without sight of each other. `over` lists `fobs` ids this value replaces |
 | any other element | A record. The element name is its kind: `vitals`, `tx`, `wound`, `burn`, `assess`, `void`, `handover`, `att`, `fobs`. `d` is its dot, `t` its time; a record without `d` is identified by a hash of its content |
@@ -137,7 +137,24 @@ Merge of two cards with the same uid:
    [cot-schema/INTEGRATION.md](cot-schema/INTEGRATION.md), section 5) is smaller.
 3. Each field: a value is kept if both cards hold it, or if the card that does not hold it has not
    seen its dot (`vv` of that card is below the dot's counter). A value one card has seen and no
-   longer holds was replaced there.
+   longer holds was replaced there. A dot in `held` counts as a value the card holds (0.8.1).
+4. When no value of a field would be kept, all values of both cards are kept (0.8.1). A field is only
+   ever written again, never taken off a card, so one of the cards lost its value on the way.
+
+Values lost on the way (plugin v0.8.1). WinTAK 5.8 leaves out an element when an attribute of it has a
+character outside the Basic Multilingual Plane, such as an emoji or a rare Han character, when it
+sends a marker on. The `vv` arrives whole, so the missing value would look replaced, and every device
+would delete it. The writer therefore names such elements in two attributes of the root, in plain
+ASCII. They are left out when there is nothing to name:
+
+- `held`: for each such `f`, `field=dot`, separated by spaces, as in `held="name=a1b2c3d4e5:3"`. A
+  reader that finds a dot here and no `f` for it holds that value by its dot only. It shows nothing for
+  it, keeps the dot, writes it in `held` again, and takes the value from the next copy that has it.
+- `saw`: for each such `d` of `vv` (its callsign has the character), `device:n`. A reader takes it as
+  part of `vv`.
+
+Versions before 0.8.1 ignore both, and do not write them. They still delete such a value when they
+take in a copy that lost it.
 
 What every device shows:
 

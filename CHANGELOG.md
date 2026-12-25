@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.8.1 (not released)
+
+Works with 0.7.1 to 0.8.0 on the network.
+
+- A name, unit or note with an emoji or a rare Han character is no longer deleted when WinTAK sends or
+  broadcasts the marker of a card. WinTAK leaves such values out, and every device that received the
+  marker took them for deleted, also the one that had made the card. Now they are kept, and the whole
+  card is sent again. Devices with 0.8.0 or earlier still lose them, so update all devices.
+
 ## 0.8.0 (2026-12-24)
 
 Works with 0.7.1 to 0.7.6 on the network. Devices with 0.7 keep the photo records of a card and pass

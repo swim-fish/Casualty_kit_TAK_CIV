@@ -183,4 +183,14 @@
     <xs:list itemType="ck_recordId"/>
   </xs:simpleType>
 
+  <xs:simpleType name="ck_heldValue">
+    <xs:annotation><xs:documentation>A field value by its dot: "field=device:counter".</xs:documentation></xs:annotation>
+    <xs:restriction base="xs:string"><xs:pattern value="[^=\s]+=[^:\s]+:[1-9][0-9]*"/></xs:restriction>
+  </xs:simpleType>
+
+  <xs:simpleType name="ck_heldList">
+    <xs:annotation><xs:documentation>Field values by their dots, separated by single spaces.</xs:documentation></xs:annotation>
+    <xs:list itemType="ck_heldValue"/>
+  </xs:simpleType>
+
 </xs:schema>

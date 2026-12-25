@@ -1,7 +1,7 @@
 # Integrating with CasualtyKit: TAK Server, WinTAK, TAKX
 
 For developers who want another TAK product to show, store or edit CasualtyKit casualty cards and
-9-line requests. It describes CasualtyKit 0.8.0; section 11 is what 0.8 added.
+9-line requests. It describes CasualtyKit 0.8.1; section 11 is what 0.8 added.
 
 | Document | Read it for |
 |---|---|
@@ -110,6 +110,7 @@ rev <rev0, 0 when absent>
 vv <device> <n>                 one per device
 cs <device> <callsign>          one per device that has one
 f <field> <value text>          one per field value
+lost <field> <dot>              one per dot in held that has no f (section 6)
 e <record id> <record text>     one per record
 ```
 
@@ -151,10 +152,18 @@ The uid is in the state twice, because the canonical text starts with it. That i
 | `rev0` | the greater |
 | `cs` | per device the greater text |
 | records | all records of both, by id |
-| field values | a value stays if both have it, or if the side without it has not seen its dot (`vv` of that side is below the counter) |
+| field values | a value stays if both have it, or if the side without it has not seen its dot (`vv` of that side is below the counter). When none would stay, all of both stay |
+| `held`, `saw` | see below |
 
 The order does not matter and merging twice changes nothing, so you can merge every event you get,
 late and repeated ones included.
+
+**Lost is not replaced.** WinTAK drops elements with an emoji or a rare Han character when it sends a
+marker on (section 10). From 0.8.1 the root names them: `held` lists such field values as `field=dot`,
+`saw` such `vv` entries as `device:n`. When you read a card, raise `vv` by both, and hold a dot in
+`held` that has no `f` as a value you do not know. It counts as held when you merge, and you write it
+in `held` again. When you write a card, list every `f` and `d` that has such a character. COT-SPEC has
+the details.
 
 The merged card can hold two values for one field, or two assessments in force. That is a conflict
 for a person to settle. Show it; do not pick one and write it back. What to show meanwhile is in
@@ -203,6 +212,7 @@ the canonical text, its SHA-256, the state and some of what a device shows.
 |---|---|
 | `merge-a` + `merge-b` = `merge-result` | Concurrent edits: a conflict (`blood`), a replaced value (`name`), a withdrawn record, a record without a dot, Chinese text, an emoji, a line break, counters 9 to 11 |
 | `clash-a` + `clash-b` = `clash-result` | Two records under one dot |
+| `lost-a` + `lost-b` = `lost-result` | `lost-b` is `lost-a` as WinTAK sends it on, plus an edit made on a device that only had that copy. The name and the unit must stay |
 | `unknown-record` | A record kind you do not know stays in the card. The schema rejects this file on purpose: it lists only the kinds CasualtyKit writes |
 | `digest` in `vectors.json` | `h` over the three results |
 
@@ -267,9 +277,11 @@ emoji, or a rare Han character such as U+20BB7 that can occur in a name. There i
 `vectors/merge-result.cot` the `notes` field disappears while `vv` still says it was seen, so every
 device that merges that output deletes its notes. A tab is also written raw and read back as a space.
 
-The values are correct in memory. So read the card from the item tree, never from `ToXml()`, and
-never send a card that went through `ToXml()`. Whether `ICotMessageSender` and WinTAK's own re-send
-of a marker use it is not known *(not tested)*: check that before anything else.
+The values are correct in memory. So read the card from the item tree, never from `ToXml()` or from
+`CoTMessageArgument.Message`, and never send a card that went through `ToXml()`. WinTAK's own "Send"
+and "Broadcast" of a marker do use it: with WinTAK 5.8.0.150 and a phone over mesh, sending an untouched
+marker back deleted name and unit on the phone that had made the card. Devices with 0.8.1 keep them
+(`held`, section 6).
 
 `ICotMessageReceiver.MessageReceived` gives every event. `samples/CaskitCard.cs` does the rest:
 
@@ -310,13 +322,13 @@ public class CaskitReceiver
 
 - Something in your plugin has to import this class, or MEF never creates it.
 - The receiver reports events from the network and from inside WinTAK, so you also see your own.
-- `ICotMessageSender.Send` sends to the network; `Process` handles an event inside WinTAK.
+- `ICommunicationService.BroadcastCot(XmlDocument)` sends to the network. `ICotMessageSender.Send` and
+  `Process` only handle the event inside WinTAK: over mesh `Send` put nothing on the network.
 - Use `StringComparer.Ordinal` and `CultureInfo.InvariantCulture` throughout. The defaults follow the
   Windows language.
-- Find out first whether WinTAK keeps `__casualtykit_crdt` when a user moves or re-sends the marker
-  *(not tested)*. If it does not, your plugin has to send the event itself.
-- 9-line requests use the stock `_medevac_` detail, so WinTAK's own form should open them
-  *(not tested with CasualtyKit's events)*.
+- WinTAK keeps `__casualtykit_crdt` when a user moves, renames or re-sends the marker, but without the
+  values above. Do not take the card from such an event for a newer one; keep your own store.
+- 9-line requests use the stock `_medevac_` detail. WinTAK's own form shows all nine lines.
 
 ### TAKX
 

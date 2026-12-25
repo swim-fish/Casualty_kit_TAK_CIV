@@ -91,6 +91,7 @@ as `__casualtykt`; the first rule above does.
 |---|---|
 | elements or attributes in another order | not depend on the order: ATAK reorders attributes when it relays an event |
 | `__casualtykit_crdt/@v` higher than it knows | neither merge the card nor send it on |
+| a dot in `__casualtykit_crdt/@held` without its `f` | not take the value for replaced: it got lost on the way |
 | a record kind in `__casualtykit_crdt` it does not know | keep it and pass it on when merging (the schema lists only the kinds 0.8 writes) |
 | unknown `status`, `precedence`, `nationality`, treatment `group` | read `ACTIVE`, `ROUTINE`, `US_MILITARY`, `OTHER` |
 | `hae`, `ce` or `le` of `9999999.0` | read it as unknown |
@@ -111,3 +112,4 @@ as `__casualtykt`; the first rule above does.
 | 0.6 | `__casualtykit/@incident`; burns (`pct`, `depth`, `injury/@tbsa`); 9-line writes one count per A to E category (0.4 and earlier folded B into A and E into D) |
 | 0.7 | `__casualtykit_crdt` (schema v2) with handover, void and corrected times, written without `__casualtykit` (v1 is read only from cards stored by an earlier version); settings file and settings data package |
 | 0.8 | record `att` in `__casualtykit_crdt`, a reference to a photo, and `void` reason `caption`; schema v2 as before, 0.7 keeps and passes on both; photo receipt, sent only to a 0.8 device that sent photos |
+| 0.8.1 | `held` and `saw` on `__casualtykit_crdt`, which name values another program may drop; a field no longer disappears when such a copy is merged. Schema v2 as before; earlier versions ignore both |

@@ -69,6 +69,36 @@
       "canonicalSha256": "69d9bb93259017b965bc23885a95524d6944aaa7bd55ac82002ecdfe13952dc4",
       "shown": {"status": "ACTIVE", "precedence": "ROUTINE", "blood": "", "name": "", "pos": "25.0300000,121.5600000", "conflictingFields": "", "vitals": 0, "withdrawn": false},
       "canonical": "CASKIT-EXAMPLE-0103\nrev 0\nvv a1b2c3d4e5 2\nf pos a1b2c3d4e5:1|1797161304949|22:25.0300000,121.5600000|\ne a1b2c3d4e5:2 a1b2c3d4e5:2|futurekind|1797161309949|1:a=1:2|1:z=1:1\n"
+    },
+    {
+      "file": "lost-a.cot",
+      "uid": "CASKIT-EXAMPLE-0104",
+      "revision": 4,
+      "state": 574297767,
+      "bucketOf16": 8,
+      "canonicalSha256": "2a0a23773db2d6ec2301fc3f4ab0436584571a7b4b21d32e7b37f04cb950b9e4",
+      "shown": {"status": "ACTIVE", "precedence": "ROUTINE", "blood": "O+", "name": "\ud842\udfb7\u91ce", "pos": "25.0300000,121.5600000", "conflictingFields": "", "vitals": 0, "withdrawn": false},
+      "canonical": "CASKIT-EXAMPLE-0104\nrev 0\nvv a1b2c3d4e5 4\ncs a1b2c3d4e5 MEDIC-1 \ud83d\ude91\nf blood a1b2c3d4e5:4|1765332900000|2:O+|\nf name a1b2c3d4e5:2|1765332900000|3:\ud842\udfb7\u91ce|\nf pos a1b2c3d4e5:1|1765332900000|22:25.0300000,121.5600000|\nf unit a1b2c3d4e5:3|1765332900000|7:Team \ud83d\ude91|\n"
+    },
+    {
+      "file": "lost-b.cot",
+      "uid": "CASKIT-EXAMPLE-0104",
+      "revision": 5,
+      "state": 424494820,
+      "bucketOf16": 8,
+      "canonicalSha256": "a3e5441e2e6cce8be98875fcae771b742a126e7581c37fb6eae112ce395cd559",
+      "shown": {"status": "ACTIVE", "precedence": "ROUTINE", "blood": "A+", "name": "", "pos": "25.0300000,121.5600000", "conflictingFields": "", "vitals": 0, "withdrawn": false},
+      "canonical": "CASKIT-EXAMPLE-0104\nrev 0\nvv 0f9e8d7c6b 1\nvv a1b2c3d4e5 4\ncs 0f9e8d7c6b MEDIC-2\nf blood 0f9e8d7c6b:1|1765332960000|2:A+|\nf pos a1b2c3d4e5:1|1765332900000|22:25.0300000,121.5600000|\nlost name a1b2c3d4e5:2\nlost unit a1b2c3d4e5:3\n"
+    },
+    {
+      "file": "lost-result.cot",
+      "uid": "CASKIT-EXAMPLE-0104",
+      "revision": 5,
+      "state": 136851804,
+      "bucketOf16": 8,
+      "canonicalSha256": "8c6cbd6aa199f0e4d3e021f05377891db41879ea8be5885823fe6a6c0dc3d6e7",
+      "shown": {"status": "ACTIVE", "precedence": "ROUTINE", "blood": "A+", "name": "\ud842\udfb7\u91ce", "pos": "25.0300000,121.5600000", "conflictingFields": "", "vitals": 0, "withdrawn": false},
+      "canonical": "CASKIT-EXAMPLE-0104\nrev 0\nvv 0f9e8d7c6b 1\nvv a1b2c3d4e5 4\ncs 0f9e8d7c6b MEDIC-2\ncs a1b2c3d4e5 MEDIC-1 \ud83d\ude91\nf blood 0f9e8d7c6b:1|1765332960000|2:A+|\nf name a1b2c3d4e5:2|1765332900000|3:\ud842\udfb7\u91ce|\nf pos a1b2c3d4e5:1|1765332900000|22:25.0300000,121.5600000|\nf unit a1b2c3d4e5:3|1765332900000|7:Team \ud83d\ude91|\n"
     }
   ],
   "digest": {"of": ["merge-result.cot", "clash-result.cot", "unknown-record.cot"], "n": 16, "h": "00009789000000000000000000000000951e0000659f00000000000000000000"}

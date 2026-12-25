@@ -41,6 +41,12 @@
       <xs:attribute name="rev0" type="xs:positiveInteger">
         <xs:annotation><xs:documentation>Revision floor, raised when an event from a version before 0.7 superseded the card. Left out when 0.</xs:documentation></xs:annotation>
       </xs:attribute>
+      <xs:attribute name="held" type="ck_heldList">
+        <xs:annotation><xs:documentation>Plugin 0.8.1. Field values, as field=dot, that a program such as WinTAK may drop when it sends the event on: those with a character outside the BMP in an attribute. One without its f got lost on the way and was not replaced. Left out when empty.</xs:documentation></xs:annotation>
+      </xs:attribute>
+      <xs:attribute name="saw" type="ck_recordIdList">
+        <xs:annotation><xs:documentation>Plugin 0.8.1. As held, for entries of vv whose callsign has such a character: device:n. Left out when empty.</xs:documentation></xs:annotation>
+      </xs:attribute>
     </xs:complexType>
   </xs:element>
 

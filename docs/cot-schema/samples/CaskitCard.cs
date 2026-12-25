@@ -76,6 +76,8 @@ namespace CasualtyKit.Interop
         public readonly SortedDictionary<string, string> Callsigns = new SortedDictionary<string, string>(StringComparer.Ordinal);
         public readonly SortedDictionary<string, SortedDictionary<Dot, FieldValue>> Fields =
             new SortedDictionary<string, SortedDictionary<Dot, FieldValue>>(StringComparer.Ordinal);
+        /// <summary>Values held by dot only, by field: they got lost on the way and were not replaced.</summary>
+        public readonly SortedDictionary<string, SortedSet<Dot>> Lost = new SortedDictionary<string, SortedSet<Dot>>(StringComparer.Ordinal);
         public readonly SortedDictionary<string, Record> Records = new SortedDictionary<string, Record>(StringComparer.Ordinal);
 
         public Card(string uid) { Uid = uid; }
@@ -131,6 +133,19 @@ namespace CasualtyKit.Interop
                     c.Put(e);
                 }
             }
+            foreach (string s in root.GetAttribute("saw").Split(' '))
+            {
+                Dot d = Dot.Parse(s);
+                if (d != null) c.SawUpTo(d.Device, d.N);
+            }
+            foreach (string s in root.GetAttribute("held").Split(' '))
+            {
+                int eq = s.IndexOf('=');
+                Dot d = eq < 1 ? null : Dot.Parse(s.Substring(eq + 1));
+                if (d == null) continue;
+                c.Lose(s.Substring(0, eq), d);
+                c.SawUpTo(d.Device, d.N);
+            }
             // A card has always seen its own content.
             foreach (Record e in c.Records.Values) if (e.Dot != null) c.SawUpTo(e.Dot.Device, e.Dot.N);
             foreach (var f in c.Fields.Values) foreach (Dot d in f.Keys) c.SawUpTo(d.Device, d.N);
@@ -157,22 +172,47 @@ namespace CasualtyKit.Interop
                 foreach (var e in c.Callsigns) o.Name(e.Key, e.Value);
                 foreach (Record e in c.Records.Values) o.Put(e);
             }
-            foreach (string name in a.Fields.Keys.Union(b.Fields.Keys))
+            foreach (string name in a.Fields.Keys.Union(b.Fields.Keys).Union(a.Lost.Keys).Union(b.Lost.Keys))
             {
-                o.Keep(name, a, b);
-                o.Keep(name, b, a);
+                SortedSet<Dot> inA = a.Held(name), inB = b.Held(name);
+                // A value stays when the other card holds it too, or has not seen it yet.
+                var kept = new SortedSet<Dot>(inA.Where(d => inB.Contains(d) || !b.HasSeen(d))
+                    .Concat(inB.Where(d => inA.Contains(d) || !a.HasSeen(d))));
+                // A field is never taken off a card: when nothing is left, one side lost its value.
+                if (kept.Count == 0) { kept.UnionWith(inA); kept.UnionWith(inB); }
+                foreach (Dot d in kept)
+                {
+                    FieldValue x = a.Find(name, d), y = b.Find(name, d);
+                    if (x != null) o.Put(name, x);
+                    if (y != null) o.Put(name, y);
+                    if (x == null && y == null) o.Lose(name, d);
+                }
             }
             return o;
         }
 
-        // A value stays when the other card holds it too, or has not seen it yet.
-        void Keep(string name, Card from, Card other)
+        FieldValue Find(string field, Dot d)
         {
-            SortedDictionary<Dot, FieldValue> mine, theirs;
-            if (!from.Fields.TryGetValue(name, out mine)) return;
-            other.Fields.TryGetValue(name, out theirs);
-            foreach (FieldValue v in mine.Values)
-                if ((theirs != null && theirs.ContainsKey(v.Dot)) || !other.HasSeen(v.Dot)) Put(name, v);
+            SortedDictionary<Dot, FieldValue> m;
+            FieldValue v;
+            return Fields.TryGetValue(field, out m) && m.TryGetValue(d, out v) ? v : null;
+        }
+        // The dots of a field's values, those that got lost on the way included.
+        SortedSet<Dot> Held(string field)
+        {
+            var o = new SortedSet<Dot>();
+            SortedDictionary<Dot, FieldValue> m;
+            SortedSet<Dot> gone;
+            if (Fields.TryGetValue(field, out m)) o.UnionWith(m.Keys);
+            if (Lost.TryGetValue(field, out gone)) o.UnionWith(gone);
+            return o;
+        }
+        void Lose(string field, Dot d)
+        {
+            SortedSet<Dot> m;
+            if (Find(field, d) != null) return;
+            if (!Lost.TryGetValue(field, out m)) Lost[field] = m = new SortedSet<Dot>();
+            m.Add(d);
         }
 
         public bool HasSeen(Dot d) { long n; return Seen.TryGetValue(d.Device, out n) && n >= d.N; }
@@ -214,6 +254,7 @@ namespace CasualtyKit.Interop
             foreach (var e in Seen) sb.Append("vv ").Append(e.Key).Append(' ').Append(Num(e.Value)).Append('\n');
             foreach (var e in Callsigns) sb.Append("cs ").Append(e.Key).Append(' ').Append(e.Value).Append('\n');
             foreach (var f in Fields) foreach (FieldValue v in f.Value.Values) sb.Append("f ").Append(f.Key).Append(' ').Append(v.Canonical()).Append('\n');
+            foreach (var f in Lost) foreach (Dot d in f.Value) sb.Append("lost ").Append(f.Key).Append(' ').Append(d).Append('\n');
             foreach (var e in Records) sb.Append("e ").Append(e.Key).Append(' ').Append(e.Value.Canonical()).Append('\n');
             return sb.ToString();
         }
@@ -240,11 +281,14 @@ namespace CasualtyKit.Interop
             root.SetAttribute("uid", Uid);
             if (Rev0 > 0) root.SetAttribute("rev0", Num(Rev0));
             root.AppendChild(vv);
+            var held = new SortedSet<string>(StringComparer.Ordinal);
+            var saw = new SortedSet<string>(StringComparer.Ordinal);
             foreach (var e in Seen)
             {
                 XmlElement d = doc.CreateElement("d");
                 d.SetAttribute("id", e.Key); d.SetAttribute("n", Num(e.Value));
                 if (Callsigns.ContainsKey(e.Key)) d.SetAttribute("cs", Callsigns[e.Key]);
+                if (MayGetLost(d)) saw.Add(e.Key + ":" + Num(e.Value));
                 vv.AppendChild(d);
             }
             foreach (var f in Fields) foreach (FieldValue v in f.Value.Values)
@@ -253,8 +297,12 @@ namespace CasualtyKit.Interop
                 x.SetAttribute("n", f.Key); x.SetAttribute("d", v.Dot.ToString());
                 x.SetAttribute("t", Num(v.Time)); x.SetAttribute("v", v.Value);
                 if (v.Over.Length > 0) x.SetAttribute("over", v.Over);
+                if (MayGetLost(x)) held.Add(f.Key + "=" + v.Dot);
                 root.AppendChild(x);
             }
+            foreach (var f in Lost) foreach (Dot d in f.Value) held.Add(f.Key + "=" + d);
+            if (held.Count > 0) root.SetAttribute("held", string.Join(" ", held));
+            if (saw.Count > 0) root.SetAttribute("saw", string.Join(" ", saw));
             foreach (Record e in Records.Values)
             {
                 XmlElement x = doc.CreateElement(e.Kind);
@@ -265,6 +313,9 @@ namespace CasualtyKit.Interop
             }
             return root;
         }
+
+        // WinTAK drops an element with a character outside the BMP in an attribute when it sends an event on.
+        static bool MayGetLost(XmlElement x) { return x.Attributes.OfType<XmlAttribute>().Any(a => a.Value.Any(char.IsSurrogate)); }
 
         // ------------------------------------------------------------ helpers
 

@@ -46,6 +46,12 @@ public final class Card {
     final TreeMap<String, String> names = new TreeMap<>();
     final TreeMap<String, Entry> entries = new TreeMap<>();
     final TreeMap<String, TreeMap<Dot, FieldValue>> fields = new TreeMap<>();
+    /**
+     * Values this card holds by dot only, by field: a program without the plugin dropped them when it
+     * sent the card on, and the card says so ({@link CardCodec#HELD}). Held like any value, so they
+     * are not taken for replaced; the value itself comes with the next whole copy.
+     */
+    final TreeMap<String, TreeSet<Dot>> lost = new TreeMap<>();
     /** Lower bound of the revision shown to versions that replace whole cards; see {@link #revision}. */
     long revFloor;
 
@@ -67,20 +73,40 @@ public final class Card {
         for (Entry e : b.entries.values()) out.put(e);
 
         Set<String> all = new TreeSet<>(a.fields.keySet());
-        all.addAll(b.fields.keySet());
+        all.addAll(b.fields.keySet()); all.addAll(a.lost.keySet()); all.addAll(b.lost.keySet());
         for (String name : all) {
-            TreeMap<Dot, FieldValue> av = a.values(name), bv = b.values(name), kept = new TreeMap<>();
+            Set<Dot> ah = a.held(name), bh = b.held(name), kept = new TreeSet<>();
             // A value survives when the other side holds it too, or has not seen it yet. A value the
             // other side has seen and no longer holds was replaced there.
-            for (FieldValue v : av.values()) {
-                FieldValue other = bv.get(v.dot);
-                if (other != null) kept.put(v.dot, FieldValue.pick(v, other));
-                else if (!b.seen(v.dot)) kept.put(v.dot, v);
+            for (Dot d : ah) if (bh.contains(d) || !b.seen(d)) kept.add(d);
+            for (Dot d : bh) if (ah.contains(d) || !a.seen(d)) kept.add(d);
+            // A field is only ever written again, never taken off a card. When one side has seen the
+            // values of the other and holds none itself, its own got lost on the way.
+            if (kept.isEmpty()) { kept.addAll(ah); kept.addAll(bh); }
+            for (Dot d : kept) {
+                FieldValue x = a.values(name).get(d), y = b.values(name).get(d);
+                if (x != null) out.put(name, x);
+                if (y != null) out.put(name, y);
+                if (x == null && y == null) out.lose(name, d);
             }
-            for (FieldValue v : bv.values()) if (!av.containsKey(v.dot) && !a.seen(v.dot)) kept.put(v.dot, v);
-            if (!kept.isEmpty()) out.fields.put(name, kept);
         }
         return out;
+    }
+
+    /** The dots of the values this card holds for a field, those that got lost on the way included. */
+    private Set<Dot> held(String field) {
+        Set<Dot> out = new TreeSet<>(values(field).keySet());
+        TreeSet<Dot> gone = lost.get(field);
+        if (gone != null) out.addAll(gone);
+        return out;
+    }
+
+    /** Hold a value by its dot only, unless the value itself is here. */
+    void lose(String field, Dot d) {
+        if (values(field).containsKey(d)) return;
+        TreeSet<Dot> m = lost.get(field);
+        if (m == null) lost.put(field, m = new TreeSet<>());
+        m.add(d);
     }
 
     public boolean seen(Dot d) { Long n = vv.get(d.device); return n != null && n >= d.n; }
@@ -760,6 +786,8 @@ public final class Card {
         for (Map.Entry<String, String> e : names.entrySet()) sb.append("cs ").append(e.getKey()).append(' ').append(e.getValue()).append('\n');
         for (Map.Entry<String, TreeMap<Dot, FieldValue>> f : fields.entrySet())
             for (FieldValue v : f.getValue().values()) sb.append("f ").append(f.getKey()).append(' ').append(v.canonical()).append('\n');
+        for (Map.Entry<String, TreeSet<Dot>> f : lost.entrySet())
+            for (Dot d : f.getValue()) sb.append("lost ").append(f.getKey()).append(' ').append(d).append('\n');
         for (Map.Entry<String, Entry> e : entries.entrySet()) sb.append("e ").append(e.getKey()).append(' ').append(e.getValue().canonical()).append('\n');
         return sb.toString();
     }
@@ -770,8 +798,8 @@ public final class Card {
         Card other = (Card) o;
         return revFloor == other.revFloor && uid.equals(other.uid)
                 && vv.equals(other.vv) && names.equals(other.names)
-                && fields.equals(other.fields) && entries.equals(other.entries);
+                && fields.equals(other.fields) && lost.equals(other.lost) && entries.equals(other.entries);
     }
-    @Override public int hashCode() { return java.util.Objects.hash(uid, revFloor, vv, names, fields, entries); }
+    @Override public int hashCode() { return java.util.Objects.hash(uid, revFloor, vv, names, fields, lost, entries); }
     @Override public String toString() { return canonical(); }
 }

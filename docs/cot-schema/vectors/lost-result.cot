@@ -1,0 +1,5 @@
+<event how="h-g-i-g-o" stale="2025-12-11T02:16:00.000Z" start="2025-12-10T02:16:00.000Z" time="2025-12-10T02:16:00.000Z" type="b-m-p-s-m" uid="CASKIT-EXAMPLE-0104" version="2.0"><point ce="9999999.0" hae="9999999.0" lat="25.0300000" le="9999999.0" lon="121.5600000"/><detail><contact callsign="CAS-0104"/><color argb="-16732080"/><remarks>MIST CAS-0104 [D ROUTINE, AMBULATORY]
+M: UNK @UNK
+I: UNK
+S: UNK
+T: NONE</remarks><__casualtykit_crdt held="name=a1b2c3d4e5:2 unit=a1b2c3d4e5:3" saw="a1b2c3d4e5:4" uid="CASKIT-EXAMPLE-0104" v="2"><vv><d cs="MEDIC-2" id="0f9e8d7c6b" n="1"/><d cs="MEDIC-1 &#128657;" id="a1b2c3d4e5" n="4"/></vv><f d="0f9e8d7c6b:1" n="blood" t="1765332960000" v="A+"/><f d="a1b2c3d4e5:2" n="name" t="1765332900000" v="&#134071;野"/><f d="a1b2c3d4e5:1" n="pos" t="1765332900000" v="25.0300000,121.5600000"/><f d="a1b2c3d4e5:3" n="unit" t="1765332900000" v="Team &#128657;"/></__casualtykit_crdt></detail></event>
